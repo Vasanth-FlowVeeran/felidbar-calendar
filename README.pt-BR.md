@@ -100,6 +100,15 @@ A previsão usa a localização escolhida. A qualidade do ar vem do Open-Meteo. 
 - **Dados e atualizações:** preserve `%LOCALAPPDATA%\YASB\data\scartoni.felidbar\` e a pasta `local.clipboardhistory` do widget da área de transferência. Faça backup antes de reparar arquivos ilegíveis.
 - **Fechamento ao iniciar:** houve falhas nativas intermitentes nos testes, ainda sem causa confirmada. [Relate](https://github.com/scartoni/felidbar/issues/new/choose) a versão do YASB, os passos e apenas os trechos do log sem dados pessoais. A validação com vários monitores físicos ainda está pendente.
 
-## Créditos
+## 💜 Créditos e inspirações
 
-Criada por [scartoni](https://github.com/scartoni), com inspiração em Catppuccin, Material You e Material 3 Expressive. Construída sobre o trabalho do YASB e da comunidade. Consulte os [créditos de terceiros](THIRD_PARTY_NOTICES.md) e a [licença MIT](LICENSE).
+Criada por [scartoni](https://github.com/scartoni), com inspiração em [Catppuccin](https://catppuccin.com/), Material You e [Material 3 Expressive](https://m3.material.io/).
+
+Um agradecimento especial aos criadores que inspiraram a Felidbar:
+
+- [MrDLingters](https://github.com/MrDLingters) — [Akira](https://github.com/MrDLingters/Akira_YASB), [Shibumi](https://github.com/MrDLingters/Shibumi_YASB), [Okinami](https://github.com/MrDLingters/Okinami_YASB) e [Kirakira](https://github.com/MrDLingters/Kirakira_YASB)
+- [SleepyCatHey](https://github.com/SleepyCatHey) — [Ultimate Win11 Setup](https://github.com/SleepyCatHey/Ultimate-Win11-Setup)
+- [AshbornXS](https://github.com/AshbornXS) — [Yasbelestia](https://github.com/AshbornXS/yasbelestia)
+- [markox92](https://github.com/markox92) — [Orrery](https://github.com/amnweb/yasb-addons/tree/main/configs/markox92/orrery)
+
+Obrigado aos desenvolvedores do [YASB](https://github.com/amnweb/yasb) e aos [autores de addons](https://github.com/amnweb/yasb-addons) por compartilharem seu trabalho. Consulte os [créditos de terceiros](THIRD_PARTY_NOTICES.md) e a [licença MIT](LICENSE).

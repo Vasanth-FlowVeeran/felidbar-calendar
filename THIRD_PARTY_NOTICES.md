@@ -1,11 +1,22 @@
 # Third-party notices
 
+## Design inspiration
+
+Thanks to [MrDLingters](https://github.com/MrDLingters), [SleepyCatHey](https://github.com/SleepyCatHey), [AshbornXS](https://github.com/AshbornXS/yasbelestia) and [markox92](https://github.com/amnweb/yasb-addons/tree/main/configs/markox92/orrery) for sharing their YASB designs. See the [README](README.md) for individual projects.
+
+## Components and references
+
 - [YASB](https://github.com/amnweb/yasb) — adapted QML widgets and bundled Quick Launch and Weather artwork. Original project: [da-rth/yasb](https://github.com/da-rth/yasb).
 - [YASB Addons](https://github.com/amnweb/yasb-addons) — community components and palette references, including Orrery by markox92.
-- Displays, Drives and PrefsReader: see [Displays license](widgets/Displays/LICENSE), [Drives license](widgets/Drives/LICENSE) and [PrefsReader](https://github.com/avodahrwx/yasb-addons-prefs).
+- [avodahrwx](https://github.com/avodahrwx) (Randy W. Sims) — [Displays](widgets/Displays/LICENSE), [Drives](widgets/Drives/LICENSE) and [PrefsReader](https://github.com/avodahrwx/yasb-addons-prefs).
 - Palette references include [Catppuccin](https://github.com/catppuccin/palette), [Dracula](https://github.com/dracula/dracula-theme), [Nord](https://github.com/nordtheme/nord), [Gruvbox Material](https://github.com/sainnhe/gruvbox-material), [Everforest](https://github.com/sainnhe/everforest) and [Kanagawa](https://github.com/rebelot/kanagawa.nvim).
 - Quick Launch includes GitHub icons based on [Octicons](https://github.com/primer/octicons). Product names and logos belong to their respective owners.
 - Segoe UI Variable, Material Symbols Rounded, Matugen, Komorebi and LibreHardwareMonitor are not distributed in this package.
+
+## Integrations and data sources
+
+- [Matugen](https://github.com/InioX/matugen) generates wallpaper palettes. [Komorebi](https://github.com/LGUG2Z/komorebi) provides window layouts and workspaces. [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) provides sensor readings.
+- [Open-Meteo](https://open-meteo.com/) provides air quality data. [LRCLIB](https://lrclib.net/) provides lyrics.
 
 ## MIT License — upstream projects and references
 

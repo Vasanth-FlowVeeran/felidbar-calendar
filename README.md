@@ -100,6 +100,15 @@ Weather uses the location you select. Air quality uses Open-Meteo. Opening lyric
 - **Data and updates:** keep `%LOCALAPPDATA%\YASB\data\scartoni.felidbar\` and the clipboard widget's `local.clipboardhistory` folder. Back up unreadable files before trying to repair them.
 - **Startup closes unexpectedly:** intermittent native crashes were seen during testing; the cause is unconfirmed. Please [report](https://github.com/scartoni/felidbar/issues/new/choose) your YASB version, steps and redacted log lines. Physical multi-monitor setups still need testing.
 
-## Credits
+## 💜 Credits & inspiration
 
-Created by [scartoni](https://github.com/scartoni). Inspired by Catppuccin, Material You and Material 3 Expressive. Built on YASB and its community's work. See [third-party notices](THIRD_PARTY_NOTICES.md) and the [MIT license](LICENSE).
+Created by [scartoni](https://github.com/scartoni), with inspiration from [Catppuccin](https://catppuccin.com/), Material You and [Material 3 Expressive](https://m3.material.io/).
+
+Special thanks to the creators who inspired Felidbar:
+
+- [MrDLingters](https://github.com/MrDLingters) — [Akira](https://github.com/MrDLingters/Akira_YASB), [Shibumi](https://github.com/MrDLingters/Shibumi_YASB), [Okinami](https://github.com/MrDLingters/Okinami_YASB) and [Kirakira](https://github.com/MrDLingters/Kirakira_YASB)
+- [SleepyCatHey](https://github.com/SleepyCatHey) — [Ultimate Win11 Setup](https://github.com/SleepyCatHey/Ultimate-Win11-Setup)
+- [AshbornXS](https://github.com/AshbornXS) — [Yasbelestia](https://github.com/AshbornXS/yasbelestia)
+- [markox92](https://github.com/markox92) — [Orrery](https://github.com/amnweb/yasb-addons/tree/main/configs/markox92/orrery)
+
+Thanks to the [YASB](https://github.com/amnweb/yasb) developers and [addon authors](https://github.com/amnweb/yasb-addons) for sharing their work. See [third-party notices](THIRD_PARTY_NOTICES.md) and the [MIT license](LICENSE).
