@@ -1,0 +1,105 @@
+![Felidbar — Fluid layouts. Adaptive colors.](.github/assets/banner.gif)
+
+**English** · [Português brasileiro](README.pt-BR.md) · [Install](#install) · [Gallery](#gallery) · [Changelog](changelog.json)
+
+Felidbar is a **Windows desktop bar for [YASB 3](https://github.com/amnweb/yasb)**. Start with a 38 px strip, move it to any screen edge, and group the controls you use together. Pick from 24 palettes, follow Windows, or take your colors from your wallpaper.
+
+![Bar details: Classic in Latte and Pills in Tokyo Night](.github/assets/formats.png)
+
+## Install
+
+> **This replaces your entire YASB configuration.** Back up your config folder and any local edits first. Felidbar uses Qt Quick and requires YASB 3, not YASB 2.
+
+Run YASB as a regular Windows user. Check that **Segoe UI Variable**, **Material Symbols Rounded** and Windows PowerShell are available. In a terminal, run:
+
+```powershell
+yasbc addons install https://github.com/scartoni/felidbar
+```
+
+Review the source prompt in YASB. The command installs from this repository, independently of the community catalog.
+
+<details>
+<summary>Manual installation and updates</summary>
+
+Download the [main branch ZIP](https://github.com/scartoni/felidbar/archive/refs/heads/main.zip), extract it and stop YASB. Move your old configuration to a safe location. Copy the **contents** of `felidbar-main` into `%USERPROFILE%\.config\yasb\` so `config.yaml` is at the root. Start YASB again.
+
+For an installation managed by YASB, check for a newer version with `yasbc addons update scartoni.felidbar`. For a manual installation, repeat the steps above. Keep your backup until you have checked the new version.
+
+</details>
+
+## Make it yours
+
+The first-run guide lets you choose English or Brazilian Portuguese. To reopen it, right-click an empty part of the bar and choose **Settings → Getting Started**.
+
+1. **Colors** — choose a palette and accent, or enable wallpaper colors with Matugen.
+2. **Bar layout** — set the edge, floating margins and format. Classic groups each section on a single surface. Pills lets you link neighboring widgets.
+3. **Widgets** — drag to reorder, select a group and preview visibility. In Pills mode, use the links between rows.
+4. **Weather & time** — choose your city, units and clock format. **Gallery** starts in `~/Pictures`; add folders there.
+
+![Diagram of the four supported bar positions](.github/assets/edges.gif)
+
+### Applying layout changes
+
+Colors, language, format and pill links are saved directly. Changes to **edge, margins, widget order or visibility, screens and update checks** produce a complete YAML export:
+
+```text
+%LOCALAPPDATA%\YASB\data\scartoni.felidbar\config.yaml
+```
+
+Review this file, copy it over your active `config.yaml` and restart YASB **before the next YAML change**. Every export starts from the active file and replaces the previous export. Keep the block-style lists if editing by hand.
+
+## Gallery
+
+| Colors | Widget editor |
+| --- | --- |
+| ![Palette and accent controls](.github/assets/colors.png) | ![Widget order and groups](.github/assets/widgets.png) |
+| **Hardware indicators** | **Weather and time** |
+| ![Choose visible indicators](.github/assets/indicators.png) | ![Location, units and clock](.github/assets/weather.png) |
+
+**Notes and tasks** — pin a note, set priorities and switch between a list and a grid. The examples below use demo data.
+
+![Notes and Tasks with sample entries](.github/assets/organizer.png)
+
+<details>
+<summary>All 24 palettes · cropped bar previews</summary>
+
+![Felidbar in 24 color schemes](.github/assets/palettes.png)
+
+</details>
+
+<details>
+<summary>First run and keyboard shortcuts</summary>
+
+![Language selection](.github/assets/welcome.png)
+![Shortcut editor](.github/assets/shortcuts.png)
+
+</details>
+
+| Default shortcut | Action |
+| --- | --- |
+| `Alt + Space` | Quick Launch |
+| `Ctrl + Alt + W` | Wallpaper gallery |
+| `Alt + Shift + V` | Clipboard history |
+
+Change conflicts in **Settings → Shortcuts**. Other widgets include the Control Center, calendar and reminders, Bluetooth, displays, audio mixer, media player with synced lyrics, notification history and system tray.
+
+## Optional integrations
+
+| Integration | What it adds |
+| --- | --- |
+| [Matugen](https://github.com/InioX/matugen) | Material You colors generated from the wallpaper |
+| [Komorebi](https://github.com/LGUG2Z/komorebi) | Tiling layout and workspace controls |
+| [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) | Extra sensor readings from its local HTTP server on `localhost:8085` |
+
+Weather uses the location you select. Air quality uses Open-Meteo. Opening lyrics queries LRCLIB with track details. Some Windows controls and local storage operations run PowerShell scripts; Bluetooth pairing uses a local C# helper.
+
+## Troubleshooting
+
+- **Missing icons:** install Material Symbols Rounded and restart YASB. If controls clip at high scaling, reduce pinned tray icons or visible hardware indicators.
+- **Layout did not change:** check the [export step](#applying-layout-changes). The Windows taskbar can intercept clicks along a shared edge.
+- **Data and updates:** keep `%LOCALAPPDATA%\YASB\data\scartoni.felidbar\` and the clipboard widget's `local.clipboardhistory` folder. Back up unreadable files before trying to repair them.
+- **Startup closes unexpectedly:** intermittent native crashes were seen during testing; the cause is unconfirmed. Please [report](https://github.com/scartoni/felidbar/issues/new/choose) your YASB version, steps and redacted log lines. Physical multi-monitor setups still need testing.
+
+## Credits
+
+Created by [scartoni](https://github.com/scartoni). Inspired by Catppuccin, Material You and Material 3 Expressive. Built on YASB and its community's work. See [third-party notices](THIRD_PARTY_NOTICES.md) and the [MIT license](LICENSE).

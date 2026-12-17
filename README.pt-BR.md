@@ -1,0 +1,105 @@
+![Felidbar — Layouts flexíveis. Cores adaptáveis.](.github/assets/banner.gif)
+
+[English](README.md) · **Português brasileiro** · [Instalação](#instalação) · [Galeria](#galeria) · [Versões](changelog.json)
+
+A Felidbar é uma **barra para Windows feita com o [YASB 3](https://github.com/amnweb/yasb)**. Ela começa com 38 px de altura e pode ocupar qualquer borda da tela. Agrupe os controles que usa juntos, escolha entre 24 paletas ou use as cores do Windows ou do papel de parede.
+
+![Detalhes da barra: Clássico com Latte e Pílulas com Tokyo Night](.github/assets/formats.png)
+
+## Instalação
+
+> **A instalação substitui toda a configuração do YASB.** Faça uma cópia da pasta de configuração e das suas alterações locais. A Felidbar usa Qt Quick e exige o YASB 3. Não é compatível com o YASB 2.
+
+Execute o YASB como usuário comum do Windows. Confira se **Segoe UI Variable**, **Material Symbols Rounded** e o Windows PowerShell estão disponíveis. No terminal, execute:
+
+```powershell
+yasbc addons install https://github.com/scartoni/felidbar
+```
+
+Confira o aviso de origem no YASB. O comando instala a configuração diretamente deste repositório, independentemente do catálogo da comunidade.
+
+<details>
+<summary>Instalação manual e atualizações</summary>
+
+Baixe o [ZIP da versão principal](https://github.com/scartoni/felidbar/archive/refs/heads/main.zip), extraia os arquivos e encerre o YASB. Guarde a configuração antiga em outro local. Copie o **conteúdo** de `felidbar-main` para `%USERPROFILE%\.config\yasb\`, com `config.yaml` na raiz. Inicie o YASB.
+
+Se instalou pelo YASB, procure uma versão mais recente com `yasbc addons update scartoni.felidbar`. Se instalou manualmente, repita os passos acima. Mantenha o backup até conferir a atualização.
+
+</details>
+
+## Personalização
+
+O guia inicial permite escolher inglês ou português brasileiro. Para reabri-lo, clique com o botão direito em uma área vazia da barra e escolha **Configurações → Primeiros passos**.
+
+1. **Cores** — escolha a paleta e o destaque ou use as cores do papel de parede com o Matugen.
+2. **Layout da barra** — escolha posição, flutuação e formato. O Clássico reúne cada seção numa superfície. Em Pílulas, você pode unir widgets vizinhos.
+3. **Widgets** — arraste para reordenar, escolha o grupo e confira a prévia. Em Pílulas, use os elos entre as linhas.
+4. **Clima e hora** — defina cidade, unidades e formato do relógio. Em **Galeria**, adicione pastas de imagens. A pasta inicial é `~/Pictures`.
+
+![Diagrama das quatro posições da barra](.github/assets/edges.gif)
+
+### Como aplicar mudanças de layout
+
+Cores, idioma, formato e elos das pílulas são salvos diretamente. Alterações de **posição, margens, ordem ou visibilidade de widgets, telas e verificação de atualizações** geram um arquivo YAML completo:
+
+```text
+%LOCALAPPDATA%\YASB\data\scartoni.felidbar\config.yaml
+```
+
+Confira o arquivo, copie-o sobre o `config.yaml` ativo e reinicie o YASB **antes de outra alteração no YAML**. Cada exportação parte do arquivo ativo e substitui a exportação anterior. Se editar manualmente, preserve as listas em blocos e a indentação.
+
+## Galeria
+
+| Cores | Editor de widgets |
+| --- | --- |
+| ![Paletas e destaques](.github/assets/colors.png) | ![Ordem e grupos](.github/assets/widgets.png) |
+| **Indicadores de hardware** | **Clima e hora** |
+| ![Indicadores visíveis](.github/assets/indicators.png) | ![Localização, unidades e relógio](.github/assets/weather.png) |
+
+**Notas e Tarefas** — fixe notas, defina prioridades e alterne entre lista e blocos. A imagem usa dados fictícios.
+
+![Notas e Tarefas com exemplos](.github/assets/organizer.png)
+
+<details>
+<summary>As 24 paletas em recortes da barra</summary>
+
+![Felidbar em 24 paletas](.github/assets/palettes.png)
+
+</details>
+
+<details>
+<summary>Primeiros passos e atalhos</summary>
+
+![Seleção do idioma](.github/assets/welcome.png)
+![Editor de atalhos](.github/assets/shortcuts.png)
+
+</details>
+
+| Atalho padrão | Ação |
+| --- | --- |
+| `Alt + Espaço` | Iniciador rápido |
+| `Ctrl + Alt + W` | Galeria de papéis de parede |
+| `Alt + Shift + V` | Histórico da área de transferência |
+
+Resolva conflitos em **Configurações → Atalhos**. A barra também oferece Central de controle, calendário e lembretes, Bluetooth, monitores, mixer de áudio, player com letras sincronizadas, histórico de notificações e bandeja do sistema.
+
+## Integrações opcionais
+
+| Integração | Recurso |
+| --- | --- |
+| [Matugen](https://github.com/InioX/matugen) | Cores do Material You geradas a partir do papel de parede |
+| [Komorebi](https://github.com/LGUG2Z/komorebi) | Layout de janelas e espaços de trabalho |
+| [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) | Sensores adicionais pelo servidor HTTP local em `localhost:8085` |
+
+A previsão usa a localização escolhida. A qualidade do ar vem do Open-Meteo. Ao abrir as letras, o player consulta o LRCLIB com dados da faixa. Alguns controles do Windows e operações de gravação usam PowerShell. O pareamento Bluetooth usa um componente local em C#.
+
+## Solução de problemas
+
+- **Ícones ausentes:** instale Material Symbols Rounded e reinicie o YASB. Se a barra ficar cortada em escala alta, reduza os ícones fixados na bandeja ou os indicadores de hardware.
+- **O layout não mudou:** confira a [etapa de exportação](#como-aplicar-mudanças-de-layout). A barra de tarefas do Windows pode interceptar cliques na mesma borda.
+- **Dados e atualizações:** preserve `%LOCALAPPDATA%\YASB\data\scartoni.felidbar\` e a pasta `local.clipboardhistory` do widget da área de transferência. Faça backup antes de reparar arquivos ilegíveis.
+- **Fechamento ao iniciar:** houve falhas nativas intermitentes nos testes, ainda sem causa confirmada. [Relate](https://github.com/scartoni/felidbar/issues/new/choose) a versão do YASB, os passos e apenas os trechos do log sem dados pessoais. A validação com vários monitores físicos ainda está pendente.
+
+## Créditos
+
+Criada por [scartoni](https://github.com/scartoni), com inspiração em Catppuccin, Material You e Material 3 Expressive. Construída sobre o trabalho do YASB e da comunidade. Consulte os [créditos de terceiros](THIRD_PARTY_NOTICES.md) e a [licença MIT](LICENSE).

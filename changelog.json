@@ -1,0 +1,12 @@
+[
+  {
+    "version": 1,
+    "date": "2026-12-17",
+    "changes": [
+      "First Felidbar release for YASB 3 on Windows.",
+      "Choose any edge, Classic or Pills, floating margins and custom widget groups.",
+      "Switch between 24 palettes, Windows colors and wallpaper-based Material You.",
+      "Set up the bar in English or Brazilian Portuguese and preview widget changes before exporting."
+    ]
+  }
+]
