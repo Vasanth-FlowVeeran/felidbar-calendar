@@ -1,5 +1,13 @@
 ![Felidbar — Fluid layouts. Adaptive colors.](.github/assets/banner.gif)
 
+<p align="center">
+  <a href="https://github.com/amnweb/yasb"><img alt="YASB 3.0" src="https://img.shields.io/badge/YASB-3.0-b4befe?style=for-the-badge&amp;labelColor=313244"></a>
+  <a href="https://www.microsoft.com/windows/windows-11"><img alt="Windows 11" src="https://img.shields.io/badge/Windows-11-89b4fa?style=for-the-badge&amp;labelColor=313244"></a>
+  <a href="https://doc.qt.io/qt-6/qtquick-index.html"><img alt="Qt Quick" src="https://img.shields.io/badge/Qt-Quick-a6e3a1?style=for-the-badge&amp;logo=qt&amp;logoColor=a6e3a1&amp;labelColor=313244"></a>
+  <a href="https://m3.material.io/styles/color/dynamic-color/overview"><img alt="Material You" src="https://img.shields.io/badge/Material-You-f5c2e7?style=for-the-badge&amp;labelColor=313244"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/License-MIT-f9e2af?style=for-the-badge&amp;labelColor=313244"></a>
+</p>
+
 **English** · [Português brasileiro](README.pt-BR.md) · [Install](#install) · [Gallery](#gallery) · [Changelog](changelog.json)
 
 Felidbar is a **Windows desktop bar for [YASB 3](https://github.com/amnweb/yasb)**. Start with a 38 px strip, move it to any screen edge, and group the controls you use together. Pick from 24 palettes, follow Windows, or take your colors from your wallpaper.
@@ -92,6 +100,10 @@ Change conflicts in **Settings → Shortcuts**. Other widgets include the Contro
 | [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) | Extra sensor readings from its local HTTP server on `localhost:8085` |
 
 Weather uses the location you select. Air quality uses Open-Meteo. Opening lyrics queries LRCLIB with track details. Some Windows controls and local storage operations run PowerShell scripts; Bluetooth pairing uses a local C# helper.
+
+## Companion tool
+
+If Felidbar and the Windows taskbar share the bottom edge, [Taskbar Hide (THide)](https://github.com/amnweb/thide) by amnweb lets you hide the Windows taskbar and bring it back from the system tray. THide runs independently of Felidbar. [Optional download](https://github.com/amnweb/thide/releases/latest).
 
 ## Troubleshooting
 

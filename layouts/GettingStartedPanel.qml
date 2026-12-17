@@ -496,6 +496,17 @@ PopupWindow {
                                     }
                                 }
                             }
+
+                            BodyLabel {
+                                Layout.topMargin: 8
+                                text: ColorSchemes.translate("gettingStarted.thideHint")
+                            }
+
+                            GuideButton {
+                                Layout.fillWidth: true
+                                text: ColorSchemes.translate("gettingStarted.thideDownloads")
+                                onClicked: Qt.openUrlExternally("https://github.com/amnweb/thide/releases/latest")
+                            }
                         }
 
                         ColumnLayout {

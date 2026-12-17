@@ -32,6 +32,8 @@ var messages = {
     "gettingStarted.komorebiImpact": "Optional. Enables layout and workspace controls.",
     "gettingStarted.lhm": "LibreHardwareMonitor",
     "gettingStarted.lhmImpact": "Optional. Its local server adds CPU and drive temperatures to Hardware Monitor.",
+    "gettingStarted.thideHint": "THide is an optional tool that hides and restores the Windows taskbar. It runs independently of Felidbar.",
+    "gettingStarted.thideDownloads": "View THide downloads on GitHub",
     "gettingStarted.checking": "Checking…",
     "gettingStarted.connected": "Connected",
     "gettingStarted.notConnected": "Not connected",

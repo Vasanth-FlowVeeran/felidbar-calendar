@@ -1,5 +1,13 @@
 [
   {
+    "version": 2,
+    "date": "2026-12-17",
+    "changes": [
+      "Getting Started now links to THide, an optional tool for hiding and restoring the Windows taskbar.",
+      "Both READMEs include project badges and a companion tool section."
+    ]
+  },
+  {
     "version": 1,
     "date": "2026-12-17",
     "changes": [

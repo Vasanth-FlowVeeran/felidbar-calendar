@@ -32,6 +32,8 @@ var messages = {
     "gettingStarted.komorebiImpact": "Opcional. Habilita layouts e espaços de trabalho.",
     "gettingStarted.lhm": "LibreHardwareMonitor",
     "gettingStarted.lhmImpact": "Opcional. O servidor local fornece temperaturas da CPU e dos discos ao Monitor de hardware.",
+    "gettingStarted.thideHint": "O THide é uma ferramenta opcional para ocultar e restaurar a barra de tarefas do Windows. Funciona de forma independente da Felidbar.",
+    "gettingStarted.thideDownloads": "Ver downloads do THide no GitHub",
     "gettingStarted.checking": "Verificando…",
     "gettingStarted.connected": "Conectado",
     "gettingStarted.notConnected": "Não conectado",

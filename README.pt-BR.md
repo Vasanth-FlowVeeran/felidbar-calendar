@@ -1,5 +1,13 @@
 ![Felidbar — Layouts flexíveis. Cores adaptáveis.](.github/assets/banner.gif)
 
+<p align="center">
+  <a href="https://github.com/amnweb/yasb"><img alt="YASB 3.0" src="https://img.shields.io/badge/YASB-3.0-b4befe?style=for-the-badge&amp;labelColor=313244"></a>
+  <a href="https://www.microsoft.com/windows/windows-11"><img alt="Windows 11" src="https://img.shields.io/badge/Windows-11-89b4fa?style=for-the-badge&amp;labelColor=313244"></a>
+  <a href="https://doc.qt.io/qt-6/qtquick-index.html"><img alt="Qt Quick" src="https://img.shields.io/badge/Qt-Quick-a6e3a1?style=for-the-badge&amp;logo=qt&amp;logoColor=a6e3a1&amp;labelColor=313244"></a>
+  <a href="https://m3.material.io/styles/color/dynamic-color/overview"><img alt="Material You" src="https://img.shields.io/badge/Material-You-f5c2e7?style=for-the-badge&amp;labelColor=313244"></a>
+  <a href="LICENSE"><img alt="Licença MIT" src="https://img.shields.io/badge/Licen%C3%A7a-MIT-f9e2af?style=for-the-badge&amp;labelColor=313244"></a>
+</p>
+
 [English](README.md) · **Português brasileiro** · [Instalação](#instalação) · [Galeria](#galeria) · [Versões](changelog.json)
 
 A Felidbar é uma **barra para Windows feita com o [YASB 3](https://github.com/amnweb/yasb)**. Ela começa com 38 px de altura e pode ocupar qualquer borda da tela. Agrupe os controles que usa juntos, escolha entre 24 paletas ou use as cores do Windows ou do papel de parede.
@@ -92,6 +100,10 @@ Resolva conflitos em **Configurações → Atalhos**. A barra também oferece Ce
 | [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) | Sensores adicionais pelo servidor HTTP local em `localhost:8085` |
 
 A previsão usa a localização escolhida. A qualidade do ar vem do Open-Meteo. Ao abrir as letras, o player consulta o LRCLIB com dados da faixa. Alguns controles do Windows e operações de gravação usam PowerShell. O pareamento Bluetooth usa um componente local em C#.
+
+## Ferramenta complementar
+
+Se a Felidbar e a barra de tarefas do Windows ocuparem a borda inferior, o [Taskbar Hide (THide)](https://github.com/amnweb/thide), do amnweb, permite ocultar a barra do Windows e restaurá-la pela bandeja do sistema. O THide funciona de forma independente da Felidbar. [Download opcional](https://github.com/amnweb/thide/releases/latest).
 
 ## Solução de problemas
 
