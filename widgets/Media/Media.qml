@@ -165,7 +165,7 @@ Item {
     readonly property bool shown: !settings.hideEmpty || player.available
 
     implicitWidth: shown ? row.implicitWidth : 0
-    implicitHeight: shown ? row.implicitHeight : 0
+    implicitHeight: shown ? row.implicitHeight + sideLabel.implicitHeight : 0
     // Move the media control toward the tray without changing slot spacing.
     transform: Translate { x: media.bar.vertical ? 0 : 2 }
     visible: shown
@@ -272,7 +272,7 @@ Item {
     Row {
         id: row
         anchors.horizontalCenter: media.bar.vertical ? parent.horizontalCenter : undefined
-        height: parent.height
+        height: parent.height - sideLabel.implicitHeight
         spacing: 6
 
         Item {
@@ -379,14 +379,29 @@ Item {
             id: trackLabel
 
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.min(implicitWidth, media.settings.maxLabelWidth)
-            visible: player.available && !media.bar.vertical && !media.bar.compactLabels
-            text: media.label
+            visible: player.available && media.bar.widgetText.Media && !media.bar.vertical && !media.bar.compactLabels
+            text: titleMetrics.elidedText === media.label ? media.label
+                : titleMetrics.elidedText.replace(/\s*(?:\u2026|\.{3})$/, "")
             textFormat: Text.PlainText
-            elide: Text.ElideRight
             color: mediaHover.color
             font: media.settings.font
+
+            TextMetrics {
+                id: titleMetrics
+                font: trackLabel.font
+                text: media.label
+                elide: Text.ElideRight
+                elideWidth: media.settings.maxLabelWidth
+            }
         }
+    }
+
+    SideBarLabel {
+        id: sideLabel
+        text: media.bar.vertical && media.bar.widgetText.Media && player.available ? media.label : ""
+        sideways: true
+        labelFont: media.settings.font
+        ink: mediaHover.color
     }
 
     Rectangle {

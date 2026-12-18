@@ -30,13 +30,13 @@ bars:
         - Todo
         - local.clipboardhistory
         - Wallpapers
-        - Bluetooth
-        - Displays
+        # yasb-disabled: - Bluetooth
+        # yasb-disabled: - Displays
         - KomorebiLayout
         - KomorebiWorkspaces
+        - QuickLaunch
         - ActiveWindow
       center:
-        - QuickLaunch
         - Weather
         - Clock
       right:
@@ -45,5 +45,6 @@ bars:
         - Volume
         - Systray
         - HardwareMonitor
+        - SystemUpdates
         - Notifications
         - PowerMenu

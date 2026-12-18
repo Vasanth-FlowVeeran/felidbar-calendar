@@ -38,6 +38,21 @@ Item {
     readonly property string title: ColorSchemes.translate("hardware.title")
     readonly property string unavailable: ColorSchemes.translate("common.unavailable")
     readonly property var preferences: IndicatorPreferences.options
+    readonly property var indicatorLayout: bar.appearance?.widgetEditor.indicatorPreview ?? IndicatorPreferences.layout
+    readonly property bool pills: ColorSchemes.options.barFormat === "pills"
+    readonly property var pillBreaks: {
+        const breaks = []
+        if (pills) {
+            for (let i = 1; i < indicators.count; ++i) {
+                const item = indicators.itemAt(i)
+                if (item?.before) {
+                    const origin = bar.vertical ? item.y : item.x
+                    breaks.push({ end: origin - barStats.spacing, start: origin + item.before })
+                }
+            }
+        }
+        return breaks
+    }
     readonly property int diskRefresh: Math.max(5000, preferences.interval || driveSettings.popupInterval)
     readonly property int diskPollInterval: popup.visible ? diskRefresh : driveSettings.updateInterval
     readonly property bool gpuAvailable: gpu.available
@@ -64,11 +79,7 @@ Item {
     property int diskSensorFailures: 0
     readonly property real networkPeak: Math.max(0, ...downloadHistory, ...uploadHistory)
     readonly property var indicatorTitles: HardwareInventory.indicatorTitles
-    readonly property var availableIndicators: Array.from(IndicatorPreferences.order).filter(key => key !== "gpu" || gpu.available)
-    readonly property var shownIndicators: {
-        const visible = availableIndicators.filter(key => IndicatorPreferences.indicators[key])
-        return visible.length ? visible : ["cpu"]
-    }
+    readonly property var shownIndicators: IndicatorPreferences.visibleKeys(indicatorLayout, gpu.available)
     readonly property bool watchBarCpuTemperature: visible && cpuTemperatureMode && shownIndicators.includes("cpu")
     readonly property bool shareSensors: settings.lhmUrl === driveSettings.lhmUrl
     readonly property var diskReport: DriveLogic.evaluate(
@@ -252,14 +263,17 @@ Item {
         }
     }
 
-    function openDiskPopup() {
-        if (popup.visible && popup.page === "disks") {
+    function openSection(section: string, keyboard: bool) {
+        if (popup.visible && popup.page === section) {
             popup.close()
             return
         }
-        popup.page = "disks"
+        popup.direct = true
+        popup.page = section
         if (!popup.visible)
             togglePopup()
+        if (keyboard)
+            backButton.forceActiveFocus(Qt.TabFocusReason)
     }
 
     function openVolume(letter: string) {
@@ -348,43 +362,65 @@ Item {
         spacing: 8
 
         Repeater {
+            id: indicators
             model: hardware.shownIndicators
             delegate: Item {
                 id: stat
 
                 required property string modelData
+                required property int index
+                readonly property bool showText: (hardware.bar.vertical ? hardware.indicatorLayout.verticalLabels
+                    : hardware.indicatorLayout.labels)[modelData]
+                readonly property bool compact: showText && !hardware.bar.vertical
+                    && modelData === "network" && hardware.preferences.networkMode === "compact"
+                readonly property var groups: hardware.indicatorLayout.groups
+                readonly property bool classicChip: !hardware.pills && modelData === "network"
+                    && hardware.shownIndicators.every(key => key === "network" || groups[key] !== groups.network)
+                    && hardware.shownIndicators.length > 1
+                readonly property int before: classicChip ? 6 : hardware.pills && index > 0
+                    && groups[hardware.shownIndicators[index - 1]] !== groups[modelData] ? barStats.spacing : 0
+                readonly property int after: classicChip ? 6 : 0
                 readonly property string value: hardware.barValues[modelData]
                 readonly property bool disk: modelData === "disk"
                 readonly property color ink: disk ? hardware.diskInk : hardware.theme.colors.accent
                 readonly property int iconSize: disk ? Math.round(hardware.driveSettings.iconSize * 5 / 6)
                     : hardware.theme.bar.iconFont.pixelSize - (modelData === "cpu" ? 1 : modelData === "ram" ? 2 : 0)
 
-                width: hardware.bar.vertical ? hardware.width : indicator.implicitWidth
-                height: hardware.bar.vertical ? 20 + verticalValue.implicitHeight : barStats.height
+                width: hardware.bar.vertical ? hardware.width : before + indicator.implicitWidth + after
+                height: hardware.bar.vertical ? before + 20 + sideText.implicitHeight + after : barStats.height
                 activeFocusOnTab: true
                 Accessible.role: Accessible.Button
                 Accessible.name: disk
                     ? [hardware.indicatorTitles.disk, value, hardware.diskSummary].filter(part => part !== "").join(", ")
                     : `${hardware.indicatorTitles[modelData]}, ${value}`
-                Accessible.onPressAction: open()
-                Keys.onReturnPressed: open()
-                Keys.onEnterPressed: open()
-                Keys.onSpacePressed: open()
+                Accessible.onPressAction: open(true)
+                Keys.onReturnPressed: open(true)
+                Keys.onEnterPressed: open(true)
+                Keys.onSpacePressed: open(true)
 
-                function open() {
-                    if (disk)
-                        hardware.openDiskPopup()
-                    else
-                        hardware.togglePopup()
+                function open(keyboard: bool) {
+                    hardware.openSection(disk ? "disks" : modelData, keyboard)
+                }
+
+                Rectangle {
+                    visible: stat.classicChip
+                    anchors.centerIn: parent
+                    width: hardware.bar.vertical ? 26 : stat.width
+                    height: hardware.bar.vertical ? stat.height : 26
+                    radius: 13
+                    color: Qt.alpha(hardware.theme.colors.accent, 0.16)
                 }
 
                 Row {
                     id: indicator
+                    x: hardware.bar.vertical ? 0 : stat.before
+                    y: hardware.bar.vertical ? stat.before : 0
                     anchors.horizontalCenter: hardware.bar.vertical ? parent.horizontalCenter : undefined
                     height: hardware.bar.vertical ? 20 : stat.height
                     spacing: stat.modelData === "network" ? 6 : stat.disk ? 4 : 3
 
                     HardwareIcon {
+                        visible: !stat.compact
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.verticalCenterOffset: stat.disk || stat.modelData === "cpu" ? 1 : 0
                         indicatorKey: stat.modelData
@@ -401,30 +437,47 @@ Item {
 
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
-                        visible: !hardware.bar.vertical && text !== ""
-                        text: stat.value
+                        visible: stat.showText && !hardware.bar.vertical && text !== ""
+                        text: stat.compact ? stat.value.replace("  ↑", "\n↑") : stat.value
                         textFormat: Text.PlainText
                         color: statHover.color
-                        font: stat.disk ? hardware.driveSettings.font : hardware.theme.bar.font
+                        font: stat.compact ? Qt.font({ family: hardware.theme.bar.font.family,
+                            weight: hardware.theme.bar.font.weight, pixelSize: 10 })
+                            : stat.disk ? hardware.driveSettings.font : hardware.theme.bar.font
+                        lineHeightMode: stat.compact ? Text.FixedHeight : Text.ProportionalHeight
+                        lineHeight: stat.compact ? 12 : 1
                     }
                 }
 
-                Label {
-                    id: verticalValue
-                    visible: hardware.bar.vertical
+                Column {
+                    id: sideText
                     anchors.horizontalCenter: parent.horizontalCenter
-                    y: 20
-                    width: 26
-                    horizontalAlignment: Text.AlignHCenter
-                    fontSizeMode: Text.HorizontalFit
-                    minimumPixelSize: 8
-                    elide: Text.ElideRight
-                    text: hardware.bar.vertical ? stat.value.replace("  ↑", "\n↑") : ""
-                    textFormat: Text.PlainText
-                    font.family: hardware.theme.bar.font.family
-                    font.weight: hardware.theme.bar.font.weight
-                    font.pixelSize: 10
-                    color: statHover.color
+                    y: stat.before + 20
+                    readonly property var lines: {
+                        if (!hardware.bar.vertical || !stat.showText || !stat.value)
+                            return []
+                        if (stat.disk && hardware.barVolume)
+                            return [hardware.percent(hardware.barVolume.usedPercent)]
+                        return stat.value.replace(" °C", "°").split(/\s+/)
+                    }
+                    Repeater {
+                        model: sideText.lines.length
+                        Text {
+                            required property int index
+                            width: 24
+                            horizontalAlignment: Text.AlignHCenter
+                            font.family: hardware.theme.bar.font.family
+                            font.weight: hardware.theme.bar.font.weight
+                            font.pixelSize: 10
+                            fontSizeMode: Text.HorizontalFit
+                            minimumPixelSize: 8
+                            elide: Text.ElideRight
+                            textFormat: Text.PlainText
+                            text: sideText.lines[index] ?? ""
+                            color: statHover.color
+                            Accessible.ignored: true
+                        }
+                    }
                 }
 
                 Rectangle {
@@ -447,7 +500,7 @@ Item {
                     cursorShape: Qt.PointingHandCursor
                     onClicked: mouse => {
                         if (mouse.button === Qt.LeftButton)
-                            stat.open()
+                            stat.open(false)
                         else if (stat.disk)
                             hardware.openVolume(hardware.barVolume?.letter ?? (hardware.preferences.disk ? "" : hardware.driveSettings.barVolume))
                         else if (stat.modelData === "cpu" && hardware.cpuTemperatureMode)
@@ -465,9 +518,11 @@ Item {
                     hoverRequested: statArea.containsMouse && !statArea.pressed && !popup.visible
                     tonalDetail: true
                     badgeTone: stat.ink
-                    text: stat.disk && hardware.barVolume ? DriveLogic.volumeName(hardware.barVolume)
+                    readonly property string caption: stat.disk && hardware.barVolume ? DriveLogic.volumeName(hardware.barVolume)
                         : stat.modelData === "network" && network.data.adapterName ? network.data.adapterName
                         : hardware.indicatorTitles[stat.modelData]
+                    text: (!stat.showText || hardware.bar.vertical) && stat.modelData !== "network" && stat.value
+                        ? `${caption} · ${stat.value}` : caption
                     detail: hardware.indicatorDetail(stat.modelData)
                     onOpened: {
                         if (stat.modelData === "cpu") {
@@ -541,89 +596,15 @@ Item {
         glyphs: hardware.indicatorGlyphs
     }
 
-    component Card: Rectangle {
-        id: card
-
-        required property string heading
-        required property string indicatorKey
-        required property color tone
-        property string headline: ""
-        default property alias details: cardLayout.data
-
-        Layout.fillWidth: true
-        implicitHeight: 300
-        Accessible.role: Accessible.Pane
-        Accessible.name: card.heading
-        radius: 21
-        color: Qt.tint(hardware.theme.colors.card, Qt.alpha(tone, 0.09))
-        border.width: 1
-        border.color: hardware.theme.colors.cardBorder
-
-        RowLayout {
-            id: cardHeader
-
-            x: 14
-            y: 13
-            width: parent.width - 28
-            spacing: 9
-
-            Rectangle {
-                implicitWidth: 34
-                implicitHeight: 34
-                radius: 10
-                color: Qt.tint(hardware.theme.colors.card, Qt.alpha(card.tone, 0.20))
-                HardwareIcon {
-                    anchors.centerIn: parent
-                    indicatorKey: card.indicatorKey
-                    ink: card.tone
-                    size: 20
-                }
-            }
-
-            Text {
-                Layout.fillWidth: true
-                text: card.heading
-                textFormat: Text.PlainText
-                elide: Text.ElideRight
-                color: hardware.theme.colors.text
-                font: hardware.theme.popup.font
-            }
-
-            Text {
-                visible: text !== ""
-                text: card.headline
-                color: card.tone
-                font.family: hardware.theme.popup.font.family
-                font.pixelSize: 28
-                font.weight: Font.DemiBold
-            }
-        }
-
-        ColumnLayout {
-            id: cardLayout
-
-            anchors.top: cardHeader.bottom
-            anchors.topMargin: 9
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: 14
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.leftMargin: 14
-            anchors.rightMargin: 14
-            spacing: 9
-        }
-    }
-
     component MetricGrid: GridLayout {
         id: grid
 
         required property var entries
-        property bool compact: false
         Layout.fillWidth: true
         columns: 2
         uniformCellWidths: true
         columnSpacing: 10
-        rowSpacing: compact ? 2 : 6
+        rowSpacing: 2
 
         Repeater {
             model: grid.entries.length
@@ -641,7 +622,7 @@ Item {
                     Layout.fillWidth: true
                     text: ColorSchemes.translate(metric.entry.key)
                     color: metric.entry.tone ?? hardware.theme.colors.textSecondary
-                    font.pixelSize: grid.compact ? 11 : hardware.theme.popup.font.pixelSize
+                    font.pixelSize: 11
                     elide: Text.ElideRight
                 }
 
@@ -649,8 +630,8 @@ Item {
                     Layout.fillWidth: true
                     text: metric.entry.value
                     color: hardware.theme.colors.text
-                    font.pixelSize: grid.compact && metric.entry.primary ? 14 : hardware.theme.popup.font.pixelSize
-                    font.weight: grid.compact ? Font.DemiBold : hardware.theme.popup.font.weight
+                    font.pixelSize: metric.entry.primary ? 14 : hardware.theme.popup.font.pixelSize
+                    font.weight: Font.DemiBold
                     elide: Text.ElideRight
                 }
             }
@@ -804,7 +785,6 @@ Item {
 
             MetricGrid {
                 visible: tile.hasReading
-                compact: true
                 entries: tile.metrics
             }
 
@@ -859,6 +839,7 @@ Item {
 
         property real reveal: 0
         property string page: "overview"
+        property bool direct: false
         readonly property bool isOverview: page === "overview"
         readonly property bool wide: width >= 435
         readonly property var pageTitles: ({
@@ -873,6 +854,7 @@ Item {
             - (hardware.bar.vertical ? 16 : hardware.height + hardware.theme.popup.gap + 16))
 
         function showDetails(section: string, keyboard: bool): void {
+            direct = false
             page = section
             if (keyboard)
                 backButton.forceActiveFocus(Qt.TabFocusReason)
@@ -880,7 +862,7 @@ Item {
 
         objectName: "menu"
         title: hardware.title
-        width: Math.min(hardware.settings.popupWidth, hardware.Screen.width - 16)
+        width: Math.min(isOverview ? hardware.settings.popupWidth : 360, hardware.Screen.width - 16)
         height: Math.min(670, viewportLimit, isOverview ? 670
             : Math.ceil(popupLayout.implicitHeight + 2 * popupLayout.anchors.margins))
         anchor: hardware
@@ -943,8 +925,8 @@ Item {
                     PanelButton {
                         id: backButton
                         visible: !popup.isOverview
-                        glyph: "\ue5c4"
-                        Accessible.name: ColorSchemes.translate("hardware.backToOverview")
+                        glyph: popup.direct ? "\ue871" : "\ue5c4"
+                        Accessible.name: ColorSchemes.translate(popup.direct ? "hardware.overview" : "hardware.backToOverview")
                         onClicked: popup.page = "overview"
                     }
                     PanelText {
@@ -1154,13 +1136,16 @@ Item {
                             }
 
                             Repeater {
-                                model: popup.page === "disks" ? hardware.overviewDisks : []
+                                model: popup.page === "disks" ? hardware.overviewDisks.length : 0
 
-                                DriveUi.DiskCard {
-                                    required property var modelData
+                                delegate: DriveUi.DiskCard {
+                                    required property int index
+                                    readonly property string identity: HardwareInventory.diskKey(disk)
+                                    onIdentityChanged: expanded = false
 
                                     Layout.fillWidth: true
-                                    disk: modelData
+                                    disk: hardware.overviewDisks[index]
+                                    expandable: true
                                     settings: hardware.driveSettings
                                     theme: hardware.theme
                                     onOpenVolume: letter => hardware.openVolume(letter)
@@ -1178,173 +1163,49 @@ Item {
                             }
                         }
 
-                        Card {
-                            visible: popup.page === "cpu"
-                            heading: ColorSchemes.translate("cpu.cpu")
-                            indicatorKey: "cpu"
-                            tone: hardware.settings.cpuColor
-                            headline: hardware.percent(cpu.data.percent.total)
+                        Loader {
+                            Layout.fillWidth: true
+                            active: popup.visible
+                            visible: status === Loader.Ready
+                            sourceComponent: popup.page === "cpu" ? cpuDetails
+                                : popup.page === "gpu" ? gpuDetails : popup.page === "ram" ? ramDetails : null
 
-                            PerformanceGraph {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                stretchHistory: true
-                                active: popup.visible && popup.page === "cpu"
-                                samples: hardware.cpuHistory
-                                ink: hardware.settings.cpuColor
-                                gridColor: hardware.theme.colors.divider
+                            Component {
+                                id: cpuDetails
+                                PerformanceDetails {
+                                    host: hardware
+                                    section: "cpu"
+                                    stats: cpu.data
+                                    available: hardware.cpuHistory.length > 0
+                                }
                             }
-
-                            MetricGrid {
-                                entries: {
-                                    const values = [
-                                        { key: "cpu.currentFrequency", value: hardware.frequency(cpu.data.freq.current) },
-                                        { key: "cpu.baseFrequency", value: hardware.frequency(cpu.data.freq.max) },
-                                        { key: "cpu.physicalCores", value: hardware.number(cpu.data.cores.physical, 0) },
-                                        { key: "cpu.logicalCores", value: hardware.number(cpu.data.cores.total, 0) }
-                                    ]
-                                    values.push({ key: "weather.temperature", value: hardware.temperature(hardware.cpuTemperature) })
-                                    return values
+                            Component {
+                                id: gpuDetails
+                                PerformanceDetails {
+                                    host: hardware
+                                    section: "gpu"
+                                    stats: gpu.data
+                                    available: gpu.available
+                                }
+                            }
+                            Component {
+                                id: ramDetails
+                                PerformanceDetails {
+                                    host: hardware
+                                    section: "ram"
+                                    stats: ram.data
+                                    available: ram.data.virtual.total > 0
                                 }
                             }
                         }
 
-                        Card {
-                            visible: popup.page === "ram"
-                            heading: ColorSchemes.translate("memory.memory")
-                            indicatorKey: "ram"
-                            tone: hardware.settings.memoryColor
-                            headline: hardware.percent(ram.data.virtual.percent)
-
-                            PerformanceGraph {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                stretchHistory: true
-                                active: popup.visible && popup.page === "ram"
-                                samples: hardware.ramHistory
-                                ink: hardware.settings.memoryColor
-                                gridColor: hardware.theme.colors.divider
-                            }
-
-                            Rectangle {
-                                Layout.fillWidth: true
-                                implicitHeight: 6
-                                radius: height / 2
-                                color: hardware.theme.colors.control
-
-                                Rectangle {
-                                    width: parent.width * Math.max(0, Math.min(ram.data.virtual.percent, 100)) / 100
-                                    height: parent.height
-                                    radius: height / 2
-                                    color: hardware.settings.memoryColor
-                                    Behavior on width { NumberAnimation { duration: 250 } }
-                                }
-                            }
-
-                            MetricGrid {
-                                entries: [
-                                    { key: "hardware.inUse", value: hardware.usage(ram.data.virtual.used, ram.data.virtual.total) },
-                                    { key: "memory.available", value: hardware.amount(ram.data.virtual.available) },
-                                    { key: "memory.cached", value: hardware.amount(ram.data.cached_bytes) },
-                                    { key: "memory.swapInUse", value: hardware.usage(ram.data.swap.used, ram.data.swap.total) }
-                                ]
-                            }
-                        }
-
-                        Card {
-                            visible: popup.page === "gpu"
-                            heading: gpu.data.name ? ColorSchemes.translate("format.dotSeparated").arg("GPU").arg(gpu.data.name) : "GPU"
-                            indicatorKey: "gpu"
-                            tone: hardware.settings.gpuColor
-                            headline: gpu.available ? hardware.percent(gpu.data.utilization) : ""
-
-                            PerformanceGraph {
-                                visible: gpu.available
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                stretchHistory: true
-                                active: popup.visible && popup.page === "gpu" && gpu.available
-                                samples: hardware.gpuHistory
-                                ink: hardware.settings.gpuColor
-                                gridColor: hardware.theme.colors.divider
-                            }
-
-                            MetricGrid {
-                                visible: gpu.available
-                                entries: {
-                                    const data = gpu.data
-                                    const values = [
-                                        { key: "hardware.videoMemory", value: hardware.usage(data.mem_used, data.mem_total) }
-                                    ]
-                                    values.push({ key: "weather.temperature", value: hardware.temperature(data.temp > 0 ? data.temp : NaN) })
-                                    if (data.mem_shared_total > 0)
-                                        values.push({ key: "hardware.sharedMemory", value: hardware.usage(data.mem_shared_used, data.mem_shared_total) })
-                                    if (data.power_draw > 0)
-                                        values.push({ key: "hardware.powerDraw", value: ColorSchemes.translate("hardware.watts").arg(hardware.number(data.power_draw, 1)) })
-                                    if (data.fan_speed > 0)
-                                        values.push({ key: "hardware.fan", value: hardware.percent(data.fan_speed) })
-                                    return values
-                                }
-                            }
-
-                            PanelText {
-                                visible: !gpu.available
-                                Layout.fillWidth: true
-                                text: hardware.unavailable
-                                color: hardware.theme.colors.textSecondary
-                            }
-                        }
-
-                        Card {
-                            visible: popup.page === "network"
-                            heading: network.data.adapterName
-                                ? ColorSchemes.translate("format.dotSeparated").arg(ColorSchemes.translate("hardware.network")).arg(network.data.adapterName)
-                                : ColorSchemes.translate("hardware.network")
-                            indicatorKey: "network"
-                            tone: hardware.settings.downloadColor
-
-                            Item {
-                                visible: hardware.networkRatesAvailable
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-
-                                PerformanceGraph {
-                                    anchors.fill: parent
-                                    active: popup.visible && popup.page === "network" && hardware.networkRatesAvailable
-                                    samples: hardware.downloadHistory
-                                    stretchHistory: true
-                                    maximum: Math.max(1, hardware.networkPeak)
-                                    ink: hardware.settings.downloadColor
-                                    gridColor: hardware.theme.colors.divider
-                                }
-
-                                PerformanceGraph {
-                                    anchors.fill: parent
-                                    active: popup.visible && popup.page === "network" && hardware.networkRatesAvailable
-                                    samples: hardware.uploadHistory
-                                    stretchHistory: true
-                                    maximum: Math.max(1, hardware.networkPeak)
-                                    ink: hardware.settings.uploadColor
-                                    showGrid: false
-                                    filled: false
-                                }
-                            }
-
-                            MetricGrid {
-                                visible: hardware.networkRatesAvailable
-                                entries: [
-                                    { key: "hardware.download", value: hardware.speed(network.data.downloadRate), tone: hardware.settings.downloadColor },
-                                    { key: "hardware.upload", value: hardware.speed(network.data.uploadRate), tone: hardware.settings.uploadColor },
-                                    { key: "hardware.peak", value: hardware.speed(hardware.networkPeak) }
-                                ]
-                            }
-
-                            Text {
-                                Layout.fillWidth: true
-                                visible: !hardware.networkRatesAvailable
-                                text: ColorSchemes.translate("common.unavailable")
-                                color: hardware.theme.colors.textSecondary
-                                font: hardware.theme.popup.font
+                        Loader {
+                            Layout.fillWidth: true
+                            active: popup.visible && popup.page === "network"
+                            visible: active
+                            sourceComponent: NetworkDetails {
+                                hardware: popup.anchor
+                                monitor: network
                             }
                         }
 
@@ -1363,12 +1224,13 @@ Item {
                     HardwareIcon {
                         glyph: "\ue88e"
                         glyphFont: hardware.theme.popup.iconFont
-                        ink: hardware.diskSensorsReached ? hardware.theme.colors.success : hardware.theme.colors.textSecondary
+                        ink: popup.page !== "network" && hardware.diskSensorsReached ? hardware.theme.colors.success : hardware.theme.colors.textSecondary
                         size: 14
                     }
                     PanelText {
                         Layout.fillWidth: true
-                        text: ColorSchemes.translate(hardware.diskSensorsReached ? "hardware.sensorsOnline" : "hardware.sensorsOffline")
+                        text: ColorSchemes.translate(popup.page === "network" ? "hardware.historySource"
+                            : hardware.diskSensorsReached ? "hardware.sensorsOnline" : "hardware.sensorsOffline")
                         font.pixelSize: 11
                         wrapMode: Text.Wrap
                         color: hardware.theme.colors.textSecondary
@@ -1376,8 +1238,12 @@ Item {
                     PanelButton {
                         implicitHeight: 28
                         glyph: "\ue5d5"
-                        Accessible.name: ColorSchemes.translate("hardware.refreshSensors")
+                        Accessible.name: ColorSchemes.translate(popup.page === "network" ? "hardware.historyRefresh" : "hardware.refreshSensors")
                         onClicked: {
+                            if (popup.page === "network") {
+                                network.refresh()
+                                return
+                            }
                             HardwareInventory.refreshDisks()
                             diskSensorsReader.read()
                             cpuSensorsReader.read()

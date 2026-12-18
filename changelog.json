@@ -1,5 +1,16 @@
 [
   {
+    "version": 3,
+    "date": "2026-12-17",
+    "changes": [
+      "Settings now has search and five sections. Widgets separates Organize, Group, Text and Options, with independent labels for horizontal and vertical bars.",
+      "Hardware Monitor adds live network traffic, usage history and individual detail panels. CPU, GPU, RAM, drives and network can be reordered and grouped.",
+      "Updates checks Windows Update, Winget and Scoop automatically. The icon appears only when updates are available. Installation is manual.",
+      "New profiles start in English with Catppuccin Mocha, Lavender accents and a top bar in Pills mode. QuickLaunch moves to the left; Bluetooth and Displays start disabled.",
+      "The power menu opens in the center with six actions including Hibernate. Bluetooth and Updates use matching tooltips. The clock abbreviates weekdays and sits closer to Weather in Pills mode."
+    ]
+  },
+  {
     "version": 2,
     "date": "2026-12-17",
     "changes": [

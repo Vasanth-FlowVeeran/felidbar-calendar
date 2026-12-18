@@ -19,10 +19,10 @@ ComboBox {
         Accessible.ignored: true
     }
 
-    Layout.preferredWidth: 112
+    Layout.preferredWidth: 34
     implicitHeight: 34
-    leftPadding: 11
-    rightPadding: 31
+    leftPadding: 0
+    rightPadding: 0
     topPadding: 0
     bottomPadding: 0
     hoverEnabled: true
@@ -36,20 +36,13 @@ ComboBox {
             : picker.theme.colors.cardBorder
     }
 
-    contentItem: Text {
-        text: picker.displayText
-        font: picker.font
-        color: picker.enabled ? picker.theme.colors.text : picker.theme.colors.textDisabled
-        elide: Text.ElideRight
-        verticalAlignment: Text.AlignVCenter
-    }
-
-    indicator: Glyph {
-        x: picker.width - width - 8
-        y: (picker.height - height) / 2
-        width: 18
-        height: 18
-        text: picker.popup.visible ? "\ue5ce" : "\ue5cf"
+    ToolTip.visible: (hovered || visualFocus) && !popup.visible
+    ToolTip.delay: 400
+    ToolTip.text: Accessible.name
+    indicator: null
+    contentItem: Glyph {
+        text: "\ue5d4"
+        font.pixelSize: 20
         color: picker.popup.visible ? picker.theme.colors.accent : picker.theme.colors.textSecondary
     }
 
@@ -101,7 +94,8 @@ ComboBox {
 
         readonly property int optionHeight: 30
         popupType: Popup.Window
-        width: picker.width
+        width: 144
+        x: picker.width - width
         leftPadding: 4
         rightPadding: 4
         topPadding: 4

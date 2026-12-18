@@ -1,5 +1,27 @@
 .pragma library
 
+function textDefaults(vertical) {
+    return {
+        ActiveWindow: !vertical, Bluetooth: false, Clock: true, Drives: !vertical,
+        KomorebiLayout: !vertical, Media: !vertical, Notes: false, Notifications: true,
+        SystemUpdates: false, Todo: false, Volume: !vertical, Weather: true
+    }
+}
+
+function textKey(name, vertical) {
+    return (vertical ? "vertical:" : "horizontal:") + name
+}
+
+function widgetText(vertical, overrides) {
+    const labels = textDefaults(vertical)
+    for (const name of Object.keys(labels)) {
+        const value = overrides[textKey(name, vertical)]
+        if (typeof value === "boolean")
+            labels[name] = value
+    }
+    return labels
+}
+
 // Store only exceptions to the original pairs, independent of order and position.
 const tools = ["Notes", "Todo", "local.clipboardhistory", "Wallpapers"]
 const defaultPairs = ["Clock|Weather", "KomorebiLayout|KomorebiWorkspaces", "AudioVisualizer|Media", "Media|Volume"]

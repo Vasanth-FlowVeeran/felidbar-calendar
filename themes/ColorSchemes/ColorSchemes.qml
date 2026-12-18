@@ -243,7 +243,11 @@ QtObject {
         launcher: "alt+space", gallery: "ctrl+alt+w", clipboard: "alt+shift+v", panelScreen: "primary"
     })
     property Item shortcutCapture: null
-    property var options: loadOptions(readOptions(preferencePath) ?? readOptions(legacyAppearancePath) ?? {})
+    readonly property var initialOptions: FileStore.exists(legacyPreferencePath) ? {} : ({
+        language: "en", barFormat: "pills", barOutline: true, popupOutline: true, popupRadius: 11,
+        pillLinks: ["Bluetooth|Displays", "Bluetooth|Wallpapers"]
+    })
+    property var options: loadOptions(readOptions(preferencePath) ?? readOptions(legacyAppearancePath) ?? initialOptions)
     property bool saveFailed: false
     property bool writable: false
     property var diskOptions: ({})
@@ -372,6 +376,8 @@ QtObject {
             barOutline: typeof saved.barOutline === "boolean" ? saved.barOutline : saved.seam === true,
             barFormat: saved.barFormat === "pills" ? "pills" : "classic",
             pillLinks: Array.isArray(saved.pillLinks) ? saved.pillLinks.filter(key => typeof key === "string") : [],
+            widgetText: saved.widgetText && typeof saved.widgetText === "object" && !Array.isArray(saved.widgetText)
+                ? saved.widgetText : {},
             autoBarGroupInset: saved.autoBarGroupInset !== false,
             barTooltips: saved.barTooltips !== false,
             quickLaunchBarIcon: saved.quickLaunchBarIcon !== false,
@@ -384,6 +390,8 @@ QtObject {
             popupRadius: Number.isFinite(saved.popupRadius)
                 ? Math.max(0, Math.min(maxPopupRadius, Math.round(saved.popupRadius))) : null,
             weatherUnits: saved.weatherUnits === "imperial" ? "imperial" : "metric",
+            windowsCheckHours: [6, 12, 24, 48].includes(saved.windowsCheckHours) ? saved.windowsCheckHours : 24,
+            packageCheckHours: [1, 4, 8, 24].includes(saved.packageCheckHours) ? saved.packageCheckHours : 4,
             clockFormat: ["auto", "12h", "24h"].includes(saved.clockFormat) ? saved.clockFormat : "24h",
             wallpaperAutoChange: saved.wallpaperAutoChange === true,
             wallpaperInterval: wallpaperIntervals.includes(saved.wallpaperInterval) ? saved.wallpaperInterval : 5,
@@ -459,8 +467,9 @@ QtObject {
         updateOptions(changes)
     }
 
-    function restoreSavedLinks() {
-        options = Object.assign({}, options, { pillLinks: loadOptions(diskOptions).pillLinks })
+    function restoreWidgetOptions() {
+        const saved = loadOptions(diskText === null ? initialOptions : diskOptions)
+        options = Object.assign({}, options, { pillLinks: saved.pillLinks, widgetText: saved.widgetText })
     }
 
     function updateOptions(changes, delayed = false) {

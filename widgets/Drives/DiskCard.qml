@@ -16,6 +16,8 @@ Rectangle {
     required property DriveSettings settings
     required property Theme theme
     property bool compact: false
+    property bool expandable: false
+    property bool expanded: false
     property string detailsLabel: ""
 
     signal openVolume(string letter)
@@ -26,7 +28,9 @@ Rectangle {
         : diskState === "warning" ? settings.warningColor
         : disk.health === "Healthy" ? theme.colors.success : settings.popupSecondaryTextColor
     readonly property var readings: Logic.readings(disk, ColorSchemes.translate, ColorSchemes.locale)
-    readonly property int inner: compact ? 8 : settings.popupPadding
+    readonly property int primaryCount: Number.isFinite(disk.sensors?.temperature) ? 1 : 0
+    readonly property bool hasDetails: expandable && readings.length > primaryCount
+    readonly property int inner: compact ? 8 : expandable ? 12 : settings.popupPadding
     readonly property int verticalInset: compact ? 7 : inner
     readonly property font smallFont: compact
         ? Qt.font({ family: settings.popupSmallFont.family, pixelSize: 11 }) : settings.popupSmallFont
@@ -69,7 +73,7 @@ Rectangle {
             spacing: 8
 
             Text {
-                visible: card.compact
+                visible: card.compact || card.expandable
                 text: card.settings.icons.drive
                 color: card.theme.colors.accent
                 font.family: card.settings.iconFont.family
@@ -86,6 +90,8 @@ Rectangle {
                     Layout.fillWidth: true
                     text: card.disk.model
                     textFormat: Text.PlainText
+                    wrapMode: card.expandable ? Text.Wrap : Text.NoWrap
+                    maximumLineCount: card.expandable ? 2 : 1
                     elide: Text.ElideRight
                     color: card.settings.popupTextColor
                     font: card.compact ? Qt.font({ family: card.settings.popupStrongFont.family, pixelSize: 12, weight: Font.DemiBold })
@@ -165,11 +171,11 @@ Rectangle {
 
         Flow {
             Layout.fillWidth: true
-            visible: card.readings.length > 0
+            visible: card.readings.length > 0 && (!card.hasDetails || card.expanded)
             spacing: card.compact ? 6 : 12
 
             Repeater {
-                model: card.readings
+                model: card.hasDetails && !card.expanded ? [] : card.readings
 
                 Text {
                     required property var modelData
@@ -184,7 +190,7 @@ Rectangle {
 
         Text {
             Layout.fillWidth: true
-            visible: !card.compact && card.readings.length === 0
+            visible: !card.compact && !card.expandable && card.readings.length === 0
             text: ColorSchemes.translate("drives.sensorsUnavailable")
             wrapMode: Text.Wrap
             color: card.settings.popupSecondaryTextColor
@@ -223,15 +229,17 @@ Rectangle {
                     anchors.leftMargin: 4
                     anchors.rightMargin: 4
                     anchors.verticalCenter: parent.verticalCenter
-                    columns: card.compact ? 2 : 1
+                    columns: card.compact || card.expandable ? 2 : 1
                     columnSpacing: 8
                     rowSpacing: 4
 
                     RowLayout {
                         Layout.fillWidth: true
+                        Layout.columnSpan: card.expandable ? 2 : 1
 
                         Text {
                             Layout.fillWidth: true
+                            Layout.minimumWidth: 0
                             text: Logic.volumeName(volumeRow.modelData)
                             textFormat: Text.PlainText
                             elide: Text.ElideRight
@@ -262,6 +270,12 @@ Rectangle {
                             color: card.levelColor(volumeRow.modelData.status.state)
                         }
                     }
+                    Text {
+                        visible: card.expandable
+                        text: ColorSchemes.translate("format.percent").arg(volumeRow.modelData.usedPercent)
+                        color: card.settings.popupTextColor
+                        font: card.smallFont
+                    }
                 }
 
                 MouseArea {
@@ -271,6 +285,50 @@ Rectangle {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: card.openVolume(volumeRow.modelData.letter)
+                }
+            }
+        }
+
+        Button {
+            id: disclosure
+            Layout.fillWidth: true
+            visible: card.hasDetails
+            implicitHeight: 28
+            padding: 0
+            text: ColorSchemes.translate("hardware.sensorDetails")
+            Accessible.name: text + " · " + card.disk.model
+            Accessible.expanded: card.expanded
+            onClicked: card.expanded = !card.expanded
+            Keys.onReturnPressed: clicked()
+            HoverHandler { cursorShape: Qt.PointingHandCursor }
+            background: Rectangle {
+                radius: 15
+                color: Qt.alpha(card.theme.colors.accent, disclosure.hovered ? 0.19 : 0.095)
+                border.color: card.theme.colors.accent
+                border.width: disclosure.visualFocus ? 1 : 0
+            }
+            contentItem: RowLayout {
+                spacing: 4
+                Text {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 12
+                    text: disclosure.text
+                    color: card.theme.colors.text
+                    font: card.smallFont
+                }
+                Text {
+                    visible: card.hasDetails && !card.expanded && card.primaryCount > 0
+                    text: visible ? card.readings[0]?.value ?? "" : ""
+                    color: card.theme.colors.text
+                    font: card.smallFont
+                }
+                Text {
+                    Layout.rightMargin: 10
+                    text: card.expanded ? "\ue5ce" : "\ue5cf"
+                    font.family: card.settings.popupIconFont.family
+                    font.pixelSize: 18
+                    color: card.theme.colors.accent
+                    Accessible.ignored: true
                 }
             }
         }

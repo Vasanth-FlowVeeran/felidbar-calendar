@@ -34,7 +34,7 @@ Item {
         // Names to show instead of the devices' own, such as ({ "WH-1000XM4": "Headphones" })
         property var deviceAliases: ({})
         // The connected devices when the pointer rests on the widget
-        property bool tooltip: false
+        property bool tooltip: true
         property int iconSize: theme.bar.iconFont.pixelSize
         property string offIcon: "\ue1a9"
         property string onIcon: "\ue1a7"
@@ -105,7 +105,9 @@ Item {
         connectedColor: theme.colors.accent
     }
 
-    property bool showAlternate: false
+    readonly property bool configuredLabel: bar.widgetText.Bluetooth
+    property bool showAlternate: configuredLabel
+    onConfiguredLabelChanged: showAlternate = configuredLabel
 
     readonly property string edge: bar.edge
 
@@ -148,7 +150,7 @@ Item {
     }
 
     implicitWidth: row.implicitWidth
-    implicitHeight: row.implicitHeight
+    implicitHeight: row.implicitHeight + sideLabel.implicitHeight
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
     Accessible.name: !monitor.radioOn ? ColorSchemes.translate("bluetooth.bluetoothOff")
@@ -402,10 +404,11 @@ Item {
         id: row
 
         anchors.horizontalCenter: bluetooth.bar.vertical ? parent.horizontalCenter : undefined
-        height: parent.height
+        height: parent.height - sideLabel.implicitHeight
         spacing: 6
 
         Glyph {
+            id: bluetoothIcon
             objectName: "icon"
             y: Math.round((parent.height - height) / 2)
             width: bluetooth.settings.iconSize
@@ -440,6 +443,13 @@ Item {
         }
     }
 
+    SideBarLabel {
+        id: sideLabel
+        text: bluetooth.bar.vertical && bluetooth.showAlternate ? String(bluetooth.names.length) : ""
+        labelFont: bluetooth.settings.font
+        ink: bluetoothLabelHover.color
+    }
+
     MouseArea {
         id: area
 
@@ -455,16 +465,16 @@ Item {
         }
     }
 
-    ToolTip {
+    BarInfoToolTip {
         objectName: "tooltip"
-        popupType: Popup.Window
-        visible: ColorSchemes.options.barTooltips && bluetooth.settings.tooltip && area.containsMouse && !popup.visible
-        delay: 400
-        text: bluetooth.names.length > 0
-            ? [ColorSchemes.translate("bluetooth.connectedDevices"), ...bluetooth.names.map(name => `\u2022 ${name}`)].join("\n")
-            : bluetooth.settings.noDeviceLabel
-        // Away from the bar's edge
-        y: bluetooth.edge === "bottom" ? -implicitHeight - 6 : bluetooth.height + 6
+        bar: bluetooth.bar
+        anchorItem: bluetoothIcon
+        hoverRequested: bluetooth.settings.tooltip && area.containsMouse && !area.pressed && !popup.visible
+        badgeGlyph: bluetoothIcon.text
+        badgeTone: bluetooth.iconColor
+        text: ColorSchemes.translate("common.bluetooth")
+        detail: !bluetooth.radioOn ? ColorSchemes.translate("common.powerOff")
+            : bluetooth.names.length ? bluetooth.names.join(bluetooth.settings.deviceSeparator) : bluetooth.settings.noDeviceLabel
     }
 
     HoverHandler { id: triggerHover }

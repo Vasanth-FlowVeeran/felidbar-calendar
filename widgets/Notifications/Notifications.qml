@@ -237,7 +237,7 @@ Item {
             width: Math.max(height, badgeText.implicitWidth + 7)
             height: 15
             radius: height / 2
-            visible: notifications.visibleItems.length > 0
+            visible: notifications.bar.widgetText.Notifications && notifications.visibleItems.length > 0
             color: Qt.alpha(notifications.settings.badgeColor, 0.17)
 
             Text {

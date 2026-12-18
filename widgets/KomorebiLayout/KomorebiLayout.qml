@@ -193,7 +193,7 @@ Item {
 
     visible: shown
     implicitWidth: shown ? Math.ceil(content.implicitWidth) : 0
-    implicitHeight: bar.vertical ? (shown ? 20 : 0) : 26
+    implicitHeight: bar.vertical ? (shown ? 20 + sideLabel.implicitHeight : 0) : 26
 
     component MenuGlyph: Text {
         font.family: root.theme.popup.iconFont.family
@@ -299,7 +299,7 @@ Item {
     Row {
         id: content
         anchors.horizontalCenter: root.bar.vertical ? parent.horizontalCenter : undefined
-        height: root.height
+        height: root.height - sideLabel.implicitHeight
         spacing: 4
 
         Text {
@@ -325,12 +325,21 @@ Item {
 
         Label {
             anchors.verticalCenter: parent.verticalCenter
-            visible: root.paused && !root.bar.vertical
+            visible: root.paused && root.bar.widgetText.KomorebiLayout && !root.bar.vertical
             text: ColorSchemes.translate("komorebi.paused")
             textFormat: Text.PlainText
             color: layoutHover.color
             font: root.theme.bar.font
         }
+    }
+
+    SideBarLabel {
+        id: sideLabel
+        text: root.paused && root.bar.vertical && root.bar.widgetText.KomorebiLayout
+            ? ColorSchemes.translate("komorebi.paused") : ""
+        sideways: true
+        labelFont: root.theme.bar.font
+        ink: layoutHover.color
     }
 
     MouseArea {

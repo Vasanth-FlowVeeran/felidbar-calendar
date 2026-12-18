@@ -7,24 +7,26 @@ import "../../layouts/scartoni.felidbar" as Addon
 QtObject {
     id: preferences
 
-    readonly property list<string> defaultOrder: ["cpu", "ram", "gpu", "disk", "network"]
+    readonly property list<string> defaultOrder: ["cpu", "gpu", "ram", "disk", "network"]
     readonly property list<int> intervals: [0, 2000, 5000, 10000, 30000]
     readonly property Preferences.PreferenceFile storage: Preferences.PreferenceFile {
         path: Addon.Storage.file("HardwareMonitor/hardware-monitor-indicators.json")
         accepts: saved => preferences.validOptions(saved)
     }
-    readonly property var options: load(JSON.parse(storage.text || "{}"))
-    readonly property var order: options.order
-    readonly property var indicators: options.indicators
+    readonly property var options: storage.text ? load(JSON.parse(storage.text)) : defaults()
+    readonly property var layout: layoutOf(options)
     readonly property bool saveFailed: rejectedSave || storage.failedState !== ""
     property bool rejectedSave: false
 
-    function defaults(): var {
+    function defaults(legacy = false): var {
         return {
-            order: Array.from(defaultOrder),
-            indicators: { cpu: true, ram: true, gpu: true, disk: true, network: false },
+            order: legacy ? ["cpu", "ram", "gpu", "disk", "network"] : Array.from(defaultOrder),
+            indicators: { cpu: true, ram: true, gpu: true, disk: legacy, network: false },
+            labels: { cpu: true, ram: true, gpu: true, disk: true, network: true },
+            verticalLabels: { cpu: false, ram: false, gpu: false, disk: false, network: false },
+            groups: { cpu: 0, ram: 0, gpu: 0, disk: 0, network: legacy ? 0 : 1 },
             disk: "", adapter: "", unit: "auto", interval: 0,
-            cpuMetric: "usage", gpuMetric: "usage"
+            cpuMetric: "usage", gpuMetric: "usage", networkMode: "integrated"
         }
     }
 
@@ -35,17 +37,22 @@ QtObject {
         return typeof visibility === "object" && !Array.isArray(visibility)
             && defaultOrder.every(key => visibility[key] === undefined || typeof visibility[key] === "boolean")
             && (saved.order === undefined || (Array.isArray(saved.order) && saved.order.every(key => typeof key === "string")))
-            && ["disk", "adapter", "unit", "cpuMetric", "gpuMetric"].every(
+            && ["disk", "adapter", "unit", "cpuMetric", "gpuMetric", "networkMode"].every(
                 key => saved[key] === undefined || typeof saved[key] === "string")
             && (saved.interval === undefined || Number.isFinite(saved.interval))
     }
 
     function load(saved: var): var {
-        const result = defaults()
+        // Older profiles may contain only visibility flags.
+        const result = defaults(true)
         const visibility = saved.indicators ?? saved
-        for (const key of defaultOrder)
+        for (const key of defaultOrder) {
             if (typeof visibility[key] === "boolean")
                 result.indicators[key] = visibility[key]
+            for (const field of ["labels", "verticalLabels"])
+                if (typeof saved[field]?.[key] === "boolean")
+                    result[field][key] = saved[field][key]
+        }
         if (Array.isArray(saved.order)) {
             const known = saved.order.filter(key => result.order.includes(key))
             result.order = Array.from(new Set([...known, ...result.order]))
@@ -56,6 +63,13 @@ QtObject {
             result.adapter = saved.adapter
         if (["auto", "KB", "MB", "bits"].includes(saved.unit))
             result.unit = saved.unit
+        if (saved.networkMode === "compact")
+            result.networkMode = "compact"
+        if (saved.networkMode === "pill")
+            result.groups.network = 1
+        for (const key of defaultOrder)
+            if (Number.isInteger(saved.groups?.[key]) && saved.groups[key] >= 0)
+                result.groups[key] = saved.groups[key]
         if (Array.from(intervals).includes(saved.interval))
             result.interval = saved.interval
         if (saved.cpuMetric === "temperature")
@@ -65,25 +79,46 @@ QtObject {
         return result
     }
 
-    function setShown(key: string, shown: bool) {
-        change("indicators", Object.assign({}, indicators, { [key]: shown }))
+    function layoutOf(value: var): var {
+        return { order: value.order, indicators: value.indicators, groups: value.groups,
+            labels: value.labels, verticalLabels: value.verticalLabels }
     }
 
-    function move(index: int, delta: int) {
-        const next = order.slice()
-        const target = index + delta
-        if (target < 0 || target >= next.length)
-            return
-        const [key] = next.splice(index, 1)
-        next.splice(target, 0, key)
-        change("order", next)
+    function visibleKeys(layout: var, gpuAvailable: bool): var {
+        const keys = layout.order.filter(key => layout.indicators[key] && (key !== "gpu" || gpuAvailable))
+        return keys.length ? keys : ["cpu"]
+    }
+
+    function toggleLink(layout: var, shown: var, position: int): var {
+        const groups = Object.assign({}, layout.groups)
+        const left = groups[shown[position - 1]]
+        const right = groups[shown[position]]
+        let first = position
+        let last = position
+        while (last + 1 < shown.length && groups[shown[last + 1]] === right)
+            ++last
+        let next = left
+        // Reordering can put the same group on both sides of an isolated indicator.
+        if (left === right || groups[shown[last + 1]] === left) {
+            const used = Object.values(groups)
+            next = 0
+            while (used.includes(next))
+                ++next
+            if (left !== right)
+                while (first > 0 && groups[shown[first - 1]] === left)
+                    --first
+        }
+        for (let i = first; i <= last; ++i)
+            groups[shown[i]] = next
+        return groups
     }
 
     function change(key: string, value: var) {
         save(Object.assign({}, options, { [key]: value }))
     }
 
-    function save(next: var) {
+    function save(next: var): bool {
         rejectedSave = !storage.save(JSON.stringify(next, null, 2))
+        return !rejectedSave
     }
 }

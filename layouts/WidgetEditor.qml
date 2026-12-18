@@ -4,6 +4,7 @@ import QtQuick
 import Yasb
 import Yasb.Bar
 import "../themes/ColorSchemes"
+import "../widgets/HardwareMonitor" as Hardware
 import "TopBarConfig.js" as BarConfig
 import "scartoni.felidbar" as Addon
 
@@ -22,11 +23,18 @@ QtObject {
     })
     readonly property bool editPills: ColorSchemes.options.barFormat === "pills"
     property var linkDraft: []
+    property var textDraft: null
+    property bool textVertical: anchor.vertical
+    readonly property var textChoices: BarConfig.widgetText(textVertical, textDraft ?? ColorSchemes.options.widgetText ?? {})
+    readonly property var textPreview: previewActive ? textDraft : null
+    property var indicatorDraft: null
+    readonly property var indicatorLayout: indicatorDraft ?? Hardware.IndicatorPreferences.layout
+    readonly property var indicatorPreview: previewActive ? indicatorDraft : null
     property bool moveTogether: false
     readonly property bool linksChanged: editPills && JSON.stringify(linkDraft) !== JSON.stringify(ColorSchemes.options.pillLinks)
     readonly property var linkPreview: previewActive && linksChanged ? linkDraft : null
     readonly property bool widgetConfigChanged: widgetOrderChanged || Object.keys(widgetSelection).length > 0
-    readonly property bool widgetsChanged: widgetConfigChanged || linksChanged
+    readonly property bool widgetsChanged: widgetConfigChanged || linksChanged || indicatorDraft !== null || textDraft !== null
     readonly property var widgetPreview: previewActive && widgetConfigChanged
         ? previewWidgetGroups() : null
     property string widgetMessageKey: ""
@@ -52,6 +60,7 @@ QtObject {
         Displays: "displays.title",
         Drives: "drives.title",
         HardwareMonitor: "hardware.title",
+        SystemUpdates: "updates.title",
         Volume: "common.volume",
         Notifications: "common.notifications",
         PowerMenu: "common.power"
@@ -71,7 +80,24 @@ QtObject {
         }
     }
 
+    readonly property Connections indicatorPersistence: Connections {
+        target: Hardware.IndicatorPreferences.storage
+        function onSettled() {
+            if (editor.pendingWidgets?.indicators)
+                Qt.callLater(editor.finishWidgetApply)
+        }
+    }
+
+    function stageIndicators(changes: var) {
+        const next = Object.assign({}, indicatorLayout, changes)
+        indicatorDraft = JSON.stringify(next) === JSON.stringify(Hardware.IndicatorPreferences.layout) ? null : next
+        widgetMessageKey = ""
+    }
+
     function loadWidgets() {
+        textVertical = anchor.vertical
+        textDraft = null
+        indicatorDraft = null
         linkDraft = ColorSchemes.options.pillLinks
         moveTogether = false
         widgetBlock = BarConfig.widgetBlock(FileStore.read("config.yaml"), anchor.name)
@@ -166,6 +192,20 @@ QtObject {
         return -1
     }
 
+    function toggleText(name: string) {
+        const saved = ColorSchemes.options.widgetText
+        const next = Object.assign({}, textDraft ?? saved)
+        const key = BarConfig.textKey(name, textVertical)
+        const value = !textChoices[name]
+        if (value === BarConfig.textDefaults(textVertical)[name])
+            delete next[key]
+        else
+            next[key] = value
+        const keys = Object.keys(next)
+        textDraft = keys.length === Object.keys(saved).length && keys.every(key => next[key] === saved[key]) ? null : next
+        widgetMessageKey = ""
+    }
+
     function toggleLink(a, b) {
         const key = BarConfig.linkKey(a, b)
         linkDraft = linkDraft.includes(key) ? linkDraft.filter(item => item !== key) : linkDraft.concat(key).sort()
@@ -258,15 +298,22 @@ QtObject {
                 widgetMessageKey = "widgets.configChanged"
             return
         }
-        // A YAML write rebuilds the bar. Wait for the asynchronous link save first.
+        // A YAML write rebuilds the bar. Finish both preference writes first.
+        const appearance = {}
+        if (linksChanged)
+            appearance.pillLinks = linkDraft
+        if (textDraft)
+            appearance.widgetText = textDraft
         pendingWidgets = {
             original: text,
             updated: widgetConfigChanged ? BarConfig.withWidgets(text, current, widgetGroups, widgetSelection) : text,
-            links: linksChanged ? linkDraft : null,
-            previous: ColorSchemes.options.pillLinks
+            appearance: Object.keys(appearance).length ? appearance : null,
+            indicators: indicatorDraft,
+            previousIndicators: Hardware.IndicatorPreferences.options,
+            previous: { pillLinks: ColorSchemes.options.pillLinks, widgetText: ColorSchemes.options.widgetText }
         }
-        if (pendingWidgets.links)
-            ColorSchemes.updateOptions({ pillLinks: pendingWidgets.links })
+        if (pendingWidgets.appearance)
+            ColorSchemes.updateOptions(pendingWidgets.appearance)
         finishWidgetApply()
     }
 
@@ -274,18 +321,36 @@ QtObject {
         const edit = pendingWidgets
         if (!edit)
             return
-        if (edit.links) {
+        if (edit.appearance) {
             if (ColorSchemes.saveFailed) {
                 pendingWidgets = null
-                ColorSchemes.restoreSavedLinks()
+                ColorSchemes.restoreWidgetOptions()
                 widgetMessageKey = "widgets.saveFailed"
                 return
             }
             if (ColorSchemes.storageOperation !== "" || ColorSchemes.saveQueued)
                 return
-            if (JSON.stringify(ColorSchemes.diskOptions.pillLinks) !== JSON.stringify(edit.links)) {
+            if (Object.keys(edit.appearance).some(key =>
+                    JSON.stringify(ColorSchemes.diskOptions[key]) !== JSON.stringify(edit.appearance[key]))) {
                 pendingWidgets = null
                 widgetMessageKey = "widgets.configChanged"
+                return
+            }
+        }
+        if (edit.indicators) {
+            const prefs = Hardware.IndicatorPreferences
+            if (!edit.savingIndicators) {
+                edit.savingIndicators = true
+                if (prefs.save(Object.assign({}, edit.previousIndicators, edit.indicators)))
+                    return
+            }
+            if (prefs.storage.state === "saving")
+                return
+            if (prefs.saveFailed || JSON.stringify(prefs.layout) !== JSON.stringify(edit.indicators)) {
+                if (edit.appearance)
+                    ColorSchemes.updateOptions(edit.previous)
+                pendingWidgets = null
+                widgetMessageKey = "hardware.indicatorSaveFailed"
                 return
             }
         }
@@ -293,8 +358,10 @@ QtObject {
         if (edit.updated !== edit.original) {
             const changed = FileStore.read("config.yaml") !== edit.original
             if (changed || !Addon.Storage.saveConfig(edit.updated)) {
-                if (edit.links)
-                    ColorSchemes.updateOptions({ pillLinks: edit.previous })
+                if (edit.indicators)
+                    Hardware.IndicatorPreferences.save(edit.previousIndicators)
+                if (edit.appearance)
+                    ColorSchemes.updateOptions(edit.previous)
                 widgetMessageKey = changed ? "widgets.configChanged" : "widgets.saveFailed"
                 return
             }

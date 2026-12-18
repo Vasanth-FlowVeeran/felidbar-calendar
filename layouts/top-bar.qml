@@ -53,6 +53,8 @@ TopBarServices {
     rightSlot.name: widgetPreview?.[2] ? "preview-right" : vertical ? "bottom" : "right"
 
     readonly property var pillLinks: appearance?.linkPreview ?? ColorSchemes.options.pillLinks
+    readonly property var widgetText: BarConfig.widgetText(vertical,
+        appearance?.widgetEditor.textPreview ?? ColorSchemes.options.widgetText ?? {})
     readonly property bool weatherLinked: BarConfig.linked("Clock", "Weather", pillLinks)
 
     component WidgetPreview: Repeater {
@@ -63,6 +65,7 @@ TopBarServices {
 
         delegate: Loader {
             required property var modelData
+            readonly property bool widgetPreviewOnly: true
 
             width: classicBar.vertical ? preview.slot.width : Math.ceil(implicitWidth)
             height: classicBar.vertical ? Math.ceil(implicitHeight) : preview.slot.height
@@ -184,8 +187,8 @@ TopBarServices {
                 if (current && BarConfig.linked(current.last, name, classicBar.pillLinks)) {
                     const key = BarConfig.linkKey(current.last, name)
                     custom = custom || classicBar.pillLinks.includes(key)
-                    // Preserve the space reserved for the weather/calendar divider.
-                    const inset = key === "Clock|Weather" ? 0 : classicBar.compactPairInset
+                    // Match the horizontal gap before the divider to the calendar icon's inset.
+                    const inset = key === "Clock|Weather" ? (classicBar.vertical ? 0 : 3) : classicBar.compactPairInset
                     current.start += inset
                     current.trim += inset
                     current.end = end - current.trim
@@ -219,7 +222,23 @@ TopBarServices {
                         span.shift += delta
                 }
             }
-            return result
+            // Split only the background; the native loader keeps one placement and hit area.
+            const surfaces = []
+            for (const span of result) {
+                let start = span.start
+                for (let i = 0; i < span.members.length; ++i) {
+                    const loader = span.members[i]
+                    if (loader.modelData.name !== "HardwareMonitor")
+                        continue
+                    const origin = (classicBar.vertical ? loader.y : loader.x) + span.offsets[i]
+                    for (const gap of loader.item?.pillBreaks ?? []) {
+                        surfaces.push(Object.assign({}, span, { start, end: origin + gap.end }))
+                        start = origin + gap.start
+                    }
+                }
+                surfaces.push(start === span.start ? span : Object.assign({}, span, { start }))
+            }
+            return surfaces
         }
 
         function verticalOffset(groups, controlEnd, powerStart) {

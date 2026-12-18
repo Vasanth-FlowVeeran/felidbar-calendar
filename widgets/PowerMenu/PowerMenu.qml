@@ -5,6 +5,7 @@ import "../../themes" as Themes
 import QtQuick.Controls
 import QtQuick.Effects
 import QtQuick.Layouts
+import QtQuick.Templates as T
 import Yasb
 import Yasb.Bar
 import Yasb.Common
@@ -16,7 +17,6 @@ Item {
     id: powerMenu
 
     component PopupIcons: QtObject {
-        property string energy
         property string clock
         property string user
         property string lock
@@ -46,10 +46,9 @@ Item {
         ]
         // Your picture, name, email and account type above the buttons
         property bool showUser: true
-        property int avatarSize: 48
+        property int avatarSize: 72
         property bool showUptime: true
-        property int popupWidth: 328
-        // The icon on the bar takes the theme's text colour unless the widget file sets it
+        property int popupWidth: 524
         property color textColor: theme.colors.critical
         property color menuColor: theme.colors.text
         property color profileColor: theme.colors.accent
@@ -60,22 +59,20 @@ Item {
         // Profile details, action labels and uptime use the popup font family.
         property font userNameFont
         userNameFont.family: theme.popup.font.family
-        userNameFont.pixelSize: 13
+        userNameFont.pixelSize: 23
         userNameFont.weight: 600
         property font emailFont
         emailFont.family: theme.popup.font.family
         emailFont.pixelSize: 13
-        emailFont.weight: 600
-        property int buttonIconSize: 23
+        property int buttonIconSize: 34
         property font buttonFont
         buttonFont.family: theme.popup.font.family
-        buttonFont.pixelSize: 17
+        buttonFont.pixelSize: 14
         buttonFont.weight: 600
         property font uptimeFont
         uptimeFont.family: theme.popup.font.family
-        uptimeFont.pixelSize: 13
+        uptimeFont.pixelSize: 12
         readonly property PopupIcons popupIcons: PopupIcons {
-            energy: "\uea0b"
             clock: "\ue8b5"
             // In place of your picture while there is none
             user: "\uf20b"
@@ -118,28 +115,9 @@ Item {
             return
         }
         power.refresh()
-        placePopup()
         popup.open()
         if (keyboard)
-            actions.itemAt(0)?.actionButton.forceActiveFocus(Qt.TabFocusReason)
-    }
-
-    function placePopup() {
-        if (popup.manuallyPositioned)
-            return
-        const screen = powerMenu.Screen
-        const origin = mapToGlobal(0, 0)
-        const gap = theme.popup.gap
-        const margin = 8
-        const edge = bar.edge
-        const x = edge === "left" ? origin.x + width + gap
-            : edge === "right" ? origin.x - popup.width - gap : origin.x + width - popup.width
-        const y = edge === "bottom" ? origin.y - popup.height - gap
-            : edge === "top" ? origin.y + height + gap : origin.y + height - popup.height
-        popup.x = Math.round(Math.max(screen.virtualX + margin,
-            Math.min(x, screen.virtualX + screen.width - popup.width - margin)))
-        popup.y = Math.round(Math.max(screen.virtualY + margin,
-            Math.min(y, screen.virtualY + screen.height - popup.height - margin)))
+            actions.itemAt(0)?.forceActiveFocus(Qt.TabFocusReason)
     }
 
     Component.onDestruction: {
@@ -152,8 +130,17 @@ Item {
         return settings.popupIcons[action.replace(/_(\w)/g, (match, letter) => letter.toUpperCase())] ?? ""
     }
 
-    function isCritical(action: string): bool {
-        return ["restart", "shutdown", "force_restart", "force_shutdown"].includes(action)
+    function actionTone(action: string): color {
+        const palette = theme as Themes.FelidbarTheme
+        switch (action) {
+        case "lock": return theme.colors.accent
+        case "signout": return palette?.processorAccent ?? theme.colors.accent
+        case "sleep": return palette?.clockAccent ?? theme.colors.accent
+        case "hibernate": return palette?.weatherAccent ?? theme.colors.accent
+        case "restart":
+        case "force_restart": return theme.colors.warning
+        default: return theme.colors.critical
+        }
     }
 
     function uptimeText(seconds: int): string {
@@ -253,8 +240,6 @@ Item {
 
     Connections {
         target: powerMenu.Window.window
-        function onXChanged() { if (popup.visible) powerMenu.placePopup() }
-        function onYChanged() { if (popup.visible) powerMenu.placePopup() }
         function onVisibleChanged() {
             if (!powerMenu.Window.window?.visible) {
                 popup.pendingAction = ""
@@ -263,17 +248,18 @@ Item {
         }
     }
 
-    MovableBackdropPopup {
+    BackdropPopup {
         id: popup
-        dragHandle: panelHeading
 
         property real reveal: 0
         property string pendingAction: ""
 
         title: ColorSchemes.translate("common.power")
-        width: Math.min(powerMenu.settings.popupWidth, powerMenu.Screen.width - 16)
+        width: Math.max(1, Math.min(powerMenu.settings.popupWidth, powerMenu.Screen.width - 32))
         height: Math.min(panel.implicitHeight + 2 * viewport.anchors.margins,
-            Math.max(1, powerMenu.Screen.desktopAvailableHeight - 64))
+            Math.max(1, powerMenu.Screen.height - 32))
+        x: Math.round(powerMenu.Screen.virtualX + (powerMenu.Screen.width - width) / 2)
+        y: Math.round(powerMenu.Screen.virtualY + (powerMenu.Screen.height - height) / 2)
         anchor: powerMenu
         theme: powerMenu.theme
         font: powerMenu.settings.buttonFont
@@ -292,7 +278,6 @@ Item {
             duration: powerMenu.theme.popup.closeDuration
             easing.type: Easing.InCubic
         }
-        onHeightChanged: { if (visible) powerMenu.placePopup() }
         onVisibleChanged: {
             if (visible)
                 return
@@ -316,13 +301,13 @@ Item {
             color: ColorSchemes.popupSurface(powerMenu.solidTone(
                 powerMenu.theme.popup.background, powerMenu.settings.profileColor, 0.035))
             scale: 0.97 + 0.03 * popup.reveal
-            transformOrigin: powerMenu.bar.edge === "bottom" ? Item.BottomRight : Item.TopRight
+            transformOrigin: Item.Center
 
             Flickable {
                 id: viewport
 
                 anchors.fill: parent
-                anchors.margins: 14
+                anchors.margins: 18
                 clip: true
                 contentWidth: width
                 contentHeight: panel.implicitHeight
@@ -330,232 +315,187 @@ Item {
                 boundsBehavior: Flickable.StopAtBounds
                 ScrollBar.vertical: ScrollBar {}
 
-            ColumnLayout {
-                id: panel
-                width: viewport.width - (viewport.contentHeight > viewport.height ? 8 : 0)
-                spacing: 10
+                ColumnLayout {
+                    id: panel
+                    width: viewport.width - (viewport.contentHeight > viewport.height ? 8 : 0)
+                    spacing: 16
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 11
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 6
+                        Layout.rightMargin: 6
+                        Layout.topMargin: 4
+                        spacing: 16
 
-                    Rectangle {
-                        visible: powerMenu.settings.showUser
-                        Layout.preferredWidth: powerMenu.settings.avatarSize
-                        Layout.preferredHeight: powerMenu.settings.avatarSize
-                        radius: width / 2
-                        color: powerMenu.solidTone(surface.cardColor, powerMenu.settings.profileColor, 0.23)
-                        antialiasing: true
+                        Rectangle {
+                            visible: powerMenu.settings.showUser && panel.width >= 300
+                            Layout.preferredWidth: powerMenu.settings.avatarSize
+                            Layout.preferredHeight: powerMenu.settings.avatarSize
+                            radius: width / 2
+                            color: powerMenu.solidTone(surface.cardColor, powerMenu.settings.profileColor, 0.23)
+                            antialiasing: true
 
-                        Glyph {
-                            anchors.centerIn: parent
-                            visible: picture.status !== Image.Ready
-                            text: powerMenu.settings.popupIcons.user
-                            color: powerMenu.accessibleTone(powerMenu.settings.profileColor,
-                                parent.color, powerMenu.settings.menuColor)
-                            font.pixelSize: Math.round(powerMenu.settings.avatarSize * 0.60)
-                        }
-                        Image {
-                            id: picture
-                            anchors.fill: parent
-                            anchors.margins: 2
-                            source: popup.visible && powerMenu.settings.showUser ? userProfile.picture : ""
-                            fillMode: Image.PreserveAspectCrop
-                            asynchronous: true
-                            visible: status === Image.Ready
-                            layer.enabled: visible
-                            layer.smooth: true
-                            layer.effect: MultiEffect {
-                                maskEnabled: true
-                                maskSource: avatarMask
-                                // Keep fractional alpha from the antialiased mask.
-                                maskThresholdMin: 0.5
-                                maskSpreadAtMin: 1.0
+                            Glyph {
+                                anchors.centerIn: parent
+                                visible: picture.status !== Image.Ready
+                                text: powerMenu.settings.popupIcons.user
+                                color: powerMenu.accessibleTone(powerMenu.settings.profileColor,
+                                    parent.color, powerMenu.settings.menuColor)
+                                font.pixelSize: Math.round(powerMenu.settings.avatarSize * 0.60)
+                            }
+                            Image {
+                                id: picture
+                                anchors.fill: parent
+                                anchors.margins: 2
+                                source: popup.visible && powerMenu.settings.showUser ? userProfile.picture : ""
+                                fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
+                                visible: status === Image.Ready
+                                layer.enabled: visible
+                                layer.smooth: true
+                                layer.effect: MultiEffect {
+                                    maskEnabled: true
+                                    maskSource: avatarMask
+                                    // Keep fractional alpha from the antialiased mask.
+                                    maskThresholdMin: 0.5
+                                    maskSpreadAtMin: 1.0
+                                }
+                            }
+                            Rectangle {
+                                id: avatarMask
+                                anchors.fill: picture
+                                radius: width / 2
+                                visible: false
+                                antialiasing: true
+                                layer.enabled: picture.visible
+                                layer.smooth: true
+                                layer.textureSize: Qt.size(width * 2, height * 2)
                             }
                         }
-                        Rectangle {
-                            id: avatarMask
-                            anchors.fill: picture
-                            radius: width / 2
-                            visible: false
-                            antialiasing: true
-                            layer.enabled: picture.visible
-                            layer.smooth: true
-                            layer.textureSize: Qt.size(width * 2, height * 2)
-                        }
-                    }
 
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 2
-
-                        Text {
-                            id: panelHeading
+                        ColumnLayout {
                             Layout.fillWidth: true
-                            text: popup.title
-                            elide: Text.ElideRight
-                            font.family: powerMenu.theme.popup.font.family
-                            font.pixelSize: 21
-                            font.weight: Font.DemiBold
-                            color: powerMenu.settings.menuColor
-                            Accessible.role: Accessible.Heading
-                        }
-                        Text {
-                            Layout.fillWidth: true
-                            visible: powerMenu.settings.showUser
-                            text: [userProfile.name || ColorSchemes.translate("power.windowsAccount"),
-                                userProfile.accountType].filter(Boolean).join(" · ")
-                            textFormat: Text.PlainText
-                            elide: Text.ElideRight
-                            font: powerMenu.settings.userNameFont
-                            color: surface.secondaryInk
-                        }
-                        Text {
-                            visible: powerMenu.settings.showUser && text !== ""
-                            Layout.fillWidth: true
-                            text: userProfile.email
-                            textFormat: Text.PlainText
-                            elide: Text.ElideRight
-                            font: powerMenu.settings.emailFont
-                            color: surface.secondaryInk
-                        }
-                    }
-
-                    Rectangle {
-                        implicitWidth: 36
-                        implicitHeight: 36
-                        radius: 14
-                        color: powerMenu.solidTone(surface.cardColor, powerMenu.settings.profileColor, 0.15)
-
-                        Glyph {
-                            anchors.centerIn: parent
-                            text: powerMenu.settings.popupIcons.energy
-                            color: powerMenu.accessibleTone(powerMenu.settings.profileColor,
-                                parent.color, powerMenu.settings.menuColor)
-                            font.pixelSize: 22
-                        }
-                    }
-                }
-
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 0
-
-                    Repeater {
-                        id: actions
-                        model: powerMenu.settings.buttons
-
-                        delegate: ColumnLayout {
-                            id: actionRow
-                            required property var modelData
-                            required property int index
-                            readonly property alias actionButton: powerAction
-                            readonly property bool critical: powerMenu.isCritical(modelData.action)
-                            readonly property color tone: critical ? powerMenu.theme.colors.critical : powerMenu.theme.colors.accent
-                            readonly property bool firstInGroup: index === 0
-                                || critical !== powerMenu.isCritical(powerMenu.settings.buttons[index - 1].action)
-                            readonly property bool lastInGroup: index === powerMenu.settings.buttons.length - 1
-                                || critical !== powerMenu.isCritical(powerMenu.settings.buttons[index + 1].action)
-                            Layout.fillWidth: true
-                            spacing: 0
+                            spacing: 2
 
                             Text {
-                                visible: actionRow.firstInGroup
                                 Layout.fillWidth: true
-                                Layout.leftMargin: 4
-                                Layout.topMargin: actionRow.index === 0 ? 0 : 9
-                                Layout.bottomMargin: 5
-                                text: actionRow.critical ? popup.title : ColorSchemes.translate("power.session")
-                                font.family: powerMenu.theme.popup.font.family
-                                font.pixelSize: 11
-                                font.weight: Font.DemiBold
-                                font.capitalization: Font.AllUppercase
-                                font.letterSpacing: 0.7
-                                color: surface.secondaryInk
+                                text: powerMenu.settings.showUser
+                                    ? userProfile.name || ColorSchemes.translate("power.windowsAccount") : popup.title
+                                textFormat: Text.PlainText
+                                elide: Text.ElideRight
+                                font: powerMenu.settings.userNameFont
+                                color: powerMenu.settings.menuColor
                                 Accessible.role: Accessible.Heading
                             }
-
-                            Rectangle {
+                            Text {
+                                visible: powerMenu.settings.showUser && text !== ""
                                 Layout.fillWidth: true
-                                implicitHeight: powerAction.implicitHeight + topInset + bottomInset
-                                readonly property int topInset: actionRow.firstInGroup ? 7 : 2
-                                readonly property int bottomInset: actionRow.lastInGroup ? 7 : 2
-                                topLeftRadius: actionRow.firstInGroup ? 17 : 0
-                                topRightRadius: topLeftRadius
-                                bottomLeftRadius: actionRow.lastInGroup ? 17 : 0
-                                bottomRightRadius: bottomLeftRadius
-                                color: surface.cardColor
+                                text: userProfile.email
+                                textFormat: Text.PlainText
+                                elide: Text.ElideRight
+                                font: powerMenu.settings.emailFont
+                                color: surface.secondaryInk
+                            }
+                            Flow {
+                                Layout.fillWidth: true
+                                Layout.topMargin: 5
+                                spacing: 6
 
-                                Button {
-                                    id: powerAction
-                                    objectName: `power-${actionRow.modelData.action}`
-                                    anchors.fill: parent
-                                    anchors.leftMargin: 7
-                                    anchors.rightMargin: 7
-                                    anchors.topMargin: parent.topInset
-                                    anchors.bottomMargin: parent.bottomInset
-                                    implicitHeight: 44
-                                    leftPadding: 8
-                                    rightPadding: 10
-                                    topPadding: 0
-                                    bottomPadding: 0
-                                    text: actionRow.modelData.label ?? actionRow.modelData.action
-                                    font: powerMenu.settings.buttonFont
-                                    enabled: !popup.closing
-                                    onClicked: {
-                                        popup.pendingAction = actionRow.modelData.action
-                                        popup.close()
-                                    }
-                                    Keys.onReturnPressed: event => { if (enabled && !event.isAutoRepeat) clicked() }
-                                    Keys.onEnterPressed: event => { if (enabled && !event.isAutoRepeat) clicked() }
-                                    Keys.onLeftPressed: actions.itemAt(actionRow.index - 1)?.actionButton.forceActiveFocus(Qt.BacktabFocusReason)
-                                    Keys.onRightPressed: actions.itemAt(actionRow.index + 1)?.actionButton.forceActiveFocus(Qt.TabFocusReason)
-                                    Keys.onUpPressed: actions.itemAt(actionRow.index - 1)?.actionButton.forceActiveFocus(Qt.BacktabFocusReason)
-                                    Keys.onDownPressed: actions.itemAt(actionRow.index + 1)?.actionButton.forceActiveFocus(Qt.TabFocusReason)
-                                    onActiveFocusChanged: {
-                                        if (activeFocus && viewport.contentHeight > viewport.height)
-                                            powerMenu.revealAction(powerAction)
-                                    }
-                                    HoverHandler { cursorShape: Qt.PointingHandCursor }
+                                ProfileChip {
+                                    visible: powerMenu.settings.showUser && label !== ""
+                                    label: userProfile.accountType
+                                    tone: powerMenu.settings.profileColor
+                                }
+                                ProfileChip {
+                                    visible: powerMenu.settings.showUptime
+                                    label: powerMenu.uptimeText(power.uptime)
+                                    tone: powerMenu.theme.colors.success
+                                    icon: powerMenu.settings.popupIcons.clock
+                                }
+                            }
+                        }
+                    }
 
-                                    background: Rectangle {
-                                        id: actionSurface
-                                        radius: powerAction.down ? 10 : 13
-                                        color: powerMenu.solidTone(surface.cardColor,
-                                            powerAction.hovered || powerAction.down ? actionRow.tone : powerMenu.settings.menuColor,
-                                            powerAction.down ? 0.18 : powerAction.hovered ? 0.12 : 0.055)
-                                        border.width: powerAction.visualFocus ? 1 : 0
-                                        border.color: powerMenu.settings.menuColor
-                                        Behavior on color { ColorAnimation { duration: 120 } }
-                                        Behavior on radius { NumberAnimation { duration: 120 } }
-                                    }
+                    GridLayout {
+                        id: grid
+                        Layout.fillWidth: true
+                        columns: popup.width >= 428 ? 3 : popup.width >= 288 ? 2 : 1
+                        uniformCellWidths: true
+                        columnSpacing: 8
+                        rowSpacing: 8
 
-                                    contentItem: RowLayout {
-                                        spacing: 10
-                                        Rectangle {
-                                            id: iconChip
-                                            implicitWidth: 32
-                                            implicitHeight: 32
-                                            radius: 11
-                                            color: powerMenu.solidTone(actionSurface.color, actionRow.tone, 0.14)
+                        Repeater {
+                            id: actions
+                            model: powerMenu.settings.buttons
 
-                                            Glyph {
-                                                anchors.centerIn: parent
-                                                text: powerMenu.buttonIcon(actionRow.modelData.action)
-                                                font.pixelSize: powerMenu.settings.buttonIconSize
-                                                color: powerMenu.accessibleTone(actionRow.tone,
-                                                    iconChip.color, powerMenu.settings.menuColor)
-                                            }
+                            delegate: T.Button {
+                                id: powerAction
+                                required property var modelData
+                                required property int index
+                                readonly property color tone: powerMenu.actionTone(modelData.action)
+                                readonly property color ink: powerMenu.accessibleTone(tone,
+                                    actionSurface.color, powerMenu.settings.menuColor)
+                                objectName: `power-${modelData.action}`
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                Layout.preferredHeight: Math.max(96, contentItem.implicitHeight + 24)
+                                padding: 8
+                                hoverEnabled: true
+                                focusPolicy: Qt.StrongFocus
+                                text: modelData.label ?? modelData.action
+                                font: powerMenu.settings.buttonFont
+                                enabled: !popup.closing
+                                onClicked: {
+                                    popup.pendingAction = modelData.action
+                                    popup.close()
+                                }
+                                Keys.onReturnPressed: event => { if (enabled && !event.isAutoRepeat) clicked() }
+                                Keys.onEnterPressed: event => { if (enabled && !event.isAutoRepeat) clicked() }
+                                Keys.onLeftPressed: actions.itemAt(index - 1)?.forceActiveFocus(Qt.BacktabFocusReason)
+                                Keys.onRightPressed: actions.itemAt(index + 1)?.forceActiveFocus(Qt.TabFocusReason)
+                                Keys.onUpPressed: actions.itemAt(index - grid.columns)?.forceActiveFocus(Qt.BacktabFocusReason)
+                                Keys.onDownPressed: actions.itemAt(index + grid.columns)?.forceActiveFocus(Qt.TabFocusReason)
+                                onActiveFocusChanged: {
+                                    if (activeFocus && viewport.contentHeight > viewport.height)
+                                        powerMenu.revealAction(powerAction)
+                                }
+                                HoverHandler { cursorShape: Qt.PointingHandCursor }
+
+                                background: Rectangle {
+                                    id: actionSurface
+                                    radius: powerAction.down ? 14 : powerAction.hovered ? 28 : 21
+                                    color: powerMenu.solidTone(surface.cardColor, powerAction.tone,
+                                        powerAction.down ? 0.42 : powerAction.hovered ? 0.32 : 0.18)
+                                    border.width: powerAction.visualFocus ? 2 : 0
+                                    border.color: powerAction.ink
+                                    Behavior on color { ColorAnimation { duration: 120 } }
+                                    Behavior on radius { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                                }
+
+                                contentItem: Item {
+                                    implicitHeight: caption.implicitHeight
+                                    Column {
+                                        id: caption
+                                        anchors.centerIn: parent
+                                        width: parent.width
+                                        spacing: 7
+                                        Glyph {
+                                            anchors.horizontalCenter: parent.horizontalCenter
+                                            text: powerMenu.buttonIcon(powerAction.modelData.action)
+                                            font.pixelSize: powerMenu.settings.buttonIconSize
+                                            color: powerAction.ink
                                         }
                                         Text {
-                                            Layout.fillWidth: true
+                                            width: parent.width
+                                            horizontalAlignment: Text.AlignHCenter
                                             text: powerAction.text
                                             textFormat: Text.PlainText
                                             font: powerAction.font
-                                            color: powerMenu.settings.menuColor
+                                            color: powerAction.ink
                                             wrapMode: Text.Wrap
                                             maximumLineCount: 2
                                             elide: Text.ElideRight
+                                            Accessible.ignored: true
                                         }
                                     }
                                 }
@@ -563,39 +503,40 @@ Item {
                         }
                     }
                 }
-
-                Rectangle {
-                    id: uptimeCard
-                    Layout.fillWidth: true
-                    visible: powerMenu.settings.showUptime
-                    Layout.topMargin: 2
-                    implicitHeight: 35
-                    radius: 13
-                    color: powerMenu.solidTone(powerMenu.theme.colors.card, powerMenu.settings.profileColor, 0.04)
-
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 15
-                        anchors.rightMargin: 15
-                        spacing: 10
-                        Glyph {
-                            Layout.preferredWidth: 20
-                            horizontalAlignment: Text.AlignHCenter
-                            text: powerMenu.settings.popupIcons.clock
-                            font.pixelSize: 18
-                            color: powerMenu.settings.profileColor
-                        }
-                        Text {
-                            Layout.fillWidth: true
-                            text: powerMenu.uptimeText(power.uptime)
-                            font: powerMenu.settings.uptimeFont
-                            color: powerMenu.accessibleTone(powerMenu.theme.colors.textSecondary,
-                                uptimeCard.color, powerMenu.settings.menuColor)
-                            elide: Text.ElideRight
-                        }
-                    }
-                }
             }
+        }
+    }
+
+    component ProfileChip: Rectangle {
+        id: chip
+        required property string label
+        required property color tone
+        property string icon: ""
+        readonly property color ink: powerMenu.accessibleTone(tone, color, powerMenu.settings.menuColor)
+        width: Math.min(parent.width, chipContent.implicitWidth + 20)
+        height: 26
+        radius: height / 2
+        color: powerMenu.solidTone(powerMenu.theme.colors.card, tone, 0.14)
+
+        RowLayout {
+            id: chipContent
+            anchors.fill: parent
+            anchors.leftMargin: 10
+            anchors.rightMargin: 10
+            spacing: 5
+            Glyph {
+                visible: chip.icon !== ""
+                text: chip.icon
+                color: chip.ink
+                font.pixelSize: 15
+            }
+            Text {
+                Layout.fillWidth: true
+                text: chip.label
+                textFormat: Text.PlainText
+                font: powerMenu.settings.uptimeFont
+                color: chip.ink
+                elide: Text.ElideRight
             }
         }
     }

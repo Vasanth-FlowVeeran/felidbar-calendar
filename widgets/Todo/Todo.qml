@@ -340,7 +340,9 @@ Item {
     readonly property string edge: bar.edge
     readonly property int openCount: TodoStore.openCount
     readonly property int overdueCount: TodoStore.overdueCount
-    property bool showCount: false
+    readonly property bool configuredCount: bar.widgetText.Todo
+    property bool showCount: configuredCount
+    onConfiguredCountChanged: showCount = configuredCount
     readonly property bool listMode: TodoStore.listMode
     property string editingUid: ""
     property string editDraft: ""
@@ -548,7 +550,7 @@ Item {
     }
 
     implicitWidth: row.implicitWidth
-    implicitHeight: row.implicitHeight
+    implicitHeight: row.implicitHeight + sideLabel.implicitHeight
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
     Accessible.name: ColorSchemes.translate("tasks.tasksOpen").arg(openCount)
@@ -592,7 +594,7 @@ Item {
         id: row
 
         anchors.horizontalCenter: root.bar.vertical ? parent.horizontalCenter : undefined
-        height: parent.height
+        height: parent.height - sideLabel.implicitHeight
         spacing: 6
 
         Text {
@@ -617,7 +619,7 @@ Item {
 
         Label {
             anchors.verticalCenter: parent.verticalCenter
-            visible: root.showCount && text !== "" && !(root.settings.hideEmptyLabel && root.openCount === 0)
+            visible: !root.bar.vertical && root.showCount && text !== "" && !(root.settings.hideEmptyLabel && root.openCount === 0)
             text: root.settings.label === "{open}"
                 ? (root.openCount === 1 ? ColorSchemes.translate("tasks.value1Task") : ColorSchemes.translate("tasks.count").arg(root.openCount))
                 : root.settings.label.replace("{open}", root.openCount).replace("{overdue}", root.overdueCount)
@@ -625,6 +627,14 @@ Item {
             color: taskHover.color
             font: root.settings.font
         }
+    }
+
+    SideBarLabel {
+        id: sideLabel
+        text: root.bar.vertical && root.showCount && (!root.settings.hideEmptyLabel || root.openCount > 0)
+            ? String(root.openCount) : ""
+        labelFont: root.settings.font
+        ink: taskHover.color
     }
 
     MouseArea {

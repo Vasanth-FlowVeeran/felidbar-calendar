@@ -15,6 +15,8 @@ ColumnLayout {
 
     required property Theme theme
     required property Flickable settingsViewport
+    property var widgetEditor: null
+    readonly property var draft: widgetEditor?.indicatorLayout ?? IndicatorPreferences.layout
     readonly property var options: IndicatorPreferences.options
     readonly property string unavailable: ColorSchemes.translate("common.unavailable")
     readonly property var metricChoices: [
@@ -22,14 +24,10 @@ ColumnLayout {
         { label: ColorSchemes.translate("weather.temperature"), value: "temperature" }
     ]
     readonly property bool gpuAvailable: HardwareInventory.gpuAvailable || (gpuProbe.item?.available ?? false)
-    readonly property var availableIndicators: IndicatorPreferences.order.filter(key => key !== "gpu" || gpuAvailable)
-    readonly property var shownIndicators: {
-        const shown = availableIndicators.filter(key => IndicatorPreferences.indicators[key])
-        return shown.length ? shown : ["cpu"]
-    }
+    readonly property var shownIndicators: IndicatorPreferences.visibleKeys(draft, gpuAvailable)
     property string indicatorMessage: ""
     spacing: 7
-    Component.onCompleted: HardwareInventory.refreshChoices()
+    Component.onCompleted: if (!widgetEditor) HardwareInventory.refreshChoices()
 
     function toggleIndicator(key: string): void {
         const shown = shownIndicators.includes(key)
@@ -38,7 +36,7 @@ ColumnLayout {
             indicatorMessage = ColorSchemes.translate("hardware.keepOneIndicator")
             return
         }
-        IndicatorPreferences.setShown(key, !shown)
+        widgetEditor.stageIndicators({ indicators: Object.assign({}, draft.indicators, { [key]: !shown }) })
     }
 
     function optionsWithSaved(choices: var, saved: string, missing: string): var {
@@ -49,7 +47,7 @@ ColumnLayout {
     Loader {
         id: gpuProbe
         visible: false
-        active: HardwareInventory.monitors.length === 0
+        active: !!editor.widgetEditor && HardwareInventory.monitors.length === 0
         sourceComponent: GpuMonitor {}
     }
 
@@ -113,6 +111,7 @@ ColumnLayout {
 
     component SettingsChoice: ColumnLayout {
         id: choice
+        visible: !editor.widgetEditor
 
         required property string label
         required property var choices
@@ -233,12 +232,15 @@ ColumnLayout {
 
     SettingsText {
         Layout.fillWidth: true
-        text: ColorSchemes.translate("hardware.barIndicators")
-        font.weight: Font.DemiBold
+        visible: !editor.widgetEditor
+        text: ColorSchemes.translate("hardware.indicatorLocation")
+        color: editor.theme.colors.textSecondary
+        wrapMode: Text.Wrap
     }
 
     ColumnLayout {
         id: indicatorEditor
+        visible: !!editor.widgetEditor
         Layout.fillWidth: true
         spacing: 6
 
@@ -248,23 +250,55 @@ ColumnLayout {
         property real pressY: 0
         property real pointerY: 0
         property real startScrollY: 0
-        readonly property int targetIndex: sourceIndex < 0 ? -1
-            : Math.max(0, Math.min(indicatorRows.count - 1, sourceIndex
-                + Math.round((pointerY - pressY + editor.settingsViewport.contentY - startScrollY) / stride)))
+        readonly property var range: run(sourceIndex)
+        readonly property int targetIndex: sourceIndex < 0 ? -1 : destination(range,
+            Math.round((pointerY - pressY + editor.settingsViewport.contentY - startScrollY) / stride))
         onVisibleChanged: {
             if (!visible)
                 sourceIndex = -1
         }
 
+        function run(index: int): var {
+            const { order, groups } = editor.draft
+            const shown = editor.shownIndicators
+            const key = order[index]
+            let first = shown.indexOf(key)
+            if (first < 0 || !editor.widgetEditor?.editPills || !editor.widgetEditor.moveTogether)
+                return [index, index]
+            let last = first
+            while (first > 0 && groups[shown[first - 1]] === groups[key])
+                --first
+            while (last + 1 < shown.length && groups[shown[last + 1]] === groups[key])
+                ++last
+            return [order.indexOf(shown[first]), order.indexOf(shown[last])]
+        }
+
+        function destination(block: var, step: int): int {
+            const [first, last] = block
+            if (step < 0)
+                return run(Math.max(0, first + step))[0]
+            if (step > 0)
+                return run(Math.min(indicatorRows.count - 1, last + step))[1] - (last - first)
+            return first
+        }
+
+        function move(block: var, target: int): void {
+            const order = editor.draft.order.slice()
+            const members = order.splice(block[0], block[1] - block[0] + 1)
+            order.splice(target, 0, ...members)
+            editor.widgetEditor.stageIndicators({ order })
+        }
+
         function moveWithKeys(index: int, step: int): void {
-            const target = index + step
-            if (target < 0 || target >= indicatorRows.count)
+            const block = run(index)
+            const target = destination(block, step)
+            if (target === block[0])
                 return
-            const key = IndicatorPreferences.order[index]
-            IndicatorPreferences.move(index, step)
+            const key = editor.draft.order[index]
+            move(block, target)
             Qt.callLater(() => {
                 if (editor.visible) {
-                    const row = IndicatorPreferences.order.indexOf(key)
+                    const row = editor.draft.order.indexOf(key)
                     indicatorRows.itemAt(row)?.reorderButton.forceActiveFocus(Qt.TabFocusReason)
                 }
             })
@@ -278,7 +312,7 @@ ColumnLayout {
 
         Repeater {
             id: indicatorRows
-            model: IndicatorPreferences.order
+            model: editor.widgetEditor ? editor.draft.order : []
 
             delegate: Rectangle {
                 id: settingRow
@@ -289,24 +323,25 @@ ColumnLayout {
                 property alias reorderButton: reorder
                 Layout.fillWidth: true
                 implicitHeight: indicatorEditor.cardHeight
-                z: indicatorEditor.sourceIndex === index ? 1 : 0
+                z: index >= indicatorEditor.range[0] && index <= indicatorEditor.range[1] ? 1 : 0
                 radius: 14
                 color: shown ? Qt.tint(editor.theme.colors.card, Qt.alpha(editor.theme.colors.accent, 0.09))
                     : editor.theme.colors.card
 
                 transform: Translate {
                     y: {
-                        const source = indicatorEditor.sourceIndex
+                        const [first, last] = indicatorEditor.range
                         const target = indicatorEditor.targetIndex
                         const stride = indicatorEditor.stride
-                        if (source < 0)
+                        if (first < 0)
                             return 0
-                        if (source === settingRow.index)
-                            return (target - source) * stride
-                        if (source < settingRow.index && settingRow.index <= target)
-                            return -stride
-                        if (target <= settingRow.index && settingRow.index < source)
-                            return stride
+                        const count = last - first + 1
+                        if (settingRow.index >= first && settingRow.index <= last)
+                            return (target - first) * stride
+                        if (last < settingRow.index && settingRow.index < target + count)
+                            return -count * stride
+                        if (target <= settingRow.index && settingRow.index < first)
+                            return count * stride
                         return 0
                     }
                 }
@@ -321,7 +356,7 @@ ColumnLayout {
                         id: indicatorToggle
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
-                        enabled: editor.availableIndicators.includes(settingRow.modelData)
+                        enabled: settingRow.modelData !== "gpu" || editor.gpuAvailable
                         Accessible.role: Accessible.CheckBox
                         Accessible.checkable: true
                         Accessible.checked: settingRow.shown
@@ -401,11 +436,11 @@ ColumnLayout {
                                     indicatorEditor.sourceIndex = settingRow.index
                             }
                             onReleased: {
-                                const source = indicatorEditor.sourceIndex
+                                const block = indicatorEditor.range
                                 const target = indicatorEditor.targetIndex
                                 indicatorEditor.sourceIndex = -1
-                                if (source >= 0 && target !== source)
-                                    IndicatorPreferences.move(source, target - source)
+                                if (block[0] >= 0 && target !== block[0])
+                                    indicatorEditor.move(block, target)
                             }
                             onCanceled: indicatorEditor.sourceIndex = -1
                         }
@@ -454,6 +489,16 @@ ColumnLayout {
     }
 
     SettingsChoice {
+        label: ColorSchemes.translate("hardware.networkMode")
+        value: editor.options.networkMode
+        choices: [
+            { label: ColorSchemes.translate("hardware.integrated"), value: "integrated" },
+            { label: ColorSchemes.translate("hardware.compact"), value: "compact" }
+        ]
+        onChosen: value => IndicatorPreferences.change("networkMode", value)
+    }
+
+    SettingsChoice {
         label: ColorSchemes.translate("hardware.adapter")
         value: editor.options.adapter
         choices: editor.optionsWithSaved([
@@ -487,6 +532,7 @@ ColumnLayout {
 
     SettingsText {
         Layout.fillWidth: true
+        visible: !editor.widgetEditor
         text: ColorSchemes.translate("hardware.refreshHint")
         wrapMode: Text.Wrap
         color: editor.theme.colors.textSecondary
@@ -494,10 +540,14 @@ ColumnLayout {
 
     SettingsButton {
         Layout.fillWidth: true
-        text: ColorSchemes.translate("hardware.restoreDefaults")
+        text: ColorSchemes.translate(editor.widgetEditor ? "settings.resetOrder" : "hardware.restoreDefaults")
         onClicked: {
             editor.indicatorMessage = ""
-            IndicatorPreferences.save(IndicatorPreferences.defaults())
+            if (editor.widgetEditor)
+                editor.widgetEditor.stageIndicators({ order: IndicatorPreferences.defaults().order,
+                    indicators: IndicatorPreferences.defaults().indicators })
+            else
+                IndicatorPreferences.save(Object.assign(IndicatorPreferences.defaults(), IndicatorPreferences.layout))
         }
     }
 }

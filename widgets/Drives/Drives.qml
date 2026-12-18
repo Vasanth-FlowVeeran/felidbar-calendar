@@ -172,7 +172,7 @@ Item {
     }
 
     implicitWidth: row.implicitWidth
-    implicitHeight: row.implicitHeight
+    implicitHeight: row.implicitHeight + sideLabel.implicitHeight
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
     Accessible.name: [ColorSchemes.translate("drives.title"), Logic.barLabel(barVolume), windowsData ? summary : ""]
@@ -234,7 +234,8 @@ Item {
     Row {
         id: row
 
-        height: parent.height
+        anchors.horizontalCenter: root.bar.vertical ? parent.horizontalCenter : undefined
+        height: parent.height - sideLabel.implicitHeight
         spacing: 4
 
         Text {
@@ -251,12 +252,20 @@ Item {
 
         Label {
             anchors.verticalCenter: parent.verticalCenter
-            visible: text !== ""
+            visible: root.bar.widgetText.Drives && !root.bar.vertical && text !== ""
             text: Logic.barLabel(root.barVolume)
             textFormat: Text.PlainText
             color: root.stateColor
             font: root.settings.font
         }
+    }
+
+    SideBarLabel {
+        id: sideLabel
+        text: root.bar.vertical && root.bar.widgetText.Drives && root.barVolume
+            ? ColorSchemes.translate("format.percent").arg(root.barVolume.usedPercent) : ""
+        labelFont: root.settings.font
+        ink: root.stateColor
     }
 
     MouseArea {

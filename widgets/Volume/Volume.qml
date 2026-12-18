@@ -116,7 +116,7 @@ Item {
     }
 
     implicitWidth: row.implicitWidth
-    implicitHeight: bar.vertical ? 22 + verticalLevel.implicitHeight : row.implicitHeight
+    implicitHeight: bar.vertical ? 22 + sideLabel.implicitHeight : row.implicitHeight
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
     Accessible.name: audio.muted ? ColorSchemes.translate("volume.volumeMuted") : ColorSchemes.translate("volume.percentLabel").arg(audio.volume)
@@ -201,7 +201,7 @@ Item {
         Label {
             objectName: "label"
             anchors.verticalCenter: parent.verticalCenter
-            visible: !volume.bar.vertical && text !== ""
+            visible: volume.bar.widgetText.Volume && !volume.bar.vertical && text !== ""
             text: volume.text
             textFormat: Text.PlainText
             color: speakerHover.color
@@ -209,21 +209,11 @@ Item {
         }
     }
 
-    Label {
-        id: verticalLevel
-        visible: volume.bar.vertical && text !== ""
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: 22
-        width: 26
-        horizontalAlignment: Text.AlignHCenter
-        fontSizeMode: Text.HorizontalFit
-        minimumPixelSize: 8
-        elide: Text.ElideRight
-        text: volume.bar.vertical ? volume.text : ""
-        font.family: volume.settings.font.family
-        font.pixelSize: 10
-        font.weight: volume.settings.font.weight
-        color: speakerHover.color
+    SideBarLabel {
+        id: sideLabel
+        text: volume.bar.vertical && volume.bar.widgetText.Volume ? volume.text : ""
+        labelFont: volume.settings.font
+        ink: speakerHover.color
     }
 
     MouseArea {

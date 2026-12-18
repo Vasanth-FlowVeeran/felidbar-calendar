@@ -335,7 +335,9 @@ Item {
 
     readonly property string edge: bar.edge
     readonly property int count: NotesStore.count
-    property bool showCount: false
+    readonly property bool configuredCount: bar.widgetText.Notes
+    property bool showCount: configuredCount
+    onConfiguredCountChanged: showCount = configuredCount
     readonly property bool listMode: NotesStore.listMode
     onListModeChanged: {
         if (listMode)
@@ -557,7 +559,7 @@ Item {
     }
 
     implicitWidth: row.implicitWidth
-    implicitHeight: row.implicitHeight
+    implicitHeight: row.implicitHeight + sideLabel.implicitHeight
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
     Accessible.name: ColorSchemes.translate("notes.accessibleSummary").arg(count)
@@ -620,7 +622,7 @@ Item {
         id: row
 
         anchors.horizontalCenter: root.bar.vertical ? parent.horizontalCenter : undefined
-        height: parent.height
+        height: parent.height - sideLabel.implicitHeight
         spacing: 6
 
         Text {
@@ -646,7 +648,7 @@ Item {
 
         Label {
             anchors.verticalCenter: parent.verticalCenter
-            visible: root.showCount && text !== "" && !(root.settings.hideEmptyLabel && root.count === 0)
+            visible: !root.bar.vertical && root.showCount && text !== "" && !(root.settings.hideEmptyLabel && root.count === 0)
             text: root.settings.label === "{count}"
                 ? (root.count === 1 ? ColorSchemes.translate("notes.value1Note") : ColorSchemes.translate("notes.count").arg(root.count))
                 : root.settings.label.replace("{count}", root.count)
@@ -654,6 +656,14 @@ Item {
             color: noteHover.color
             font: root.settings.font
         }
+    }
+
+    SideBarLabel {
+        id: sideLabel
+        text: root.bar.vertical && root.showCount && (!root.settings.hideEmptyLabel || root.count > 0)
+            ? String(root.count) : ""
+        labelFont: root.settings.font
+        ink: noteHover.color
     }
 
     MouseArea {

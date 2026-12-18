@@ -30,7 +30,9 @@ PopupWindow {
         : Qt.rect(screen.virtualX, screen.virtualY, screen.width, screen.height)
     property bool positioned: false
     property real reveal: 0
-    property int sectionIndex: 0
+    property string route: "colors"
+    readonly property bool searching: search.text.trim() !== ""
+    readonly property bool editingWidgets: ["order", "links", "text"].includes(route)
     property Item shortcutCapture: null
     property var shortcutDraft: null
     property bool shortcutApplying: false
@@ -39,16 +41,89 @@ PopupWindow {
         .some(key => editedShortcuts[key] !== ColorSchemes.savedShortcuts[key])
     readonly property bool sideNavigation: width >= 660 && height >= 520
     readonly property var sections: [
-        { label: "appearance.colorsTab", detail: "appearance.colorsSectionHint", icon: "\ue40a" },
-        { label: "appearance.barTab", detail: "appearance.barSectionHint", icon: "\ue8b8" },
-        { label: "appearance.weatherTimeSection", detail: "appearance.weatherSectionHint", icon: "\ue81a" },
-        { label: "appearance.galleryTab", detail: "appearance.gallerySectionHint", icon: "\ue413" },
-        { label: "widgets.tab", detail: "appearance.widgetsSectionHint", icon: "\ue1bd" },
-        { label: "appearance.shortcutsTab", detail: "appearance.shortcutsSectionHint", icon: "\ue312" },
-        { label: "appearance.systemTab", detail: "appearance.systemSectionHint", icon: "\ue30a" },
-        { label: "widgets.workspaces", detail: "appearance.workspacesSectionHint", icon: "\ue9b0" },
-        { label: "hardware.title", detail: "appearance.hardwareSectionHint", icon: "\ue322" }
+        { label: "settings.appearance", detail: "settings.appearanceHint", icon: "\ue40a", pages: ["colors", "popup", "gallery"] },
+        { label: "appearance.barTab", detail: "appearance.barSectionHint", icon: "\ue8b8", pages: ["bar"] },
+        { label: "widgets.tab", detail: "settings.widgetsHint", icon: "\ue1bd", pages: ["order", "links", "text", "options"] },
+        { label: "appearance.shortcutsTab", detail: "appearance.shortcutsSectionHint", icon: "\ue312", pages: ["shortcuts"] },
+        { label: "settings.general", detail: "settings.generalHint", icon: "\ue30a", pages: ["general"] }
     ]
+    readonly property var widgetOptions: ["weather", "clock", "hardware", "updates", "notifications", "launcher", "workspaces"]
+    readonly property var pages: ({
+        colors: ["appearance.colorsTab", "appearance.colorMode", "appearance.colorScheme", "appearance.accentColor",
+            "appearance.materialYouStyle", "appearance.useWallpaperColors", "appearance.windowsAccentColor", "Material You"],
+        popup: ["appearance.popupStyle", "appearance.popupOpacity", "appearance.popupCorners", "appearance.popupOutlines"],
+        gallery: ["appearance.galleryTab", "appearance.galleryFolders", "appearance.galleryRotation", "common.wallpapers", "appearance.galleryAutoChange"],
+        bar: ["appearance.barTab", "appearance.barPosition", "appearance.barFormatClassic", "appearance.barFormatPills", "appearance.floatingBar", "appearance.barOpacity",
+            "appearance.barOutline", "appearance.barCorners", "appearance.barGroupInset", "appearance.barTooltips"],
+        order: ["settings.organize", "appearance.widgetsSectionHint", "widgets.moveTogether", "hardware.barIndicators", "widgets.tab"],
+        links: ["settings.group", "widgets.pillGroups", "widgets.resetLinks"],
+        text: ["hardware.indicatorText", "settings.horizontal", "settings.vertical"],
+        options: ["settings.options", "settings.widgetOptions"],
+        shortcuts: ["appearance.shortcutsTab", "launcher.quickLaunch", "appearance.galleryTab", "clipboard.clipboard", "appearance.shortcutPanelScreen"],
+        general: ["settings.general", "appearance.language", "appearance.systemScreens", "appearance.systemUpdates"],
+        weather: ["weather.title", "appearance.weatherLocation", "appearance.weatherUnits", "weather.temperature"],
+        clock: ["calendar.calendar", "appearance.clockFormat", "appearance.clock24h", "appearance.clock12h"],
+        hardware: ["hardware.title", "appearance.hardwareSectionHint", "hardware.adapter", "hardware.speedUnit", "hardware.networkMode",
+            "hardware.refreshInterval", "hardware.cpuBarMetric", "hardware.gpuBarMetric", "hardware.mainDisk", "weather.temperature", "RAM"],
+        updates: ["updates.title", "updates.schedule", "Windows Update", "Winget", "Scoop"],
+        notifications: ["common.notifications", "appearance.notificationPreviewDuration"],
+        launcher: ["launcher.quickLaunch", "appearance.quickLaunchBarIcon"],
+        workspaces: ["widgets.workspaces", "appearance.hideEmptyWorkspaces", "appearance.workspaceVirtualDesktops"]
+    })
+    readonly property bool inOptions: widgetOptions.includes(route)
+    readonly property var currentSection: sections.find(s => s.pages.includes(inOptions ? "options" : route))
+    readonly property var widgetGlyphs: ({
+        ControlCenter: "\ue429", Notes: "\ue745", Todo: "\ue065", "local.clipboardhistory": "\ue14f",
+        Wallpapers: "\ue413", KomorebiLayout: "\ue871", KomorebiWorkspaces: "\ue3a6", ActiveWindow: "\ue051",
+        QuickLaunch: "\ue5c3", Weather: "\ue81a", Clock: "\ue935", AudioVisualizer: "\ue01d", Media: "\ue405",
+        Systray: "\ue5ce", Bluetooth: "\ue1a7", Displays: "\ue30a", Drives: "\ue1db", HardwareMonitor: "\ue322",
+        SystemUpdates: "\uf090", Volume: "\ue050", Notifications: "\ue7f4", PowerMenu: "\ue8ac",
+        cpu: "\ue30d", ram: "\uf7a3", gpu: "\ue30a", disk: "\ue1db", network: "\ue9e4"
+    })
+    readonly property var presentationGroups: {
+        if (!widgetEditor.previewActive || route === "order")
+            return []
+        const hardware = Hardware.IndicatorPreferences
+        const inventory = Hardware.HardwareInventory
+        const result = []
+        const supportsText = BarConfig.textDefaults(false)
+        let showHardware = false
+        widgetEditor.widgetGroups.forEach((items, index) => {
+            const entries = []
+            for (const item of items) {
+                const name = item.name
+                const enabled = widgetEditor.widgetSelection[item.index] ?? item.enabled
+                if (name === "HardwareMonitor")
+                    showHardware = enabled || route === "text"
+                if (route === "links" ? !enabled || widgetEditor.fixedWidgets.includes(name)
+                        : supportsText[name] === undefined)
+                    continue
+                entries.push({ name, label: ColorSchemes.translate(widgetEditor.widgetNames[name] ?? name) })
+            }
+            if (entries.length)
+                result.push({ title: widgetEditor.groupLabels[index], hardware: false, entries })
+        })
+        if (showHardware) {
+            const keys = route === "links" ? hardware.visibleKeys(widgetEditor.indicatorLayout, inventory.gpuAvailable)
+                : widgetEditor.indicatorLayout.order
+            result.push({ title: ColorSchemes.translate("hardware.title"), hardware: true,
+                entries: keys.map(name => ({ name, label: inventory.indicatorTitles[name] })) })
+        }
+        return result
+    }
+
+    function navigate(key: string) {
+        search.clear()
+        route = key
+    }
+
+    function searchable(value: string): string {
+        return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    }
+
+    function pageLabel(key: string): string {
+        return ColorSchemes.translate(pages[key][0])
+    }
     property var savedSystem: null
     property string screenMode: ""
     property bool updateCheck: false
@@ -64,7 +139,7 @@ PopupWindow {
         && savedMargins[edgeMargins[3]] === floatingSideMargin && savedMargins[anchor.edge] === floatingTopMargin
     readonly property WidgetEditor widgetEditor: WidgetEditor {
         anchor: panel.anchor
-        previewActive: panel.visible && panel.sectionIndex === 4
+        previewActive: panel.visible && panel.editingWidgets
     }
     readonly property var linkPreview: widgetEditor.linkPreview
     readonly property var widgetPreview: widgetEditor.widgetPreview
@@ -89,13 +164,14 @@ PopupWindow {
             Qt.callLater(keepInReach)
     }
 
-    onSectionIndexChanged: {
+    onSearchingChanged: if (viewport) viewport.contentY = 0
+    onRouteChanged: {
         endShortcutCapture()
         languagePicker?.popup?.close()
         viewport?.cancelFlick()
         if (viewport)
             viewport.contentY = 0
-        if (sectionIndex === 6 && !screensChanged && !updatesChanged)
+        if (route === "general" && !screensChanged && !updatesChanged)
             loadSystem()
     }
 
@@ -233,7 +309,7 @@ PopupWindow {
             gettingStartedOpenFailed = false
             loadMargins()
             widgetEditor.loadWidgets()
-            if (sectionIndex === 6)
+            if (route === "general")
                 loadSystem()
         }
         keepInReach()
@@ -262,6 +338,7 @@ PopupWindow {
             if (!shortcutApplying)
                 shortcutDraft = null
             reveal = 0
+            search.clear()
             languagePicker.popup.close()
             accentPicker.close()
             ColorSchemes.flush()
@@ -873,6 +950,43 @@ PopupWindow {
                     }
                 }
 
+                TextField {
+                    id: search
+                    Layout.preferredWidth: Math.min(232, panel.width * 0.36)
+                    Layout.preferredHeight: 36
+                    leftPadding: 34
+                    rightPadding: 30
+                    placeholderText: ColorSchemes.translate("settings.search")
+                    Accessible.name: placeholderText
+                    font: panel.font
+                    color: panel.theme.colors.text
+                    placeholderTextColor: panel.theme.colors.textSecondary
+                    Keys.onEscapePressed: clear()
+                    onAccepted: if (panel.searching && results.count) panel.navigate(results.model[0])
+                    background: Rectangle {
+                        radius: height / 2
+                        color: panel.theme.colors.card
+                        border.width: search.activeFocus ? 1 : 0
+                        border.color: panel.theme.colors.accent
+                    }
+                    Glyph {
+                        anchors.left: parent.left
+                        anchors.leftMargin: 10
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "\ue8b6"
+                    }
+                    Chip {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.rightMargin: 3
+                        visible: search.text !== ""
+                        glyph: "\ue5cd"
+                        width: 28
+                        height: 28
+                        Accessible.name: ColorSchemes.translate("common.cancel")
+                        onClicked: search.clear()
+                    }
+                }
                 Chip {
                     glyph: "\ue5cd"
                     Layout.preferredWidth: 38
@@ -884,7 +998,7 @@ PopupWindow {
             Rectangle {
                 Layout.row: 1
                 Layout.column: 0
-                Layout.rowSpan: panel.sideNavigation ? 4 : 1
+                Layout.rowSpan: panel.sideNavigation ? 3 : 1
                 Layout.columnSpan: panel.sideNavigation ? 1 : 2
                 Layout.preferredWidth: panel.sideNavigation ? 192 : -1
                 Layout.fillWidth: !panel.sideNavigation
@@ -913,15 +1027,17 @@ PopupWindow {
                             required property var modelData
                             Layout.fillWidth: true
                             Layout.minimumWidth: 0
-                            implicitHeight: panel.sideNavigation ? 40 : 34
+                            implicitHeight: panel.sideNavigation ? 52 : 34
                             text: ColorSchemes.translate(modelData.label)
-                            selected: panel.sectionIndex === index
+                            selected: !panel.searching && panel.currentSection.label === modelData.label
                             Accessible.name: text
                             Accessible.description: ColorSchemes.translate(modelData.detail)
                             Accessible.role: Accessible.PageTab
                             Accessible.selectable: true
                             Accessible.selected: selected
-                            onClicked: panel.sectionIndex = index
+                            onClicked: panel.navigate(modelData.pages[0])
+                            ToolTip.visible: !panel.sideNavigation && hovered
+                            ToolTip.text: text
 
                             background: Rectangle {
                                 radius: sectionButton.down ? 9 : 14
@@ -997,14 +1113,57 @@ PopupWindow {
                 Layout.fillWidth: true
                 spacing: 3
 
-                Text {
+                RowLayout {
                     Layout.fillWidth: true
-                    text: ColorSchemes.translate(panel.sections[panel.sectionIndex].label)
-                    color: panel.theme.colors.text
-                    font.family: panel.font.family
-                    font.pixelSize: 21
-                    font.weight: Font.DemiBold
-                    Accessible.role: Accessible.Heading
+                    Chip {
+                        visible: panel.inOptions && !panel.searching
+                        glyph: "\ue5c4"
+                        Accessible.name: ColorSchemes.translate("settings.widgetOptions")
+                        onClicked: panel.navigate("options")
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: panel.searching ? ColorSchemes.translate("settings.search")
+                            : panel.inOptions ? panel.pageLabel(panel.route) : ColorSchemes.translate(panel.currentSection.label)
+                        color: panel.theme.colors.text
+                        font.family: panel.font.family
+                        font.pixelSize: 21
+                        font.weight: Font.DemiBold
+                        elide: Text.ElideRight
+                        Accessible.role: Accessible.Heading
+                    }
+                    SettingNote {
+                        Layout.fillWidth: false
+                        visible: !panel.searching && (panel.inOptions || panel.currentSection.pages.includes("colors"))
+                        text: ColorSchemes.translate("settings.instant")
+                    }
+                }
+                RowLayout {
+                    visible: !panel.searching && !panel.inOptions && panel.currentSection.pages.length > 1
+                    Layout.fillWidth: true
+                    spacing: 4
+                    uniformCellSizes: true
+                    Repeater {
+                        model: panel.currentSection.pages
+                        delegate: Chip {
+                            id: tab
+                            required property string modelData
+                            Layout.fillWidth: true
+                            text: panel.pageLabel(modelData)
+                            selected: panel.route === modelData
+                            Accessible.role: Accessible.PageTab
+                            Accessible.selected: selected
+                            onClicked: panel.navigate(modelData)
+                            background: Rectangle {
+                                radius: tab.down ? 9 : tab.selected ? 17 : 12
+                                color: tab.selected ? panel.theme.colors.accent
+                                    : tab.hovered ? panel.theme.colors.controlHover : panel.theme.colors.card
+                                border.width: tab.visualFocus ? 2 : 0
+                                border.color: panel.theme.colors.text
+                                Behavior on radius { NumberAnimation { duration: 130 } }
+                            }
+                        }
+                    }
                 }
                 Text {
                     Layout.fillWidth: true
@@ -1023,7 +1182,7 @@ PopupWindow {
                 Layout.row: panel.sideNavigation ? 2 : 3
                 Layout.column: panel.sideNavigation ? 1 : 0
                 Layout.columnSpan: panel.sideNavigation ? 1 : 2
-                Layout.rowSpan: panel.sectionIndex === 4 ? 1 : 2
+                Layout.rowSpan: panel.editingWidgets && !panel.searching ? 1 : 2
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.preferredHeight: 1
@@ -1042,17 +1201,93 @@ PopupWindow {
 
                     ColumnLayout {
                         Layout.fillWidth: true
-                        visible: panel.sectionIndex === 4
+                        visible: panel.searching || panel.route === "options"
+                        spacing: 4
+                        Repeater {
+                            id: results
+                            model: {
+                                if (!panel.searching)
+                                    return panel.route === "options" ? panel.widgetOptions : []
+                                const term = panel.searchable(search.text.trim())
+                                return Object.keys(panel.pages).filter(key => {
+                                    const labels = panel.pages[key].map(name => ColorSchemes.translate(name))
+                                    if (key === "colors")
+                                        labels.push(...ColorSchemes.schemes.map(scheme => scheme.name))
+                                    if (key === "order")
+                                        labels.push(...Object.values(panel.widgetEditor.widgetNames).map(name => ColorSchemes.translate(name)))
+                                    return labels.some(label => panel.searchable(label).includes(term))
+                                }).sort((a,b) => Number(panel.searchable(panel.pageLabel(b)).includes(term))
+                                    - Number(panel.searchable(panel.pageLabel(a)).includes(term)))
+                            }
+                            delegate: Button {
+                                id: destination
+                                required property string modelData
+                                Layout.fillWidth: true
+                                implicitHeight: 48
+                                text: panel.pageLabel(modelData)
+                                onClicked: panel.navigate(modelData)
+                                Keys.onReturnPressed: click()
+                                background: Rectangle {
+                                    radius: 14
+                                    color: destination.hovered ? panel.theme.colors.controlHover : panel.theme.colors.card
+                                    border.width: destination.visualFocus ? 2 : 0
+                                    border.color: panel.theme.colors.accent
+                                }
+                                contentItem: RowLayout {
+                                    spacing: 10
+                                    Glyph {
+                                        Layout.leftMargin: 8
+                                        text: ({weather:"\ue81a",clock:"\ue935",hardware:"\ue322",updates:"\uf090",
+                                            notifications:"\ue7f4",launcher:"\ue5c3",workspaces:"\ue9b0",gallery:"\ue413",
+                                            colors:"\ue40a",links:"\ue157",text:"\ue262",shortcuts:"\ue312"})[destination.modelData] ?? "\ue8b8"
+                                    }
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 1
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: destination.text
+                                            color: panel.theme.colors.text
+                                            font: panel.font
+                                        }
+                                        Text {
+                                            Layout.fillWidth: true
+                                            visible: panel.searching
+                                            color: panel.theme.colors.textSecondary
+                                            font.family: panel.font.family
+                                            font.pixelSize: 11
+                                            elide: Text.ElideRight
+                                            text: {
+                                                const key = destination.modelData
+                                                const section = panel.sections.find(s => s.pages.includes(key))
+                                                return section ? ColorSchemes.translate(section.label)
+                                                    : ColorSchemes.translate("widgets.tab") + " › " + panel.pageLabel("options")
+                                            }
+                                        }
+                                    }
+                                    Glyph { text: "\ue5cc" }
+                                }
+                            }
+                        }
+                        SettingNote {
+                            visible: !results.count
+                            text: ColorSchemes.translate("settings.noMatches")
+                        }
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        visible: !panel.searching && panel.route === "order"
                         spacing: 7
 
                         RowLayout {
-                            visible: panel.widgetEditor.editPills
                             Layout.fillWidth: true
-                            SectionTitle {
+                            SettingNote {
                                 Layout.fillWidth: true
-                                text: ColorSchemes.translate("widgets.pillGroups")
+                                text: ColorSchemes.translate(panel.widgetEditor.editPills && panel.widgetEditor.moveTogether
+                                    ? "widgets.moveTogetherHint" : "settings.organizeHint")
                             }
                             Chip {
+                                visible: panel.widgetEditor.editPills
                                 glyph: "\ue945"
                                 text: ColorSchemes.translate("widgets.moveTogether")
                                 selected: panel.widgetEditor.moveTogether
@@ -1060,19 +1295,10 @@ PopupWindow {
                                 Accessible.checked: selected
                                 onClicked: panel.widgetEditor.moveTogether = !panel.widgetEditor.moveTogether
                             }
-                            Chip {
-                                text: ColorSchemes.translate("widgets.resetLinks")
-                                enabled: panel.widgetEditor.linkDraft.length > 0
-                                onClicked: panel.widgetEditor.linkDraft = []
-                            }
-                        }
-                        SettingNote {
-                            visible: panel.widgetEditor.editPills
-                            text: ColorSchemes.translate(panel.widgetEditor.moveTogether ? "widgets.moveTogetherHint" : "widgets.linksHint")
                         }
 
                         Repeater {
-                            model: panel.widgetEditor.previewActive ? panel.widgetEditor.widgetGroups.length : 0
+                            model: panel.widgetEditor.previewActive && panel.route === "order" ? panel.widgetEditor.widgetGroups.length : 0
 
                             delegate: ColumnLayout {
                                 id: group
@@ -1099,6 +1325,7 @@ PopupWindow {
                                         readonly property int rowHeight: 34
                                         readonly property real stride: rowHeight + spacing
                                         property int dragSource: -1
+                                        property bool indicatorsExpanded: false
                                         property real pressY: 0
                                         property real pointerY: 0
                                         property real startScrollY: 0
@@ -1125,20 +1352,19 @@ PopupWindow {
                                         Repeater {
                                             id: widgetRepeater
                                             model: group.entries
-                                            delegate: RowLayout {
+                                            delegate: GridLayout {
                                                 id: widgetRow
                                                 required property int index
                                                 required property var modelData
                                                 property alias reorderHandle: handle
                                                 readonly property bool fixed: panel.widgetEditor.fixedWidgets.includes(modelData.name)
-                                                readonly property bool linkable: panel.widgetEditor.editPills && !fixed &&
-                                                    (panel.widgetEditor.widgetSelection[modelData.index] ?? modelData.enabled)
-                                                readonly property int previousRow: linkable ? panel.widgetEditor.neighbor(group.entries, index, -1) : -1
-                                                readonly property var previousEntry: group.entries[previousRow] ?? null
+                                                readonly property bool shown: panel.widgetEditor.widgetSelection[modelData.index] ?? modelData.enabled
                                                 readonly property string label: ColorSchemes.translate(panel.widgetEditor.widgetNames[modelData.name] ?? modelData.name)
                                                 Layout.fillWidth: true
-                                                spacing: 8
-                                                Layout.preferredHeight: widgetRows.rowHeight
+                                                columns: 5
+                                                columnSpacing: 8
+                                                rowSpacing: 6
+                                                Layout.preferredHeight: widgetRows.rowHeight + (indicatorPanel.active ? indicatorPanel.implicitHeight + rowSpacing : 0)
                                                 z: widgetRows.dragSource === index ? 1 : 0
                                                 transform: Translate {
                                                     y: {
@@ -1171,57 +1397,45 @@ PopupWindow {
                                                         Qt.callLater(() => rows.itemAt(destination)?.reorderHandle.forceActiveFocus(Qt.TabFocusReason))
                                                 }
 
-                                                Item {
-                                                    visible: panel.widgetEditor.editPills
-                                                    Layout.preferredWidth: 32
-                                                    Layout.preferredHeight: widgetRows.rowHeight
-                                                    // Bridge disabled rows without adding a node to their line.
-                                                    Rectangle {
-                                                        visible: linkButton.selected && widgetRows.dragSource < 0
-                                                        anchors.horizontalCenter: parent.horizontalCenter
-                                                        anchors.bottom: parent.verticalCenter
-                                                        width: 2
-                                                        height: visible ? (widgetRow.index - widgetRow.previousRow) * widgetRows.stride
-                                                            - (panel.widgetEditor.neighbor(group.entries, widgetRow.previousRow, -1) < 0 ? 4 : 15) : 0
-                                                        color: panel.theme.colors.accent
-                                                    }
-                                                    Rectangle {
-                                                        visible: widgetRow.linkable && !widgetRow.previousEntry
-                                                        anchors.centerIn: parent
-                                                        width: 9
-                                                        height: 9
-                                                        radius: width / 2
-                                                        color: panel.theme.colors.accent
-                                                    }
-                                                    Chip {
-                                                        id: linkButton
-                                                        readonly property var neighbor: widgetRow.previousEntry
-                                                        visible: !!neighbor && widgetRows.dragSource < 0
-                                                        anchors.centerIn: parent
-                                                        width: 30
-                                                        height: 30
-                                                        selected: !!neighbor && BarConfig.linked(neighbor.name,
-                                                            widgetRow.modelData.name, panel.widgetEditor.linkDraft)
-                                                        glyph: selected ? "\ue157" : "\ue16f"
-                                                        Accessible.name: neighbor ? ColorSchemes.translate(
-                                                            selected ? "widgets.unlink" : "widgets.link")
-                                                            .arg(ColorSchemes.translate(panel.widgetEditor.widgetNames[neighbor.name] ?? neighbor.name))
-                                                            .arg(widgetRow.label) : ""
-                                                        ToolTip.visible: hovered || visualFocus
-                                                        ToolTip.delay: 450
-                                                        ToolTip.text: Accessible.name
-                                                        onClicked: panel.widgetEditor.toggleLink(neighbor.name, widgetRow.modelData.name)
-                                                    }
-                                                }
                                                 Text {
+                                                    Layout.row: 0
+                                                    Layout.column: 1
                                                     Layout.fillWidth: true
+                                                    Layout.minimumWidth: 0
+                                                    elide: Text.ElideRight
                                                     text: widgetRow.label
-                                                    color: panel.widgetEditor.editPills && !widgetRow.fixed && !widgetRow.linkable
-                                                        ? panel.theme.colors.textSecondary : panel.theme.colors.text
+                                                    color: widgetRow.shown ? panel.theme.colors.text : panel.theme.colors.textSecondary
                                                     font: panel.font
                                                 }
                                                 Chip {
+                                                    Layout.row: 0
+                                                    Layout.column: 2
+                                                    visible: widgetRow.modelData.name === "HardwareMonitor"
+                                                    glyph: widgetRows.indicatorsExpanded ? "\ue5ce" : "\ue5cf"
+                                                    Accessible.name: ColorSchemes.translate("hardware.barIndicators")
+                                                    Accessible.expanded: widgetRows.indicatorsExpanded
+                                                    ToolTip.visible: hovered || visualFocus
+                                                    ToolTip.text: Accessible.name
+                                                    onClicked: {
+                                                        widgetRows.indicatorsExpanded = !widgetRows.indicatorsExpanded
+                                                        if (widgetRows.indicatorsExpanded)
+                                                            Qt.callLater(() => {
+                                                                const y = widgetRow.mapToItem(viewport.contentItem, 0, 0).y
+                                                                viewport.contentY = Math.max(0, Math.min(y, viewport.contentHeight - viewport.height))
+                                                            })
+                                                    }
+                                                }
+                                                Chip {
                                                     id: handle
+                                                    Layout.row: 0
+                                                    Layout.column: 0
+                                                    Layout.preferredWidth: 34
+                                                    background: Rectangle {
+                                                        radius: 12
+                                                        color: handle.hovered || handle.selected ? panel.theme.colors.controlHover : "transparent"
+                                                        border.width: handle.visualFocus ? 1 : 0
+                                                        border.color: panel.theme.colors.accent
+                                                    }
                                                     visible: !widgetRow.fixed
                                                     glyph: "\ue945"
                                                     enabled: widgetRepeater.count > 1
@@ -1237,6 +1451,7 @@ PopupWindow {
                                                         cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
                                                         onPressed: mouse => {
                                                             viewport.cancelFlick()
+                                                            widgetRows.indicatorsExpanded = false
                                                             widgetRows.pressY = mapToItem(viewport, mouse.x, mouse.y).y
                                                             widgetRows.pointerY = widgetRows.pressY
                                                             widgetRows.startScrollY = viewport.contentY
@@ -1258,6 +1473,8 @@ PopupWindow {
                                                     }
                                                 }
                                                 WidgetGroupPicker {
+                                                    Layout.row: 0
+                                                    Layout.column: 3
                                                     theme: panel.theme
                                                     font: panel.font
                                                     panelHeight: panel.height
@@ -1275,18 +1492,37 @@ PopupWindow {
                                                     }
                                                 }
                                                 SettingSwitch {
+                                                    Layout.row: 0
+                                                    Layout.column: 4
                                                     visible: !widgetRow.fixed
                                                     Accessible.name: widgetRow.label
                                                     checked: panel.widgetEditor.widgetSelection[widgetRow.modelData.index] ?? widgetRow.modelData.enabled
                                                     onToggled: panel.widgetEditor.selectWidget(widgetRow.modelData, checked)
                                                 }
                                                 Text {
+                                                    Layout.row: 0
+                                                    Layout.column: 4
                                                     visible: widgetRow.fixed
                                                     text: ColorSchemes.translate("widgets.fixed")
                                                     Accessible.role: Accessible.StaticText
                                                     Accessible.name: widgetRow.label + ": " + text
                                                     color: panel.theme.colors.textSecondary
                                                     font: panel.font
+                                                }
+                                                Loader {
+                                                    id: indicatorPanel
+                                                    Layout.row: 1
+                                                    Layout.column: 0
+                                                    Layout.columnSpan: widgetRow.columns
+                                                    Layout.fillWidth: true
+                                                    Layout.leftMargin: 18
+                                                    active: widgetRow.modelData.name === "HardwareMonitor" && widgetRows.indicatorsExpanded
+                                                    visible: active
+                                                    sourceComponent: Hardware.HardwareSettings {
+                                                        theme: panel.theme
+                                                        settingsViewport: viewport
+                                                        widgetEditor: panel.widgetEditor
+                                                    }
                                                 }
                                             }
                                         }
@@ -1298,7 +1534,112 @@ PopupWindow {
 
                     ColumnLayout {
                         Layout.fillWidth: true
-                        visible: panel.sectionIndex === 3
+                        visible: !panel.searching && panel.route === "links"
+                        spacing: 8
+                        RowLayout {
+                            Layout.fillWidth: true
+                            SettingNote {
+                                text: ColorSchemes.translate(panel.widgetEditor.editPills ? "widgets.linksHint" : "settings.pillsOnly")
+                            }
+                            Chip {
+                                visible: panel.widgetEditor.editPills
+                                text: ColorSchemes.translate("widgets.resetLinks")
+                                enabled: panel.widgetEditor.linkDraft.length > 0
+                                    || new Set(Object.values(panel.widgetEditor.indicatorLayout.groups)).size > 1
+                                onClicked: {
+                                    panel.widgetEditor.linkDraft = []
+                                    panel.widgetEditor.stageIndicators({ groups: Hardware.IndicatorPreferences.defaults().groups })
+                                }
+                            }
+                            Chip {
+                                visible: !panel.widgetEditor.editPills
+                                text: ColorSchemes.translate("appearance.barTab")
+                                onClicked: panel.navigate("bar")
+                            }
+                        }
+                        WidgetLinks {
+                            Layout.fillWidth: true
+                            editor: panel.widgetEditor
+                            theme: panel.theme
+                            glyphs: panel.widgetGlyphs
+                            groups: panel.route === "links" && editor.editPills ? panel.presentationGroups : []
+                        }
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        visible: !panel.searching && panel.route === "text"
+                        spacing: 8
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Repeater {
+                                model: ["settings.horizontal", "settings.vertical"]
+                                delegate: Chip {
+                                    required property int index
+                                    required property string modelData
+                                    Layout.fillWidth: true
+                                    selected: panel.widgetEditor.textVertical === (index === 1)
+                                    text: ColorSchemes.translate(modelData)
+                                    Accessible.role: Accessible.RadioButton
+                                    Accessible.checked: selected
+                                    onClicked: panel.widgetEditor.textVertical = index === 1
+                                }
+                            }
+                        }
+                        SettingNote {
+                            visible: panel.widgetEditor.textVertical !== panel.anchor.vertical
+                            text: ColorSchemes.translate("settings.otherEdge")
+                        }
+                        Repeater {
+                            model: panel.route === "text" ? panel.presentationGroups : []
+                            delegate: ColumnLayout {
+                                id: textGroup
+                                required property var modelData
+                                Layout.fillWidth: true
+                                SectionTitle { text: textGroup.modelData.title }
+                                SettingsCard {
+                                    Repeater {
+                                        model: textGroup.modelData.entries
+                                        delegate: RowLayout {
+                                            id: captionRow
+                                            required property var modelData
+                                            readonly property string field: panel.widgetEditor.textVertical ? "verticalLabels" : "labels"
+                                            Layout.fillWidth: true
+                                            spacing: 10
+                                            Glyph { text: panel.widgetGlyphs[captionRow.modelData.name] ?? "\ue1bd" }
+                                            Text {
+                                                Layout.fillWidth: true
+                                                text: captionRow.modelData.label
+                                                font: panel.font
+                                                color: panel.theme.colors.text
+                                            }
+                                            SettingSwitch {
+                                                Accessible.name: ColorSchemes.translate(panel.widgetEditor.textVertical
+                                                    ? "hardware.verticalText" : "hardware.horizontalText").arg(captionRow.modelData.label)
+                                                checked: (textGroup.modelData.hardware
+                                                    ? panel.widgetEditor.indicatorLayout[captionRow.field][captionRow.modelData.name]
+                                                    : panel.widgetEditor.textChoices[captionRow.modelData.name]) === true
+                                                onToggled: {
+                                                    const editor = panel.widgetEditor
+                                                    const key = captionRow.modelData.name
+                                                    if (textGroup.modelData.hardware) {
+                                                        const field = captionRow.field
+                                                        editor.stageIndicators({ [field]: Object.assign({}, editor.indicatorLayout[field], { [key]: checked }) })
+                                                    } else {
+                                                        editor.toggleText(key)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        visible: !panel.searching && panel.route === "gallery"
                         spacing: 7
 
                         SectionTitle { text: ColorSchemes.translate("common.wallpapers") }
@@ -1443,7 +1784,7 @@ PopupWindow {
 
                     ColumnLayout {
                         Layout.fillWidth: true
-                        visible: panel.sectionIndex === 0
+                        visible: !panel.searching && panel.route === "colors"
                         spacing: 7
 
                         SectionTitle { text: ColorSchemes.translate("appearance.colorMode") }
@@ -1581,12 +1922,13 @@ PopupWindow {
 
                         SectionTitle {
                             Layout.topMargin: 4
+                            visible: !ColorSchemes.materialYouEnabled && ColorSchemes.mode !== "system"
                             text: ColorSchemes.translate("appearance.accentColor")
                         }
                         SettingsCard {
+                            visible: !ColorSchemes.materialYouEnabled && ColorSchemes.mode !== "system"
                             SettingRow {
-                                label: panel.felidbarTheme?.useWindowsColors
-                                    ? ColorSchemes.translate("appearance.accentSetByWindows") : ColorSchemes.translate("appearance.windowsAccentColor")
+                                label: ColorSchemes.translate("appearance.windowsAccentColor")
                                 Rectangle {
                                     implicitWidth: 12
                                     implicitHeight: 12
@@ -1597,14 +1939,9 @@ PopupWindow {
                                 }
                                 SettingSwitch {
                                     Accessible.name: parent.label
-                                    enabled: !panel.felidbarTheme?.useWindowsColors && !ColorSchemes.materialYouEnabled
                                     checked: panel.felidbarTheme?.useSystemAccent ?? false
                                     onToggled: ColorSchemes.updateOptions({ systemAccent: checked })
                                 }
-                            }
-                            SettingNote {
-                                visible: ColorSchemes.materialYouEnabled && !panel.felidbarTheme?.useWindowsColors
-                                text: ColorSchemes.translate("appearance.accentRequiresManualMode")
                             }
                         }
 
@@ -1636,7 +1973,7 @@ PopupWindow {
 
                     ColumnLayout {
                         Layout.fillWidth: true
-                        visible: panel.sectionIndex === 1
+                        visible: !panel.searching && panel.route === "general"
                         spacing: 7
 
                         SectionTitle {
@@ -1671,6 +2008,11 @@ PopupWindow {
                             }
                         }
 
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        visible: !panel.searching && panel.route === "bar"
+                        spacing: 7
                         SectionTitle {
                             Layout.topMargin: 4
                             text: ColorSchemes.translate("appearance.barStyle")
@@ -1731,6 +2073,9 @@ PopupWindow {
                                     ? "appearance.configExportHint" : "appearance.floatingBarHint")
                             }
 
+                        }
+                        SectionTitle { text: ColorSchemes.translate("settings.barSurface") }
+                        SettingsCard {
                             SettingRow {
                                 label: ColorSchemes.translate("appearance.barOutline")
                                 SettingSwitch {
@@ -1785,6 +2130,9 @@ PopupWindow {
                                 }
                             }
 
+                        }
+                        SectionTitle { text: ColorSchemes.translate("settings.behavior") }
+                        SettingsCard {
                             SettingRow {
                                 label: ColorSchemes.translate("appearance.barTooltips")
                                 SettingSwitch {
@@ -1794,6 +2142,13 @@ PopupWindow {
                                 }
                             }
 
+                        }
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        visible: !panel.searching && ["launcher", "popup", "notifications"].includes(panel.route)
+                        SettingsCard {
+                            visible: panel.route === "launcher"
                             SettingRow {
                                 label: ColorSchemes.translate("appearance.quickLaunchBarIcon")
                                 SettingSwitch {
@@ -1804,11 +2159,8 @@ PopupWindow {
                             }
                         }
 
-                        SectionTitle {
-                            Layout.topMargin: 4
-                            text: ColorSchemes.translate("appearance.popupStyle")
-                        }
                         SettingsCard {
+                            visible: panel.route === "popup"
                             SettingRow {
                                 label: ColorSchemes.translate("appearance.popupOutlines")
                                 SettingSwitch {
@@ -1862,6 +2214,7 @@ PopupWindow {
                         }
 
                         SettingsCard {
+                            visible: panel.route === "notifications"
                             SettingRow { label: ColorSchemes.translate("appearance.notificationPreviewDuration") }
                             SettingNote { text: ColorSchemes.translate("appearance.notificationPreviewHint") }
 
@@ -1893,16 +2246,15 @@ PopupWindow {
                         }
 
                     }
-
                     ColumnLayout {
                         Layout.fillWidth: true
-                        visible: panel.sectionIndex === 2
+                        visible: !panel.searching && panel.route === "weather"
                         spacing: 7
 
                         SectionTitle { text: ColorSchemes.translate("appearance.weatherLocation") }
 
                         Loader {
-                            active: panel.visible && panel.sectionIndex === 2
+                            active: panel.visible && panel.route === "weather"
                             Layout.fillWidth: true
 
                             sourceComponent: Rectangle {
@@ -2044,6 +2396,10 @@ PopupWindow {
                             }
                         }
 
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        visible: !panel.searching && panel.route === "clock"
                         SectionTitle { text: ColorSchemes.translate("appearance.clockFormat") }
                         SettingsCard {
                             RowLayout {
@@ -2076,7 +2432,7 @@ PopupWindow {
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
-                        visible: panel.sectionIndex === 5
+                        visible: !panel.searching && panel.route === "shortcuts"
                         spacing: 7
 
                         Repeater {
@@ -2167,7 +2523,7 @@ PopupWindow {
 
                     ColumnLayout {
                         Layout.fillWidth: true
-                        visible: panel.sectionIndex === 6
+                        visible: !panel.searching && panel.route === "general"
                         spacing: 7
 
                         SettingsCard {
@@ -2235,11 +2591,44 @@ PopupWindow {
                             Accessible.name: text
                             Accessible.role: panel.systemMessageKey ? Accessible.AlertMessage : Accessible.StaticText
                         }
+
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        visible: !panel.searching && panel.route === "updates"
+                        SectionTitle { text: ColorSchemes.translate("updates.schedule") }
+                        SettingsCard {
+                            Repeater {
+                                model: [
+                                    { key: "windowsCheckHours", label: "Windows Update", hours: [6, 12, 24, 48] },
+                                    { key: "packageCheckHours", label: "Winget / Scoop", hours: [1, 4, 8, 24] }
+                                ]
+                                delegate: SettingRow {
+                                    id: schedule
+                                    required property var modelData
+                                    label: modelData.label
+                                    Repeater {
+                                        model: schedule.modelData.hours
+                                        delegate: Chip {
+                                            required property int modelData
+                                            text: ColorSchemes.translate("format.hours").arg(modelData)
+                                            selected: ColorSchemes.options[schedule.modelData.key] === modelData
+                                            Accessible.role: Accessible.RadioButton
+                                            Accessible.name: schedule.label + " · " + text
+                                            Accessible.checkable: true
+                                            Accessible.checked: selected
+                                            onClicked: ColorSchemes.updateOptions({ [schedule.modelData.key]: modelData })
+                                        }
+                                    }
+                                }
+                            }
+                            SettingNote { text: ColorSchemes.translate("updates.scheduleHint") }
+                        }
                     }
 
                     ColumnLayout {
                         Layout.fillWidth: true
-                        visible: panel.sectionIndex === 7
+                        visible: !panel.searching && panel.route === "workspaces"
                         spacing: 7
 
                         SettingsCard {
@@ -2269,8 +2658,8 @@ PopupWindow {
 
                     Loader {
                         Layout.fillWidth: true
-                        active: panel.visible && panel.sectionIndex === 8
-                        visible: active
+                        active: panel.visible && panel.route === "hardware"
+                        visible: active && !panel.searching
                         sourceComponent: Hardware.HardwareSettings {
                             theme: panel.theme
                             settingsViewport: viewport
@@ -2294,13 +2683,13 @@ PopupWindow {
                 Layout.column: panel.sideNavigation ? 1 : 0
                 Layout.columnSpan: panel.sideNavigation ? 1 : 2
                 Layout.fillWidth: true
-                visible: panel.sectionIndex === 4
+                visible: panel.editingWidgets && !panel.searching && (panel.widgetEditor.widgetsChanged || panel.widgetEditor.widgetMessageKey !== "")
 
                 Text {
                     Layout.fillWidth: true
                     text: ColorSchemes.translate(panel.widgetEditor.widgetMessageKey || (Addon.Storage.exportOnly
                         ? (panel.widgetEditor.widgetConfigChanged ? "appearance.configExportHint" : "widgets.exportHint")
-                        : (panel.widgetEditor.editPills ? "widgets.pillHint" : "widgets.hint")))
+                        : "settings.draft"))
                     wrapMode: Text.WordWrap
                     color: panel.theme.colors.textSecondary
                     font: panel.font
@@ -2321,39 +2710,6 @@ PopupWindow {
                 }
             }
 
-            RowLayout {
-                Layout.row: panel.sideNavigation ? 4 : 5
-                Layout.column: panel.sideNavigation ? 1 : 0
-                Layout.columnSpan: panel.sideNavigation ? 1 : 2
-                Layout.fillWidth: true
-                spacing: 6
-
-                SettingNote {
-                    text: ColorSchemes.translate("appearance.sectionProgress")
-                        .arg(panel.sectionIndex + 1).arg(panel.sections.length)
-                }
-                Chip {
-                    id: previousSection
-                    text: ColorSchemes.translate("gettingStarted.back")
-                    enabled: panel.sectionIndex > 0
-                    onClicked: {
-                        panel.sectionIndex--
-                        if (!enabled)
-                            nextSection.forceActiveFocus(Qt.TabFocusReason)
-                    }
-                }
-                Chip {
-                    id: nextSection
-                    text: ColorSchemes.translate("appearance.nextSection")
-                    enabled: panel.sectionIndex < panel.sections.length - 1
-                    selected: enabled
-                    onClicked: {
-                        panel.sectionIndex++
-                        if (!enabled)
-                            previousSection.forceActiveFocus(Qt.TabFocusReason)
-                    }
-                }
-            }
         }
     }
 }

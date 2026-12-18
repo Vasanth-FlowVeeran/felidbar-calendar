@@ -37,12 +37,17 @@ Se instalou pelo YASB, procure uma versão mais recente com `yasbc addons update
 
 ## Personalização
 
-O guia inicial permite escolher inglês ou português brasileiro. Para reabri-lo, clique com o botão direito em uma área vazia da barra e escolha **Configurações → Primeiros passos**.
+Novos perfis começam em inglês, com Catppuccin Mocha, destaque Lavender e barra no topo em Pílulas. Selecione **Português (Brasil)** no guia inicial. **Pular** mantém as escolhas já feitas. Para reabrir o guia, clique com o botão direito em uma área vazia da barra e escolha **Configurações → Primeiros passos**.
 
-1. **Cores** — escolha a paleta e o destaque ou use as cores do papel de parede com o Matugen.
+1. **Aparência** — escolha as cores, ajuste os popups ou adicione pastas à Galeria. A pasta inicial é `~/Pictures`.
 2. **Layout da barra** — escolha posição, flutuação e formato. O Clássico reúne cada seção numa superfície. Em Pílulas, você pode unir widgets vizinhos.
-3. **Widgets** — arraste para reordenar, escolha o grupo e confira a prévia. Em Pílulas, use os elos entre as linhas.
-4. **Clima e hora** — defina cidade, unidades e formato do relógio. Em **Galeria**, adicione pastas de imagens. A pasta inicial é `~/Pictures`.
+3. **Widgets** — use **Organizar** para mover ou ocultar widgets, **Agrupar** para unir vizinhos em Pílulas e **Texto** para configurar rótulos horizontais e verticais separadamente. As três abas compartilham a prévia até aplicar ou cancelar. **Ajustes** inclui Clima, Calendário e Monitor de hardware.
+4. **Atalhos** — personalize as teclas e a tela de abertura do Iniciador rápido e da Galeria.
+5. **Geral e sistema** — escolha o idioma, as telas e os avisos de atualização do YASB.
+
+O Iniciador rápido começa à esquerda, com Clima e Relógio no centro. Clique com o botão direito no relógio para ver o dia da semana por extenso. Bluetooth e Monitores começam desativados. O Monitor de hardware exibe CPU, GPU (quando disponível) e RAM. Ative Discos ou Rede em **Widgets → Organizar**.
+
+**Atualizações** verifica Windows Update, Winget e Scoop automaticamente e só aparece quando há atualizações disponíveis. A instalação é manual. Busque **Winget** nas Configurações para ajustar os intervalos de verificação.
 
 ![Diagrama das quatro posições da barra](.github/assets/edges.gif)
 

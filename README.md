@@ -37,12 +37,17 @@ For an installation managed by YASB, check for a newer version with `yasbc addon
 
 ## Make it yours
 
-The first-run guide lets you choose English or Brazilian Portuguese. To reopen it, right-click an empty part of the bar and choose **Settings → Getting Started**.
+New profiles start in English with Catppuccin Mocha, Lavender accents and a top bar in Pills mode. **Skip** keeps any choices you made. To reopen the guide, right-click an empty part of the bar and choose **Settings → Getting Started**.
 
-1. **Colors** — choose a palette and accent, or enable wallpaper colors with Matugen.
+1. **Appearance** — choose colors, adjust popups or add Gallery folders. Gallery starts in `~/Pictures`.
 2. **Bar layout** — set the edge, floating margins and format. Classic groups each section on a single surface. Pills lets you link neighboring widgets.
-3. **Widgets** — drag to reorder, select a group and preview visibility. In Pills mode, use the links between rows.
-4. **Weather & time** — choose your city, units and clock format. **Gallery** starts in `~/Pictures`; add folders there.
+3. **Widgets** — use **Organize** to move or hide widgets, **Group** to link neighbors in Pills mode and **Text** to set labels separately for horizontal and vertical bars. These tabs share a preview until you apply or cancel. **Options** includes Weather, Calendar and Hardware Monitor.
+4. **Shortcuts** — customize hotkeys and the screen where launchers open.
+5. **General and system** — choose the language, screens and YASB update notifications.
+
+QuickLaunch starts on the left, with Weather and Clock in the center. Right-click the clock to expand the weekday. Bluetooth and Displays start disabled. Hardware Monitor shows CPU, GPU (when available) and RAM. Enable Drives or Network under **Widgets → Organize**.
+
+**Updates** checks Windows Update, Winget and Scoop automatically and appears only when updates are available. Installation is manual. Search Settings for **Winget** to change the check intervals.
 
 ![Diagram of the four supported bar positions](.github/assets/edges.gif)
 

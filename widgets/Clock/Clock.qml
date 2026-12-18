@@ -26,8 +26,8 @@ Label {
                 && Qt.locale().timeFormat(Locale.ShortFormat).replace(/'[^']*'/g, "").includes("h"))
             return twelveHour ? "h:mm AP" : "HH:mm"
         }
-        property string format: "dddd, dd MMM " + timePattern
-        property string alternateFormat: "ddd, dd MMM " + timePattern
+        property string format: "ddd, dd MMM " + timePattern
+        property string alternateFormat: "dddd, dd MMM " + timePattern
         property string locale: ColorSchemes.localeName
         property var timeZones: []
         // The clock's text takes the bar's font, each part unless set here
@@ -65,6 +65,8 @@ Label {
     }
 
     required property Bars.BarBase bar
+    readonly property bool showText: bar.widgetText.Clock
+    property string formattedTime: ""
     readonly property bool showWeatherDivider: {
         if (clock.bar.pillFormat === true && clock.bar.weatherLinked === false)
             return false
@@ -127,7 +129,7 @@ Label {
 
     function refresh() {
         const verticalFormat = showAlternate ? "dd\nMM" : settings.timePattern.replace(":", "\n").replace(" AP", "\nAP")
-        text = zones.format(timeZone, bar.vertical ? verticalFormat : activeFormat, settings.locale)
+        formattedTime = zones.format(timeZone, bar.vertical ? verticalFormat : activeFormat, settings.locale)
         if (calendar.visible)
             calendar.refreshNow()
         tick.interval = nextTick()
@@ -176,15 +178,16 @@ Label {
     }
 
     color: clockHover.color
-    font: clock.settings.font
+    text: showText ? formattedTime : "\ue935"
+    font: showText ? clock.settings.font : theme.bar.iconFont
     verticalAlignment: Text.AlignVCenter
     horizontalAlignment: bar.vertical ? Text.AlignHCenter : Text.AlignLeft
-    leftPadding: bar.vertical ? 0 : 22 + dividerInset
+    leftPadding: bar.vertical ? 0 : (showText ? 22 : 0) + dividerInset
     topPadding: bar.vertical ? dividerInset : 0
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
     Accessible.name: ColorSchemes.translate("format.dotSeparated")
-        .arg(ColorSchemes.translate("calendar.calendar")).arg(text)
+        .arg(ColorSchemes.translate("calendar.calendar")).arg(formattedTime)
     Accessible.expanded: calendar.visible
     Accessible.onPressAction: toggleCalendar()
     Keys.onReturnPressed: toggleCalendar()
@@ -219,7 +222,7 @@ Label {
         anchors.leftMargin: clock.dividerInset
         anchors.verticalCenter: parent.verticalCenter
         text: "\ue935"
-        visible: !clock.bar.vertical
+        visible: !clock.bar.vertical && clock.showText
         color: clockHover.color
         font: clock.theme.bar.iconFont
         Accessible.ignored: true

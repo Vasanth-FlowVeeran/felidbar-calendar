@@ -10,9 +10,9 @@ Item {
 
     required property BarBase bar
     readonly property Theme theme: bar.theme
-    readonly property bool compact: bar.vertical || bar.compactWindow
-    property bool titleVisible: !compact
-    onCompactChanged: titleVisible = !compact
+    readonly property bool configuredTitle: bar.widgetText.ActiveWindow && !bar.compactWindow
+    property bool titleVisible: configuredTitle
+    onConfiguredTitleChanged: titleVisible = configuredTitle
 
     readonly property bool shown: tracker.hasWindow
     readonly property string shortTitle: {
@@ -21,7 +21,7 @@ Item {
     }
 
     implicitWidth: shown ? row.implicitWidth : 0
-    implicitHeight: shown ? (bar.vertical && windowIcon.visible ? 18 : row.implicitHeight) : 0
+    implicitHeight: shown ? (bar.vertical ? 18 + sideLabel.implicitHeight : row.implicitHeight) : 0
     visible: shown
 
     ActiveWindowTracker {
@@ -37,7 +37,7 @@ Item {
         id: row
 
         anchors.horizontalCenter: activeWindow.bar.vertical ? parent.horizontalCenter : undefined
-        height: parent.height
+        height: parent.height - sideLabel.implicitHeight
         spacing: activeWindow.titleVisible ? 6 : 0
 
         Image {
@@ -47,7 +47,7 @@ Item {
             height: 13
             anchors.verticalCenter: parent.verticalCenter
             // Align the app icon optically with the title's visible text.
-            anchors.verticalCenterOffset: activeWindow.titleVisible ? 1 : 0
+            anchors.verticalCenterOffset: activeWindow.titleVisible && !activeWindow.bar.vertical ? 1 : 0
             source: tracker.icon
             sourceSize: Qt.size(width, height)
             visible: tracker.icon !== ""
@@ -56,8 +56,17 @@ Item {
             Behavior on opacity { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
         }
 
+        Text {
+            visible: !windowIcon.visible && (!activeWindow.titleVisible || activeWindow.bar.vertical)
+            anchors.verticalCenter: parent.verticalCenter
+            text: "\ue8c6"
+            font: activeWindow.theme.bar.iconFont
+            color: titleHover.color
+            Accessible.ignored: true
+        }
+
         Label {
-            visible: activeWindow.titleVisible
+            visible: activeWindow.titleVisible && !activeWindow.bar.vertical
             anchors.verticalCenter: parent.verticalCenter
             // The title's ink sits below the app icon inside the pill.
             anchors.verticalCenterOffset: activeWindow.bar.pillFormat === true ? -1 : 0
@@ -75,6 +84,14 @@ Item {
         }
     }
 
+    SideBarLabel {
+        id: sideLabel
+        text: activeWindow.bar.vertical && activeWindow.titleVisible ? activeWindow.shortTitle : ""
+        sideways: true
+        labelFont: activeWindow.theme.bar.font
+        ink: titleHover.color
+    }
+
     MouseArea {
         id: windowArea
 
@@ -88,7 +105,7 @@ Item {
         bar: activeWindow.bar
         anchorItem: windowIcon.visible ? windowIcon : activeWindow
         hoverRequested: windowArea.containsMouse && !windowArea.pressed && text !== ""
-            && (!activeWindow.titleVisible || activeWindow.shortTitle !== text)
+            && (activeWindow.bar.vertical || !activeWindow.titleVisible || activeWindow.shortTitle !== text)
         maximumWidth: 440
         wrapTitle: true
         iconSource: tracker.icon

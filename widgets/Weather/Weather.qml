@@ -777,7 +777,8 @@ Item {
         Label {
             objectName: "label"
             anchors.verticalCenter: parent.verticalCenter
-            visible: !weather.bar.vertical && (!weather.bar.iconsOnlyWeather || !weather.settings.showIcon) && text !== ""
+            visible: !weather.bar.vertical && (!weather.settings.showIcon
+                || (weather.bar.widgetText.Weather && !weather.bar.iconsOnlyWeather)) && text !== ""
             text: weather.text
             textFormat: Text.PlainText
             color: weatherHover.color
@@ -785,21 +786,13 @@ Item {
         }
     }
 
-    Label {
+    SideBarLabel {
         id: verticalTemp
-        visible: weather.bar.vertical
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: row.height
-        width: 26
-        horizontalAlignment: Text.AlignHCenter
-        fontSizeMode: Text.HorizontalFit
-        minimumPixelSize: 8
-        elide: Text.ElideRight
-        text: weather.bar.vertical ? weather.text.replace(/[CF]$/, "") : ""
-        font.family: weather.settings.font.family
-        font.weight: weather.settings.font.weight
-        font.pixelSize: 11
-        color: weatherHover.color
+        text: weather.bar.vertical && (weather.bar.widgetText.Weather || !weather.settings.showIcon)
+            ? weather.text.replace(/[CF]$/, "") : ""
+        sideways: weather.showAlternate || !forecast.hasLocation
+        labelFont: weather.settings.font
+        ink: weatherHover.color
     }
 
     MouseArea {
