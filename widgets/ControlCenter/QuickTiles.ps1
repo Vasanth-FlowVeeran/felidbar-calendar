@@ -1,11 +1,8 @@
 param(
-    [ValidateSet('Connectivity', 'Battery', 'Both', 'Tools', 'Hotspot', 'Vpn', 'Clipboard', 'ClipboardShortcut')] [string]$Group = 'Connectivity',
+    [ValidateSet('Connectivity', 'Battery', 'Both', 'Tools', 'Hotspot', 'Vpn')] [string]$Group = 'Connectivity',
     [ValidateSet('On', 'Off', 'Connect', 'Disconnect')] [string]$Action,
     [guid]$ProfileId,
-    [ValidateSet('Keyboard', 'Magnifier', 'Narrator')] [string]$Tool,
-    [switch]$IncludeTools,
-    [ValidateLength(1, 256)] [string]$ItemId,
-    [switch]$Preview
+    [ValidateSet('Keyboard', 'Magnifier', 'Narrator')] [string]$Tool
 )
 
 $ErrorActionPreference = 'Stop'
@@ -197,7 +194,7 @@ function Close-AccessibilityTool($Process) {
     $null = $Process.CloseMainWindow()
 }
 
-function Send-WindowsShortcut([string]$Shortcut) {
+function Send-NarratorShortcut {
     Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
@@ -229,11 +226,7 @@ public static class YasbSystemShortcut {
     }
 }
 '@
-    $keys = switch ($Shortcut) {
-        'Narrator' { 0x5B, 0x11, 0x0D }
-        'Clipboard' { 0x5B, 0x56 }
-    }
-    return [YasbSystemShortcut]::Send([byte[]]$keys)
+    return [YasbSystemShortcut]::Send([byte[]]@(0x5B, 0x11, 0x0D))
 }
 
 function Change-AccessibilityTool([string]$Name, [string]$Requested) {
@@ -247,7 +240,7 @@ function Change-AccessibilityTool([string]$Name, [string]$Requested) {
                 Start-Process -FilePath $toolState.path
             } elseif ($Name -eq 'Narrator') {
                 # Its window can close without stopping speech; the system shortcut targets Narrator itself.
-                if (!(Send-WindowsShortcut 'Narrator')) {
+                if (!(Send-NarratorShortcut)) {
                     foreach ($process in $toolState.instances) { Close-AccessibilityTool $process }
                 }
             } else {
@@ -270,53 +263,6 @@ function Change-AccessibilityTool([string]$Name, [string]$Requested) {
 if ($Group -eq 'Tools' -and $Action) {
     if (!$Tool -or $Action -notin 'On','Off') { throw 'Tools requires a tool and On or Off.' }
     Change-AccessibilityTool $Tool $Action | ConvertTo-Json -Depth 5 -Compress
-    return
-}
-
-function Read-ClipboardHistory {
-    try {
-        $clipboard = [Windows.ApplicationModel.DataTransfer.Clipboard,Windows.ApplicationModel.DataTransfer,ContentType=WindowsRuntime]
-        if (!$clipboard::IsHistoryEnabled()) { return @{ status = 'ClipboardHistoryDisabled' } }
-        $type = [Windows.ApplicationModel.DataTransfer.ClipboardHistoryItemsResult,Windows.ApplicationModel.DataTransfer,ContentType=WindowsRuntime]
-        $history = Wait-WinRT ($clipboard::GetHistoryItemsAsync()) $type 2300
-        if ($history.Status -ne 'Success') { return @{ status = [string]$history.Status } }
-        if ($ItemId) {
-            $selected = $history.Items | Where-Object Id -CEQ $ItemId | Select-Object -First 1
-            if (!$selected) { return @{ status = 'ItemDeleted' } }
-            return @{ status = [string]$clipboard::SetHistoryItemAsContent($selected) }
-        }
-
-        $items = @(foreach ($item in $history.Items) {
-            $content = $item.Content
-            $kind = if ($content.Contains('Text')) { 'text' } elseif ($content.Contains('Bitmap')) { 'image' } else { 'other' }
-            $sample = ''
-            if ($Preview -and $kind -eq 'text') {
-                try {
-                    $text = Wait-WinRT ($content.GetTextAsync()) ([string]) 450
-                    $sample = [regex]::Replace($text, '[\s\p{Cc}\p{Cf}]+', ' ').Trim()
-                    if ($sample.Length -gt 100) {
-                        $length = 100 - [int][char]::IsHighSurrogate($sample[99])
-                        $sample = $sample.Substring(0, $length) + [char]0x2026
-                    }
-                } catch {}
-            }
-            @{ id = $item.Id; kind = $kind; time = $item.Timestamp.ToString('o'); preview = $sample }
-        })
-        return @{ status = 'Success'; items = $items }
-    } catch {
-        return @{ status = 'Error' }
-    }
-}
-
-if ($Group -eq 'Clipboard') {
-    Read-ClipboardHistory | ConvertTo-Json -Depth 5 -Compress
-    return
-}
-if ($Group -eq 'ClipboardShortcut') {
-    $sent = $false
-    try { $sent = Send-WindowsShortcut 'Clipboard' } catch {}
-    $operation = if ($sent) { @{ requested = $true } } else { @{ error = 'clipboardShortcutFailed' } }
-    @{ operation = $operation } | ConvertTo-Json -Compress
     return
 }
 
@@ -343,5 +289,5 @@ if ($Group -in 'Battery','Both') {
         $result.batterySaver = $null
     }
 }
-if ($Group -eq 'Tools' -or $IncludeTools) { $result.tools = Read-Tools }
+if ($Group -eq 'Tools') { $result.tools = Read-Tools }
 $result | ConvertTo-Json -Depth 5 -Compress

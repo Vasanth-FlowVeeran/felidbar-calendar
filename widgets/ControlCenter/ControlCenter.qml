@@ -199,7 +199,6 @@ Item {
         required property string detail
         property string accessibleHeading: heading
         property color tone: center.settings.accentColor
-        property string settingsPage: ""
         property bool highlighted: false
         property bool drillDown: false
         property bool toggleable: false
@@ -213,7 +212,7 @@ Item {
         Layout.minimumWidth: 0
         implicitHeight: center.settings.tileHeight
         radius: 17
-        color: highlighted ? tone : (main.enabled && main.hovered) || (open.visible && open.hovered)
+        color: highlighted ? tone : main.enabled && main.hovered
                 ? center.tileHoverFill : center.tileIdleFill
         Behavior on color { ColorAnimation { duration: 160 } }
 
@@ -285,31 +284,6 @@ Item {
                 }
             }
 
-            Button {
-                id: open
-                visible: tile.settingsPage !== ""
-                Layout.preferredWidth: 24
-                implicitHeight: 36
-                leftPadding: 0
-                rightPadding: 0
-                topPadding: 0
-                bottomPadding: 0
-                Accessible.name: ColorSchemes.translate("controlCenter.settings").arg(tile.heading)
-                onClicked: center.openUrl(tile.settingsPage)
-
-                background: Rectangle {
-                    radius: 11
-                    color: open.hovered || open.down ? center.tonal(tile.color, tile.ink, 0.14) : tile.color
-                    border.width: open.visualFocus ? 1 : 0
-                    border.color: tile.ink
-                }
-                contentItem: Glyph {
-                    text: center.settings.icons.chevron
-                    color: tile.ink
-                    font.pixelSize: 13
-                }
-                HoverHandler { cursorShape: Qt.PointingHandCursor }
-            }
         }
     }
 
@@ -823,16 +797,6 @@ Item {
         gameMode: nativeTile("gameMode", "\ue338", windowsDetail, "gaming-gamemode", false),
         accessibility: { title: tr("accessibility"), glyph: "\ue92c", detail: tr("accessibilityTools"),
             drillDown: true, action: keyboardFocus => popup.openPage("accessibility", keyboardFocus) },
-        onScreenKeyboard: { title: tr("onScreenKeyboard"), glyph: "\ue312", detail: toolDetail("Keyboard"),
-            active: toolState("Keyboard") === "On", toggle: toolReady("Keyboard"),
-            enabled: toolReady("Keyboard") && !quickTiles.running,
-            settingsPage: toolState("Keyboard") === "Unknown" || toolState("Keyboard") === "Unavailable"
-                || (quickTiles.feedbackSource === "Tools" && quickTiles.feedbackTarget === "Keyboard" && quickTiles.feedback?.error)
-                ? "ms-settings:easeofaccess-keyboard" : "",
-            action: () => toggleTool("Keyboard") },
-        clipboard: { title: tr("clipboard"), shortTitle: tr("clipboardShort"), glyph: "\ue14f",
-            detail: tr("clipboardOpenHistory"), drillDown: true,
-            action: keyboardFocus => popup.openPage("clipboard", keyboardFocus) },
         audio: { title: tr("audioLevels"), component: audioCard },
         media: { title: tr("mediaCard"), component: mediaCard }
     })
@@ -1101,9 +1065,8 @@ Item {
                 return []
             const useNetwork = center.quickCards.some(card => center.connectivityTiles.includes(card.id))
             const useBattery = battery.available && center.quickCards.some(card => card.id === "batterySaver")
-            const useTools = center.quickCards.some(card => card.id === "onScreenKeyboard")
             const group = useNetwork ? (useBattery ? "Both" : "Connectivity") : useBattery ? "Battery" : ""
-            return group ? [group].concat(useTools ? ["-IncludeTools"] : []) : useTools ? ["Tools"] : []
+            return group ? [group] : []
         }
     }
     Timer {
@@ -1502,8 +1465,7 @@ Item {
                             color: center.settings.errorColor
                         }
                         PageNote {
-                            visible: !!quickTiles.feedback && (quickTiles.feedbackSource === "Hotspot"
-                                || quickTiles.feedbackTarget === "Keyboard" || quickTiles.feedbackSource === "ClipboardShortcut")
+                            visible: !!quickTiles.feedback && quickTiles.feedbackSource === "Hotspot"
                             text: center.tileFeedback(quickTiles.feedback)
                             color: quickTiles.feedback?.error ? center.settings.errorColor : center.settings.popupSecondaryTextColor
                         }
@@ -1537,7 +1499,6 @@ Item {
                                         "capture", "ethernet"].includes(modelData.id)
                                     toggleable: card.toggle ?? false
                                     available: card.enabled ?? true
-                                    settingsPage: card.settingsPage ?? ""
                                     onTriggered: keyboardFocus => card.action(keyboardFocus)
                                 }
                             }
@@ -2311,49 +2272,8 @@ Item {
                                     RowLayout {
                                         anchors.fill: parent
                                         anchors.leftMargin: 6
-                                        anchors.rightMargin: 6
+                                        anchors.rightMargin: 10
                                         spacing: 4
-                                        ToneButton {
-                                            id: visibilityToggle
-                                            glyph: editRow.shown ? "\ue834" : "\ue835"
-                                            selected: editRow.shown
-                                            hint: center.tr("showCard").arg(editRow.cardTitle)
-                                            Accessible.role: Accessible.CheckBox
-                                            Accessible.checked: editRow.shown
-                                            onActiveFocusChanged: { if (activeFocus) popup.revealControl(visibilityToggle) }
-                                            onClicked: {
-                                                const row = editRow.index
-                                                popup.tileLimitRejected = !CardPreferences.setShown(editRow.modelData.id, !editRow.shown)
-                                                if (popup.tileLimitRejected) {
-                                                    popup.revealControl(tileLimitNote)
-                                                    return
-                                                }
-                                                Qt.callLater(() => {
-                                                    const target = cardEdits.itemAt(row)
-                                                    target?.visibilityButton.forceActiveFocus()
-                                                })
-                                            }
-                                        }
-                                        ColumnLayout {
-                                            Layout.fillWidth: true
-                                            Layout.leftMargin: 4
-                                            spacing: 1
-                                            PanelText {
-                                                Layout.fillWidth: true
-                                                text: editRow.cardTitle
-                                                font: center.settings.popupTitleFont
-                                                elide: Text.ElideRight
-                                            }
-                                            PanelText {
-                                                Layout.fillWidth: true
-                                                text: editRow.modelData.id === "hdr" && center.wantsDisplayTiles
-                                                        && Displays.DisplaysState.state && center.hdrMonitors.length === 0
-                                                    ? center.tr("hdrUnavailable") : center.tr(editRow.shown ? "cardVisible" : "cardHidden")
-                                                font: center.settings.popupSmallFont
-                                                color: center.settings.popupSecondaryTextColor
-                                                elide: Text.ElideRight
-                                            }
-                                        }
                                         ToneButton {
                                             id: reorder
                                             glyph: "\ue945"
@@ -2400,6 +2320,48 @@ Item {
                                                 onCanceled: cardEditor.sourceIndex = -1
                                             }
                                         }
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            Layout.minimumWidth: 0
+                                            Layout.leftMargin: 4
+                                            spacing: 1
+                                            PanelText {
+                                                Layout.fillWidth: true
+                                                text: editRow.cardTitle
+                                                font: center.settings.popupTitleFont
+                                                elide: Text.ElideRight
+                                            }
+                                            PanelText {
+                                                Layout.fillWidth: true
+                                                text: editRow.modelData.id === "hdr" && center.wantsDisplayTiles
+                                                        && Displays.DisplaysState.state && center.hdrMonitors.length === 0
+                                                    ? center.tr("hdrUnavailable") : center.tr(editRow.shown ? "cardVisible" : "cardHidden")
+                                                font: center.settings.popupSmallFont
+                                                color: center.settings.popupSecondaryTextColor
+                                                elide: Text.ElideRight
+                                            }
+                                        }
+                                        PanelSwitch {
+                                            id: visibilityToggle
+                                            theme: center.theme
+                                            checked: editRow.shown
+                                            Accessible.name: center.tr("showCard").arg(editRow.cardTitle)
+                                            onActiveFocusChanged: { if (activeFocus) popup.revealControl(visibilityToggle) }
+                                            onToggled: {
+                                                const row = editRow.index
+                                                popup.tileLimitRejected = !CardPreferences.setShown(editRow.modelData.id, checked)
+                                                if (popup.tileLimitRejected || CardPreferences.saveFailed) {
+                                                    checked = Qt.binding(() => editRow.shown)
+                                                    if (popup.tileLimitRejected)
+                                                        popup.revealControl(tileLimitNote)
+                                                    return
+                                                }
+                                                Qt.callLater(() => {
+                                                    const target = cardEdits.itemAt(row)
+                                                    target?.visibilityButton.forceActiveFocus()
+                                                })
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -2416,112 +2378,6 @@ Item {
                                 onClicked: {
                                     popup.tileLimitRejected = false
                                     CardPreferences.restore()
-                                }
-                            }
-                        }
-                    }
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        visible: historyLoader.active
-                        Loader {
-                            id: historyLoader
-                            Layout.fillWidth: true
-                            active: popup.visible && popup.page === "clipboard"
-                            sourceComponent: ColumnLayout {
-                                spacing: 6
-
-                                ClipboardService {
-                                    id: historyWorker
-                                    baseCommand: center.quickTileCommand
-                                }
-                                PageNote {
-                                    text: center.tr("clipboardPrivate")
-                                }
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    visible: historyWorker.status === "Success"
-                                    ToneButton {
-                                        Layout.fillWidth: true
-                                        visible: historyWorker.entries.length > 0
-                                        text: center.tr(historyWorker.preview ? "clipboardHidePreviews" : "clipboardShowPreviews")
-                                        enabled: !historyWorker.running
-                                        onClicked: historyWorker.togglePreview()
-                                    }
-                                    ToneButton {
-                                        glyph: "\ue5d5"
-                                        hint: ColorSchemes.translate("clipboard.refreshHistory")
-                                        enabled: !historyWorker.running
-                                        onClicked: historyWorker.refresh()
-                                    }
-                                }
-                                LoadingLine {
-                                    Layout.fillWidth: true
-                                    visible: running
-                                    running: historyWorker.running
-                                    color: center.settings.accentColor
-                                }
-                                PageNote {
-                                    visible: historyWorker.status === "Success" && historyWorker.entries.length === 0
-                                    text: ColorSchemes.translate("clipboard.historyIsEmptyCopySomethingTo")
-                                    Accessible.role: Accessible.StaticText
-                                    Accessible.name: text
-                                }
-                                PageNote {
-                                    visible: historyWorker.copyStatus !== ""
-                                    text: ColorSchemes.translate(historyWorker.copyStatus === "Success" ? "clipboard.copiedItem"
-                                        : historyWorker.copyStatus === "ItemDeleted" ? "clipboard.thisItemIsNoLongerIn"
-                                        : "clipboard.couldNotCopyThisItem")
-                                    color: historyWorker.copyStatus === "Success" ? center.settings.popupSecondaryTextColor : center.settings.errorColor
-                                    Accessible.role: Accessible.StaticText
-                                    Accessible.name: text
-                                }
-                                Repeater {
-                                    model: historyWorker.entries
-                                    delegate: DetailRow {
-                                        id: historyRow
-                                        required property int index
-                                        required property var modelData
-                                        readonly property string kind: modelData.kind === "other" ? center.tr("clipboardOtherItem")
-                                            : ColorSchemes.translate("clipboard." + modelData.kind)
-                                        text: modelData.preview || center.tr("clipboardItem").arg(index + 1).arg(kind)
-                                        detail: new Date(modelData.time).toLocaleString(Qt.locale(), Locale.ShortFormat)
-                                        glyph: modelData.kind === "image" ? "\ue3f4" : "\ue14f"
-                                        actionLabel: ColorSchemes.translate("clipboard.copyToClipboard")
-                                        enabled: !historyWorker.running
-                                        Accessible.name: `${actionLabel}: ${text}, ${detail}`
-                                        onClicked: historyWorker.copy(modelData.id)
-                                        onActiveFocusChanged: { if (activeFocus) popup.revealControl(historyRow) }
-                                    }
-                                }
-                                PageNote {
-                                    visible: historyWorker.fallback
-                                    text: ColorSchemes.translate(historyWorker.status === "ClipboardHistoryDisabled"
-                                        ? "clipboard.turnOnClipboardHistoryWithWin"
-                                        : historyWorker.status === "AccessDenied" ? "clipboard.windowsDeniedAccessToClipboardHistory"
-                                        : "clipboard.couldNotOpenHistory")
-                                }
-                                DetailRow {
-                                    visible: historyWorker.fallback
-                                    text: center.tr("clipboardWinShortcut")
-                                    glyph: "\ue312"
-                                    enabled: !quickTiles.running
-                                    onClicked: {
-                                        popup.close()
-                                        quickTiles.act("ClipboardShortcut", "", "")
-                                    }
-                                }
-                                DetailRow {
-                                    visible: historyWorker.fallback
-                                    text: ColorSchemes.translate("common.windowsSettings")
-                                    glyph: "\ue89e"
-                                    externalAction: true
-                                    onClicked: center.openWindowsPage("clipboard")
-                                }
-                                PageNote {
-                                    visible: popup.nativeLaunchFailed
-                                    text: center.tr("windowsLaunchFailed")
-                                    color: center.settings.errorColor
                                 }
                             }
                         }

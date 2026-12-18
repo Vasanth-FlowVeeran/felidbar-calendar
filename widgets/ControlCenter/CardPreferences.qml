@@ -9,7 +9,7 @@ QtObject {
         "projection", "capture", "ethernet"]
     readonly property var extraTiles: ["airplane", "hotspot", "vpn", "nearbySharing",
         "batterySaver", "hdr", "refreshRate", "location", "gameMode",
-        "accessibility", "onScreenKeyboard", "clipboard"]
+        "accessibility"]
     readonly property var panels: ["audio", "media"]
     readonly property var defaults: [...standardTiles, ...extraTiles, ...panels]
     readonly property int tileLimit: 10

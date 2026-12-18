@@ -26,7 +26,9 @@ yasbc addons install https://github.com/scartoni/felidbar
 
 Confira o aviso de origem no YASB. O comando instala a configuração diretamente deste repositório, independentemente do catálogo da comunidade.
 
-**Vai atualizar da v3 ou v4 para a v5?** Guarde o `config.yaml` ativo fora da pasta de configuração. Execute `yasbc addons update scartoni.felidbar`, recoloque seu YAML personalizado e reinicie o YASB. Essas versões usam o mesmo YAML padrão. Esse passo inicial permite que a v5 registre seu layout para as próximas atualizações.
+**Vai atualizar da v5 para a v6?** Faça uma cópia do `config.yaml` ativo, execute `yasbc addons update scartoni.felidbar` e reinicie o YASB. Se personalizou a barra, confira [como recuperar o layout](#recuperar-o-layout-após-uma-atualização). Suas notas, tarefas e preferências de atalhos continuam na pasta de dados.
+
+**Ainda usa a v3 ou v4?** Guarde o `config.yaml` ativo fora da pasta de configuração. Depois de atualizar, recoloque seu YAML personalizado e reinicie o YASB uma vez para a Felidbar registrar o layout.
 
 O gato da Central de controle usa JetBrainsMono NFP quando a fonte está instalada. Caso contrário, a Felidbar desenha um gato vetorial nas cores do tema.
 
@@ -81,9 +83,15 @@ Se houver um layout para recuperar, **Configurações → Layout da barra** indi
 | **Grupos de widgets** | **Clima** |
 | ![Agrupamento de widgets vizinhos](.github/assets/groups.png) | ![Localização e unidades](.github/assets/weather.png) |
 
-**Notas e Tarefas** — fixe notas, defina prioridades e alterne entre lista e blocos. A imagem usa dados fictícios.
+**Mídia na v6** — abra a letra para acompanhar a música sem os controles de reprodução ocupando espaço. Use a seta para voltar. As opções de repetir e embaralhar aparecem quando o player oferece esses recursos.
 
-![Notas e Tarefas com exemplos](.github/assets/organizer.png)
+![Player compacto e letra em modo imersivo com uma faixa de exemplo](.github/assets/media.png)
+
+**Notas, Tarefas e Área de transferência** — cada painel agora mede 360 × 420 px. Clima e Calendário têm a mesma largura e ajustam a altura ao conteúdo. Os exemplos usam dados fictícios.
+
+![Notas, Tarefas e Área de transferência com exemplos](.github/assets/organizer.png)
+
+**Central de controle** — clique no lápis para abrir Personalizar. Arraste pela alça à esquerda para reordenar os cartões e use as chaves à direita para exibi-los ou ocultá-los. O mini player continua disponível. Encontre o teclado virtual em Acessibilidade e abra o histórico da área de transferência com `Alt + Shift + V`.
 
 <details>
 <summary>As 24 paletas em recortes da barra</summary>

@@ -16,8 +16,8 @@ Item {
 
     component Settings: QtObject {
         required property Theme theme
-        property int popupWidth: 410
-        property int popupHeight: 460
+        property int popupWidth: 360
+        property int popupHeight: 420
         property string icon: "\ue14f"
         property int iconSize: theme.bar.iconFont.pixelSize - (icon === "\ue14f" ? 1 : 0)
         property string hotkey: ColorSchemes.savedShortcuts.clipboard
@@ -31,7 +31,7 @@ Item {
         property color popupColor: theme.popup.background
         property font titleFont
         titleFont.family: theme.popup.font.family
-        titleFont.pixelSize: 19
+        titleFont.pixelSize: 22
         titleFont.weight: Font.DemiBold
     }
 
@@ -50,8 +50,8 @@ Item {
 
         required property string glyph
         property bool selected: false
-        implicitWidth: 36
-        implicitHeight: 36
+        implicitWidth: 30
+        implicitHeight: 30
         leftPadding: 0
         rightPadding: 0
         topPadding: 0
@@ -78,34 +78,39 @@ Item {
         property bool destructive: false
         property string glyph: ""
         readonly property color actionColor: destructive ? root.theme.colors.critical : root.settings.accent
-        implicitHeight: 34
+        implicitHeight: 30
         leftPadding: 12
         rightPadding: 12
         topPadding: 2
         bottomPadding: 2
 
         HoverHandler { cursorShape: Qt.PointingHandCursor }
-        contentItem: RowLayout {
-            spacing: 4
+        contentItem: Item {
+            implicitWidth: actionGroup.implicitWidth
+            implicitHeight: actionGroup.implicitHeight
+            RowLayout {
+                id: actionGroup
+                anchors.centerIn: parent
+                width: Math.min(implicitWidth, parent.width)
+                spacing: 4
 
-            Symbol {
-                visible: actionButton.glyph !== ""
-                text: actionButton.glyph
-                font.pixelSize: 15
-                color: actionCaption.color
-            }
+                Symbol {
+                    visible: actionButton.glyph !== ""
+                    text: actionButton.glyph
+                    font.pixelSize: 15
+                    color: actionCaption.color
+                }
 
-            Label {
-                id: actionCaption
-
-                Layout.fillWidth: true
-                text: actionButton.text
-                font.weight: Font.DemiBold
-                color: !actionButton.enabled ? root.theme.colors.textDisabled
-                    : actionButton.selected && !actionButton.destructive ? root.theme.colors.textOnAccent : actionButton.actionColor
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-                elide: Text.ElideRight
+                Label {
+                    id: actionCaption
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    text: actionButton.text
+                    font.weight: Font.DemiBold
+                    color: !actionButton.enabled ? root.theme.colors.textDisabled
+                        : actionButton.selected && !actionButton.destructive ? root.theme.colors.textOnAccent : actionButton.actionColor
+                    elide: Text.ElideRight
+                }
             }
         }
         background: Rectangle {
@@ -538,19 +543,19 @@ Item {
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: 14
-                spacing: 8
+                anchors.margins: 12
+                spacing: 6
 
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 36
-                    Layout.maximumHeight: 36
-                    spacing: 5
+                    Layout.preferredHeight: 42
+                    Layout.maximumHeight: 42
+                    spacing: 6
 
                     Symbol {
                         visible: popup.width >= 380
                         text: root.settings.icon
-                        font.pixelSize: 22
+                        font.pixelSize: 24
                     }
 
                     Label {
@@ -561,6 +566,8 @@ Item {
                         text: root.panelTitle
                         color: root.settings.textColor
                         font: root.settings.titleFont
+                        fontSizeMode: Text.HorizontalFit
+                        minimumPixelSize: 18
                         elide: Text.ElideRight
                         verticalAlignment: Text.AlignVCenter
                     }
@@ -602,17 +609,19 @@ Item {
 
                     PopupPinButton {
                         panelWindow: popup
+                        Layout.preferredWidth: 30
+                        Layout.preferredHeight: 30
                     }
                 }
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 8
+                    spacing: 6
 
                     Rectangle {
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
-                        implicitHeight: 38
+                        implicitHeight: 34
                         radius: height / 2
                         color: root.settings.cardColor
 
@@ -656,6 +665,8 @@ Item {
                     }
                     ActionButton {
                         text: ColorSchemes.translate("clipboard.clearHistory")
+                        leftPadding: 8
+                        rightPadding: 8
                         glyph: "\ue872"
                         visible: !root.viewFavorites
                         destructive: true
@@ -669,7 +680,7 @@ Item {
 
                     visible: root.searchVisible
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 38
+                    Layout.preferredHeight: 36
                     leftPadding: 40
                     rightPadding: 14
                     verticalAlignment: TextInput.AlignVCenter
@@ -884,12 +895,12 @@ Item {
                         Accessible.description: ColorSchemes.translate("clipboard.copyToClipboard")
                         onClicked: root.request("copy", modelData.id, false)
                         leftPadding: 10
-                        rightPadding: 12
-                        topPadding: 8
-                        bottomPadding: 8
+                        rightPadding: 8
+                        topPadding: 7
+                        bottomPadding: 7
                         HoverHandler { cursorShape: Qt.PointingHandCursor }
                         background: Rectangle {
-                            radius: 16
+                            radius: 14
                             color: card.down ? root.settings.tonalColor
                                 : card.rowActive ? root.settings.cardHoverColor : root.settings.entryColor
                             border.width: card.visualFocus ? 1 : 0
@@ -908,12 +919,12 @@ Item {
                             }
                         }
                         contentItem: RowLayout {
-                            spacing: 10
+                            spacing: 8
 
                             Rectangle {
                                 Layout.alignment: Qt.AlignVCenter
-                                Layout.preferredWidth: card.imageCard ? Math.min(100, Math.floor(card.width * 0.26)) : 42
-                                Layout.preferredHeight: card.imageCard ? 68 : 42
+                                Layout.preferredWidth: card.imageCard ? Math.min(80, Math.floor(card.width * 0.24)) : 36
+                                Layout.preferredHeight: card.imageCard ? 60 : 36
                                 radius: 12
                                 color: root.settings.tonalColor
 
@@ -921,7 +932,7 @@ Item {
                                     anchors.centerIn: parent
                                     visible: thumbnail.status !== Image.Ready
                                     text: card.imageCard ? "\ue3f4" : "\ue873"
-                                    font.pixelSize: card.imageCard ? 26 : 22
+                                    font.pixelSize: card.imageCard ? 24 : 20
                                 }
                                 Image {
                                     id: thumbnail
@@ -1006,7 +1017,7 @@ Item {
                                         Layout.preferredHeight: 20
                                         visible: card.modelData.pinned
                                         glyph: "\uf10d"
-                                        label: ColorSchemes.translate("clipboard.pinnedLocal")
+                                        Accessible.name: ColorSchemes.translate("clipboard.pinnedLocal")
                                         foreground: root.settings.accent
                                         labelFont: root.theme.popup.font
                                         iconFont: root.theme.popup.iconFont
@@ -1017,7 +1028,7 @@ Item {
                                         Layout.preferredHeight: 20
                                         visible: card.modelData.favorite && !root.viewFavorites
                                         glyph: "\ue838"
-                                        label: card.width >= 352 ? ColorSchemes.translate("clipboard.favoriteLocal") : ""
+                                        Accessible.name: ColorSchemes.translate("clipboard.favoriteLocal")
                                         foreground: root.settings.textColor
                                         tone: root.theme.colors.warning
                                         labelFont: root.theme.popup.font
@@ -1028,7 +1039,9 @@ Item {
                                     Item { Layout.fillWidth: true }
 
                                     Label {
+                                        Layout.minimumWidth: 0
                                         text: card.modelData.time
+                                        font.pixelSize: 12
                                         textFormat: Text.PlainText
                                         color: root.settings.secondaryTextColor
                                         elide: Text.ElideRight

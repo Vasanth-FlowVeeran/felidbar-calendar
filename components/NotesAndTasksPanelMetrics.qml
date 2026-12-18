@@ -1,19 +1,19 @@
 import QtQuick
 
 QtObject {
-    readonly property int panelWidth: 462
-    readonly property int panelHeight: 548
+    readonly property int panelWidth: 360
+    readonly property int panelHeight: 420
     readonly property int screenInset: 8
-    readonly property int margin: 18
-    readonly property int gap: 8
-    readonly property int headerHeight: 58
-    readonly property int titleSize: 28
-    readonly property int controlHeight: 46
-    readonly property int tabHeight: 36
-    readonly property int gridCellHeight: 140
-    readonly property int listRowHeight: 58
-    readonly property int cardPadding: 12
-    readonly property int cardRadius: 16
+    readonly property int margin: 12
+    readonly property int gap: 6
+    readonly property int headerHeight: 42
+    readonly property int titleSize: 22
+    readonly property int controlHeight: 36
+    readonly property int tabHeight: 30
+    readonly property int gridCellHeight: 132
+    readonly property int listRowHeight: 52
+    readonly property int cardPadding: 10
+    readonly property int cardRadius: 14
     readonly property int panelRadius: 24
     readonly property int scrollGutter: 12
 

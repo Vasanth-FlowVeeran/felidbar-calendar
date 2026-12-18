@@ -64,7 +64,8 @@ Item {
         })
         // Hotkey that opens the popup, such as "alt+shift+w"
         property string hotkey: ""
-        property int popupWidth: 462
+        property int popupWidth: 360
+        readonly property int panelInset: 12
         // Left/right align to the widget; center aligns to the bar.
         property string popupAlignment: "center"
         property bool showHourly: true
@@ -520,11 +521,10 @@ Item {
         font: weather.settings.popupFont
     }
 
-    // A card, on the popup's 16px edge
     component Card: Rectangle {
         Layout.fillWidth: true
-        Layout.leftMargin: 16
-        Layout.rightMargin: 16
+        Layout.leftMargin: weather.settings.panelInset
+        Layout.rightMargin: weather.settings.panelInset
         radius: 20
         color: weather.settings.popupCardColor
     }
@@ -660,8 +660,8 @@ Item {
 
     component SectionTitle: PopupText {
         Layout.fillWidth: true
-        Layout.leftMargin: 18
-        Layout.rightMargin: 16
+        Layout.leftMargin: weather.settings.panelInset + 2
+        Layout.rightMargin: weather.settings.panelInset
         Layout.topMargin: 3
         font.family: weather.settings.forecastFont.family
         font.pixelSize: weather.settings.forecastFont.pixelSize
@@ -699,8 +699,8 @@ Item {
             id: readings
             anchors.fill: parent
             anchors.margins: 8
-            anchors.leftMargin: tile.symbol ? 38 : 12
-            anchors.rightMargin: 12
+            anchors.leftMargin: tile.symbol ? 31 : 10
+            anchors.rightMargin: 8
             spacing: 1
 
             PopupText {
@@ -714,6 +714,8 @@ Item {
                 text: tile.metric[1]
                 color: weather.settings.popupTextColor
                 font: weather.settings.readingFont
+                fontSizeMode: Text.HorizontalFit
+                minimumPixelSize: 16
             }
             PopupText {
                 Layout.fillWidth: true
@@ -725,12 +727,12 @@ Item {
         }
 
         Text {
-            x: 11
+            x: 8
             y: 11
             visible: tile.symbol !== ""
             text: tile.symbol
             font.family: weather.settings.popupIconFont.family
-            font.pixelSize: 20
+            font.pixelSize: 18
             color: tile.tone
             Accessible.ignored: true
         }
@@ -1064,8 +1066,8 @@ Item {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.leftMargin: 18
-                    Layout.rightMargin: 16
+                    Layout.leftMargin: weather.settings.panelInset + 2
+                    Layout.rightMargin: weather.settings.panelInset
                     Layout.topMargin: 16
                     Layout.bottomMargin: 10
                     spacing: 8
@@ -1115,8 +1117,8 @@ Item {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
+                    Layout.leftMargin: weather.settings.panelInset
+                    Layout.rightMargin: weather.settings.panelInset
                     Layout.topMargin: 5
                     Layout.bottomMargin: 12
                     spacing: 5
@@ -1151,8 +1153,8 @@ Item {
                 PopupText {
                     objectName: "error"
                     Layout.fillWidth: true
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
+                    Layout.leftMargin: weather.settings.panelInset
+                    Layout.rightMargin: weather.settings.panelInset
                     Layout.topMargin: 6
                     visible: popup.error !== ""
                     text: popup.error
@@ -1224,10 +1226,12 @@ Item {
                                         weather.settings.hideDecimal ? 0 : 1)
                                         color: weather.settings.popupTextColor
                                         font: weather.settings.temperatureFont
+                                        fontSizeMode: Text.HorizontalFit
+                                        minimumPixelSize: 40
                                     }
 
                                     Item {
-                                        Layout.preferredWidth: 92
+                                        Layout.preferredWidth: 80
                                         Layout.preferredHeight: 76
                                         Shape {
                                             anchors.centerIn: parent
@@ -1283,8 +1287,8 @@ Item {
                         GridLayout {
                             id: overviewGrid
                             Layout.fillWidth: true
-                            Layout.leftMargin: 16
-                            Layout.rightMargin: 16
+                            Layout.leftMargin: weather.settings.panelInset
+                            Layout.rightMargin: weather.settings.panelInset
                             columns: 2
                             columnSpacing: 8
                             rowSpacing: 8
@@ -1379,8 +1383,8 @@ Item {
 
                                 GridLayout {
                                     Layout.fillWidth: true
-                                    Layout.leftMargin: 16
-                                    Layout.rightMargin: 16
+                                    Layout.leftMargin: weather.settings.panelInset
+                                    Layout.rightMargin: weather.settings.panelInset
                                     columns: 2
                                     columnSpacing: 8
                                     rowSpacing: 8
@@ -1528,7 +1532,7 @@ Item {
                                         anchors.fill: parent
                                         anchors.leftMargin: dayList.compact ? 8 : 12
                                         anchors.rightMargin: anchors.leftMargin
-                                        spacing: dayList.compact ? 5 : 10
+                                        spacing: dayList.compact ? 5 : 7
 
                                         PopupText {
                                             Layout.preferredWidth: dayList.compact ? 40 : 52
@@ -1678,8 +1682,8 @@ Item {
 
                         objectName: "hourly"
                         Layout.fillWidth: true
-                        Layout.leftMargin: 16
-                        Layout.rightMargin: 16
+                        Layout.leftMargin: weather.settings.panelInset
+                        Layout.rightMargin: weather.settings.panelInset
                         Layout.topMargin: 18
                         Layout.bottomMargin: 10
                         implicitHeight: metrics.y + metrics.height + hourlyCaption.implicitHeight + 10 + 149
@@ -1985,8 +1989,8 @@ Item {
 
                         objectName: "field"
                         Layout.fillWidth: true
-                        Layout.leftMargin: 16
-                        Layout.rightMargin: 16
+                        Layout.leftMargin: weather.settings.panelInset
+                        Layout.rightMargin: weather.settings.panelInset
                         Layout.topMargin: 12
                         Layout.preferredHeight: 46
                         leftPadding: 14
@@ -2035,8 +2039,8 @@ Item {
                         Layout.fillHeight: true
                         Layout.minimumHeight: 0
                         Layout.preferredHeight: Math.min(contentHeight, 250)
-                        Layout.leftMargin: 16
-                        Layout.rightMargin: 16
+                        Layout.leftMargin: weather.settings.panelInset
+                        Layout.rightMargin: weather.settings.panelInset
                         Layout.topMargin: 6
                         Layout.bottomMargin: 6
                         visible: places.count > 0
@@ -2118,8 +2122,8 @@ Item {
                  RowLayout {
                      Layout.fillWidth: true
                      Layout.topMargin: 10
-                     Layout.leftMargin: 16
-                     Layout.rightMargin: 16
+                     Layout.leftMargin: weather.settings.panelInset
+                     Layout.rightMargin: weather.settings.panelInset
                      Layout.bottomMargin: 14
                      spacing: 8
 

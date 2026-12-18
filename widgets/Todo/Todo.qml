@@ -80,8 +80,8 @@ Item {
         readonly property color overdueInk: lightSurface ? Qt.tint(overdueColor, Qt.alpha(popupTextColor, 0.70)) : overdueColor
         // Space for the date at the end of a task, so dates line up
         property int dateWidth: 100
-        readonly property int priorityChipWidth: 52
-        readonly property int priorityChipHeight: 24
+        readonly property int priorityChipWidth: 44
+        readonly property int priorityChipHeight: 20
         property real popupRadius: panelStyle.panelRadius
         property real popupGap: theme.popup.gap
         // Where the popup opens, in pixels from the screen's top and right edges; -1 for next to the widget
@@ -207,8 +207,8 @@ Item {
         id: headerButton
 
         property bool selected: false
-        Layout.preferredWidth: 36
-        Layout.preferredHeight: 36
+        Layout.preferredWidth: 30
+        Layout.preferredHeight: 30
         leftPadding: 0
         rightPadding: 0
         topPadding: 0
@@ -867,7 +867,7 @@ Item {
                     Text {
                         text: "\ue834"
                         font.family: root.theme.popup.iconFont.family
-                        font.pixelSize: 27
+                        font.pixelSize: panelStyle.titleSize
                         color: root.settings.accentColor
                     }
 
@@ -899,6 +899,8 @@ Item {
 
                     PopupPinButton {
                         panelWindow: popup
+                        Layout.preferredWidth: 30
+                        Layout.preferredHeight: 30
                     }
                 }
 
@@ -1179,7 +1181,7 @@ Item {
                             : section === "today" ? root.settings.todayColor : root.settings.popupSecondaryTextColor
 
                         width: ListView.view.width
-                        implicitHeight: 28
+                        implicitHeight: 24
 
                         RowLayout {
                             anchors.left: parent.left

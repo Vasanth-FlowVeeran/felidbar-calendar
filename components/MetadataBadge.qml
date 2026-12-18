@@ -11,8 +11,9 @@ Item {
     property bool tinted: false
     property color tone: foreground
 
-    readonly property int iconGap: glyph && label ? 5 : 0
-    implicitWidth: icon.width + iconGap + (label ? caption.implicitWidth : 0) + (tinted ? 16 : 0)
+    readonly property int iconGap: glyph && label ? 3 : 0
+    readonly property int inset: tinted ? (glyph && label ? 8 : 6) : 0
+    implicitWidth: icon.width + iconGap + (label ? caption.implicitWidth : 0) + 2 * inset
     implicitHeight: 24
 
     Rectangle {
@@ -25,7 +26,7 @@ Item {
     Text {
         id: icon
         anchors.left: parent.left
-        anchors.leftMargin: badge.tinted ? 8 : 0
+        anchors.leftMargin: badge.inset
         anchors.verticalCenter: parent.verticalCenter
         visible: badge.glyph !== ""
         width: badge.glyph ? implicitWidth : 0
@@ -42,7 +43,7 @@ Item {
         anchors.left: icon.right
         anchors.leftMargin: badge.iconGap
         anchors.right: parent.right
-        anchors.rightMargin: badge.tinted ? 8 : 0
+        anchors.rightMargin: badge.inset
         anchors.verticalCenter: parent.verticalCenter
         visible: badge.label !== ""
         text: badge.label

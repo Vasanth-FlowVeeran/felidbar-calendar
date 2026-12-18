@@ -26,7 +26,9 @@ yasbc addons install https://github.com/scartoni/felidbar
 
 Review the source prompt in YASB. The command installs from this repository, independently of the community catalog.
 
-**Updating from v3 or v4 to v5?** Save your active `config.yaml` outside the config folder. Run `yasbc addons update scartoni.felidbar`, copy your customized YAML back and restart YASB. These versions share the same defaults. This one-time step lets v5 record your layout for future updates.
+**Updating from v5 to v6?** Back up your active `config.yaml`, then run `yasbc addons update scartoni.felidbar` and restart YASB. If you customized the bar, check the [layout recovery steps](#recovering-a-layout-after-an-update). Your saved notes, tasks and shortcuts stay in the data folder.
+
+**Still on v3 or v4?** Save your active `config.yaml` outside the config folder. After updating, copy your customized YAML back and restart YASB once so Felidbar can record your layout.
 
 The Control Center cat uses JetBrainsMono NFP when installed. Otherwise, Felidbar draws a vector cat in the active theme.
 
@@ -81,9 +83,15 @@ If recovery is needed, **Settings → Bar layout** points to `%LOCALAPPDATA%\YAS
 | **Widget groups** | **Weather** |
 | ![Link neighboring widgets](.github/assets/groups.png) | ![Location and units](.github/assets/weather.png) |
 
-**Notes and tasks** — pin a note, set priorities and switch between a list and a grid. The examples below use demo data.
+**Media in v6** — open the lyrics view to follow the song without playback controls taking up space. Use the back arrow to return. Repeat and shuffle appear when the player supports them.
 
-![Notes and Tasks with sample entries](.github/assets/organizer.png)
+![Compact player and immersive lyrics with a sample track](.github/assets/media.png)
+
+**Notes, Tasks and Clipboard** — each panel now fits in 360 × 420 px. Weather and Calendar share the same width and adjust their height to the content. These examples use demo data.
+
+![Notes, Tasks and Clipboard with sample entries](.github/assets/organizer.png)
+
+**Control Center** — open Customize with the pencil, drag a handle on the left to reorder cards and use the switches on the right to show or hide them. The mini player is still available. Find the on-screen keyboard under Accessibility and open clipboard history with `Alt + Shift + V`.
 
 <details>
 <summary>All 24 palettes · cropped bar previews</summary>

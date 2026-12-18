@@ -1,5 +1,15 @@
 [
   {
+    "version": 6,
+    "date": "2026-12-18",
+    "changes": [
+      "The compact media player now switches to a full-height lyrics view. Use the back arrow to return to playback. Shuffle and repeat appear when the player supports them.",
+      "Notes, Tasks and Clipboard now share a 360 × 420 px layout. Weather and Calendar use the same width and keep their adaptive height.",
+      "Control Center uses the same visibility switches as Settings. Drag cards from the left and toggle them on the right. The mini player stays available.",
+      "Use the dedicated Clipboard widget for history and Accessibility for the on-screen keyboard. Saved layouts skip the two retired cards."
+    ]
+  },
+  {
     "version": 5,
     "date": "2026-12-18",
     "changes": [

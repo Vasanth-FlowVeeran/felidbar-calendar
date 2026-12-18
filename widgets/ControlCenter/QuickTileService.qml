@@ -40,7 +40,7 @@ Process {
         const actionFinished = actingOn !== ""
         if (actionFinished) {
             feedback = result?.operation?.requested ? null : result?.operation ?? { error: "tileReadFailed" }
-            if (!result && actingOn !== "ClipboardShortcut") {
+            if (!result) {
                 const key = actingOn.toLowerCase()
                 state = Object.assign({}, state, { [key]: null })
             }

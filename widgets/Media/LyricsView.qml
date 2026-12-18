@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Effects
 
 ListView {
     id: lyricsList
@@ -11,7 +10,7 @@ ListView {
     required property QtObject settings
 
     clip: true
-    spacing: 8
+    spacing: 12
     topMargin: lyricsList.controller.synced ? height / 2 : 0
     bottomMargin: topMargin
     boundsBehavior: Flickable.StopAtBounds
@@ -90,7 +89,7 @@ ListView {
             && modelData.text.trim() !== ""
         readonly property var tokenPositions: {
             const text = lyricLayout.text
-            if (!lyricsList.controller.synced || lyricLayout.width <= 0 || lyricLayout.contentHeight <= 0)
+            if (!current || lyricLayout.width <= 0 || lyricLayout.contentHeight <= 0)
                 return []
             // TextEdit can expose its text before the QTextDocument contains it.
             if (lyricLayout.length !== text.length)
@@ -114,46 +113,26 @@ ListView {
             && tokenPositions.every(word => !word.wraps && word.rtl === tokenPositions[0].rtl)
         readonly property point activeRange: singing
             ? lyricsList.controller.wordRange(modelData, tokenPositions, index, lyricsList.controller.playhead) : Qt.point(0, 0)
-        readonly property bool onScreen: y + height > lyricsList.contentY
-            && y < lyricsList.contentY + lyricsList.height
-        property real verseBlur: {
-            if (!lyricsList.controller.synced || lyricsList.controller.lineIndex < 0 || index === lyricsList.controller.lineIndex)
-                return 0
-            return Math.abs(index - lyricsList.controller.lineIndex) === 1 ? 0.16 : 0.30
-        }
-
-        width: lyricsList.width - 12
-        height: modelData.text.trim() === "" ? 3 : lyricLayout.contentHeight + 14
+        width: lyricsList.width
+        height: modelData.text.trim() === "" ? 3 : lyricLayout.contentHeight + (current ? 14 : 8)
         Accessible.role: Accessible.StaticText
         Accessible.name: modelData.text
-        layer.enabled: lyricsList.visible && onScreen && verseBlur > 0.01 && height > 3
-        layer.effect: MultiEffect {
-            blurEnabled: true
-            blurMax: 8
-            blur: lyricLine.verseBlur
+        opacity: {
+            if (!lyricsList.controller.synced || lyricsList.controller.lineIndex < 0)
+                return 1
+            const distance = Math.abs(index - lyricsList.controller.lineIndex)
+            return distance <= 1 ? 1 : distance === 2 ? 0.76 : 0.56
         }
-        Behavior on verseBlur {
+        Behavior on opacity {
             NumberAnimation { duration: 170; easing.type: Easing.OutCubic }
-        }
-
-        Rectangle {
-            anchors.fill: parent
-            radius: 12
-            color: Qt.alpha(lyricsList.settings.accentColor, 0.11)
-            border.width: 1
-            border.color: Qt.alpha(lyricsList.settings.accentColor, 0.24)
-            opacity: lyricLine.current ? 1 : 0
-            visible: opacity > 0
-            Behavior on opacity {
-                NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
-            }
         }
 
         TextEdit {
             id: lyricLayout
             x: 10
-            y: 7
+            y: lyricLine.current ? 7 : 4
             width: parent.width - 20
+            horizontalAlignment: TextEdit.AlignHCenter
             text: lyricLine.modelData.text
             textFormat: TextEdit.PlainText
             wrapMode: TextEdit.Wrap
@@ -162,9 +141,9 @@ ListView {
             selectByMouse: false
             Accessible.ignored: true
             color: lyricLine.animateWords ? "transparent"
-                : lyricLine.singing ? lyricsList.settings.lyricWordColor
+                : lyricLine.current ? lyricsList.settings.lyricWordColor
                 : lyricsList.controller.synced ? lyricsList.settings.popupSecondaryTextColor : lyricsList.settings.popupTextColor
-            font: lyricsList.settings.lyricFont
+            font: lyricLine.current ? lyricsList.settings.currentLyricFont : lyricsList.settings.lyricFont
         }
 
         Repeater {
@@ -185,9 +164,8 @@ ListView {
                 textFormat: Text.PlainText
                 renderType: Text.QtRendering
                 Accessible.ignored: true
-                font: lyricsList.settings.lyricFont
+                font: lyricLayout.font
                 color: activeWord ? lyricsList.settings.lyricWordColor
-                    : !lyricLine.singing ? lyricsList.settings.popupSecondaryTextColor
                     : modelData.end <= lyricLine.activeRange.x ? lyricsList.settings.popupTextColor
                     : lyricsList.settings.lyricUpcomingColor
                 transform: Scale {

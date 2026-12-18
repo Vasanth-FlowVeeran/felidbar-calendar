@@ -709,7 +709,7 @@ Label {
 
         objectName: "calendar"
         title: ColorSchemes.translate("calendar.calendar")
-        width: Math.min(372, clock.Screen.width - 16)
+        width: Math.min(360, clock.Screen.width - 16)
         height: Math.min(calendarScroll.contentHeight, clock.Screen.desktopAvailableHeight - 24
             - (clock.edge === "top" || clock.edge === "bottom" ? clock.bar.height : 0))
         anchor: clock
@@ -899,6 +899,8 @@ Label {
                                 }
                                 CalendarButton {
                                     text: "\ue5cb"
+                                    leftPadding: 7
+                                    rightPadding: 7
                                     font.family: clock.theme.popup.iconFont.family
                                     font.pixelSize: 20
                                     Accessible.name: ColorSchemes.translate("common.previousMonth")
@@ -906,6 +908,8 @@ Label {
                                 }
                                 CalendarButton {
                                     text: "\ue5cc"
+                                    leftPadding: 7
+                                    rightPadding: 7
                                     font.family: clock.theme.popup.iconFont.family
                                     font.pixelSize: 20
                                     Accessible.name: ColorSchemes.translate("common.nextMonth")

@@ -84,7 +84,7 @@ Item {
         popupTitleFont.weight: 700
         property font noteTitleFont
         noteTitleFont.family: theme.popup.font.family
-        noteTitleFont.pixelSize: 16
+        noteTitleFont.pixelSize: 15
         noteTitleFont.weight: 600
         property font smallFont
         smallFont.family: theme.popup.font.family
@@ -109,8 +109,8 @@ Item {
         property int glyphSize: 14
         signal activated()
 
-        implicitWidth: 36
-        implicitHeight: 36
+        implicitWidth: 30
+        implicitHeight: 30
         activeFocusOnTab: true
         Accessible.role: Accessible.Button
         Accessible.name: name
@@ -765,19 +765,19 @@ Item {
                         visible: !root.editing
                         text: "\uea19"
                         font.family: root.theme.popup.iconFont.family
-                        font.pixelSize: 27
+                        font.pixelSize: panelStyle.titleSize
                         color: root.settings.accentColor
                     }
 
                     ColumnLayout {
                         Layout.fillWidth: true
-                        spacing: 2
+                        spacing: 0
 
                         Text {
                             text: root.editing ? ColorSchemes.translate("notes.notebook") : ColorSchemes.translate("notes.myNotebook")
                             color: root.settings.accentColor
                             font.family: root.settings.smallFont.family
-                            font.pixelSize: root.settings.smallFont.pixelSize
+                            font.pixelSize: 11
                             font.weight: 600
                             font.letterSpacing: 1.5
                         }
@@ -815,6 +815,8 @@ Item {
 
                     PopupPinButton {
                         panelWindow: popup
+                        Layout.preferredWidth: 30
+                        Layout.preferredHeight: 30
                     }
                 }
 
@@ -968,7 +970,7 @@ Item {
 
                         required property string section
                         width: ListView.view.width
-                        implicitHeight: 28
+                        implicitHeight: 24
 
                         RowLayout {
                             anchors.left: parent.left
@@ -1150,16 +1152,16 @@ Item {
                                 anchors.verticalCenter: parent.verticalCenter
                                 anchors.leftMargin: panelStyle.cardPadding
                                 anchors.rightMargin: 4
-                                spacing: 8
+                                spacing: panelStyle.gap
 
                                 MetadataBadge {
                                     visible: entry.pinned
+                                    Layout.preferredHeight: 20
                                     glyph: "\uf10d"
-                                    label: ColorSchemes.translate("common.pinned")
+                                    Accessible.name: ColorSchemes.translate("common.pinned")
                                     foreground: root.settings.pinnedAccent
                                     labelFont: root.settings.smallFont
                                     iconFont: root.theme.popup.iconFont
-                                    tinted: true
                                 }
 
                                 ColumnLayout {

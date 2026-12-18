@@ -28,11 +28,12 @@ ItemDelegate {
 
     component TaskPinBadge: MetadataBadge {
         glyph: "\uf10d"
-        label: ColorSchemes.translate("common.pinned")
+        Accessible.name: ColorSchemes.translate("common.pinned")
+        label: task.gridCard ? Accessible.name : ""
         foreground: task.controller.settings.accentColor
         labelFont: task.controller.settings.smallFont
         iconFont: task.controller.theme.popup.iconFont
-        tinted: true
+        tinted: task.gridCard
     }
 
     required property string uid
@@ -77,8 +78,8 @@ ItemDelegate {
     bottomInset: topInset
     leftPadding: task.metrics.cardPadding
     rightPadding: rightInset + (gridCard || editingInline ? task.metrics.cardPadding : 6)
-    topPadding: gridCard ? task.metrics.cardPadding : 8
-    bottomPadding: gridCard ? 82 : 8
+    topPadding: gridCard ? task.metrics.cardPadding : 7
+    bottomPadding: gridCard ? 78 : 7
     hoverEnabled: true
     focusPolicy: Qt.NoFocus
     clip: true
@@ -209,7 +210,7 @@ ItemDelegate {
             Accessible.name: task.text
             onToggled: TodoStore.setDone(task.uid, checked)
             indicator: Rectangle {
-                implicitWidth: 21
+                implicitWidth: 18
                 implicitHeight: implicitWidth
                 radius: 5
                 color: task.done ? task.controller.settings.successColor : "transparent"
@@ -234,7 +235,7 @@ ItemDelegate {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             Layout.alignment: Qt.AlignTop
-            spacing: task.gridCard ? 1 : 2
+            spacing: 1
 
             RowLayout {
                 spacing: 5
@@ -243,7 +244,7 @@ ItemDelegate {
                     id: taskName
 
                     Layout.fillWidth: true
-                    Layout.minimumHeight: task.gridCard ? 20 : 22
+                    Layout.minimumHeight: 20
                     text: task.expanded || task.gridCard ? task.text : task.controller.singleLine(task.text)
                     textFormat: Text.PlainText
                     wrapMode: task.expanded || task.gridCard ? Text.Wrap : Text.NoWrap
@@ -287,6 +288,7 @@ ItemDelegate {
 
                 TaskPinBadge {
                     visible: task.highlightedPin
+                    Layout.preferredHeight: 20
                 }
 
                 MetadataBadge {
@@ -306,7 +308,7 @@ ItemDelegate {
 
                 Item {
                     Layout.preferredWidth: task.controller.settings.dateWidth - 16
-                    Layout.preferredHeight: 24
+                    Layout.preferredHeight: 20
                     visible: task.showDate
 
                     MetadataBadge {
