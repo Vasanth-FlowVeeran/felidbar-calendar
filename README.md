@@ -26,9 +26,7 @@ yasbc addons install https://github.com/scartoni/felidbar
 
 Review the source prompt in YASB. The command installs from this repository, independently of the community catalog.
 
-**Updating from v5 or v6 to v7?** Back up your active `config.yaml`, then run `yasbc addons update scartoni.felidbar` and restart YASB. If you customized the bar, check the [layout recovery steps](#recovering-a-layout-after-an-update). Your saved notes, tasks and shortcuts stay in the data folder.
-
-**Still on v3 or v4?** Save your active `config.yaml` outside the config folder. After updating, copy your customized YAML back and restart YASB once so Felidbar can record your layout.
+**Future updates:** Back up your active `config.yaml`, run `yasbc addons update scartoni.felidbar` and restart YASB. If you customized the bar, check the [layout recovery steps](#recovering-a-layout-after-an-update).
 
 The Control Center cat uses JetBrainsMono NFP when installed. Otherwise, Felidbar draws a vector cat in the active theme.
 
@@ -43,7 +41,7 @@ For an installation managed by YASB, check for a newer version with `yasbc addon
 
 ## Make it yours
 
-**New in v7: [Zoomies](https://github.com/amnweb/yasb-addons/tree/main/widgets/markox92/zoomies) by [markox92](https://github.com/markox92).** Click the animal next to Hardware Monitor to switch between a cat, dog, horse and parrot. Zoomies remembers your choice and speeds up as CPU usage rises. Move or hide it in **Settings → Widgets**.
+**[Zoomies](https://github.com/amnweb/yasb-addons/tree/main/widgets/markox92/zoomies) by [markox92](https://github.com/markox92).** Click the animal next to Hardware Monitor to switch between a cat, dog, horse and parrot. Zoomies remembers your choice and speeds up as CPU usage rises. Move or hide it in **Settings → Widgets**.
 
 New profiles start in English with Catppuccin Mocha, Lavender accents and a top bar in Pills mode. **Skip** keeps any choices you made. To reopen the guide, right-click an empty part of the bar and choose **Settings → Getting Started**.
 
@@ -71,7 +69,7 @@ Review this file, copy it over your active `config.yaml` and restart YASB **befo
 
 ### Recovering a layout after an update
 
-Starting with v5, Felidbar saves the **applied** layout in `layout.json` in its data folder. When a newer version starts with the unmodified default YAML, it merges your primary bar’s edge, margins, screens (all or primary), update checks, widget positions and visibility with the new defaults. New widgets keep their shipped settings.
+Felidbar saves the **applied** layout in `layout.json` in its data folder. When a newer version starts with the unmodified default YAML, it merges your primary bar’s edge, margins, screens (all or primary), update checks, widget positions and visibility with the new defaults. New widgets keep their shipped settings.
 
 If recovery is needed, **Settings → Bar layout** points to `%LOCALAPPDATA%\YASB\data\scartoni.felidbar\restored\config.yaml`. Review it, copy it over the active `config.yaml` and restart YASB. This is separate from a regular export. Back up custom YAML, including extra bars, duplicate widget IDs and custom screen lists, separately.
 
@@ -85,7 +83,7 @@ If recovery is needed, **Settings → Bar layout** points to `%LOCALAPPDATA%\YAS
 | **Widget groups** | **Weather** |
 | ![Link neighboring widgets](.github/assets/groups.png) | ![Location and units](.github/assets/weather.png) |
 
-**Media in v6** — open the lyrics view to follow the song without playback controls taking up space. Use the back arrow to return. Repeat and shuffle appear when the player supports them.
+**Media** — open the lyrics view to follow the song without playback controls taking up space. Use the back arrow to return. Repeat and shuffle appear when the player supports them.
 
 ![Compact player and immersive lyrics with a sample track](.github/assets/media.png)
 

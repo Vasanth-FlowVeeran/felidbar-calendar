@@ -1,67 +1,15 @@
 [
   {
-    "version": 7,
-    "date": "2026-12-18",
-    "changes": [
-      "Added Zoomies, a widget created entirely by markox92. Click to cycle through the cat, dog, horse and parrot. The animation speeds up with CPU usage and remembers your choice.",
-      "Felidbar integrates Zoomies with the active accent color, horizontal and vertical layouts, and Settings > Widgets."
-    ]
-  },
-  {
-    "version": 6,
-    "date": "2026-12-18",
-    "changes": [
-      "The compact media player now switches to a full-height lyrics view. Use the back arrow to return to playback. Shuffle and repeat appear when the player supports them.",
-      "Notes, Tasks and Clipboard now share a 360 × 420 px layout. Weather and Calendar use the same width and keep their adaptive height.",
-      "Control Center uses the same visibility switches as Settings. Drag cards from the left and toggle them on the right. The mini player stays available.",
-      "Use the dedicated Clipboard widget for history and Accessibility for the on-screen keyboard. Saved layouts skip the two retired cards."
-    ]
-  },
-  {
-    "version": 5,
-    "date": "2026-12-18",
-    "changes": [
-      "Felidbar now saves the applied primary bar layout in layout.json. On future upgrades, it merges saved positions and visibility with new widgets and exports restored/config.yaml for manual application.",
-      "Coming from v4? Back up your active YAML and copy it back once after upgrading. The shipped config.yaml is unchanged.",
-      "Settings navigation and search now share a dedicated component. The English General and system subtitle fits the sidebar.",
-      "Control Center now draws a theme-aware cat if the default JetBrainsMono NFP font is missing."
-    ]
-  },
-  {
-    "version": 4,
-    "date": "2026-12-18",
-    "changes": [
-      "Left and right bars now reduce spacing in Classic and Pills when the visible widgets need more room. Normal spacing returns as soon as there is enough height.",
-      "The default config.yaml is unchanged from v3. Back up your customized v3 YAML before updating and restore it afterwards to keep your layout."
-    ]
-  },
-  {
-    "version": 3,
-    "date": "2026-12-17",
-    "changes": [
-      "Settings now has search and five sections. Widgets separates Organize, Group, Text and Options, with independent labels for horizontal and vertical bars.",
-      "Hardware Monitor adds live network traffic, usage history and individual detail panels. CPU, GPU, RAM, drives and network can be reordered and grouped.",
-      "Updates checks Windows Update, Winget and Scoop automatically. The icon appears only when updates are available. Installation is manual.",
-      "New profiles start in English with Catppuccin Mocha, Lavender accents and a top bar in Pills mode. QuickLaunch moves to the left; Bluetooth and Displays start disabled.",
-      "The power menu opens in the center with six actions including Hibernate. Bluetooth and Updates use matching tooltips. The clock abbreviates weekdays and sits closer to Weather in Pills mode."
-    ]
-  },
-  {
-    "version": 2,
-    "date": "2026-12-17",
-    "changes": [
-      "Getting Started now links to THide, an optional tool for hiding and restoring the Windows taskbar.",
-      "Both READMEs include project badges and a companion tool section."
-    ]
-  },
-  {
     "version": 1,
-    "date": "2026-12-17",
+    "date": "2026-12-18",
     "changes": [
-      "First Felidbar release for YASB 3 on Windows.",
-      "Choose any edge, Classic or Pills, floating margins and custom widget groups.",
-      "Switch between 24 palettes, Windows colors and wallpaper-based Material You.",
-      "Set up the bar in English or Brazilian Portuguese and preview widget changes before exporting."
+      "Initial release of Felidbar for YASB 3 on Windows, with a setup guide in English and Brazilian Portuguese.",
+      "Place the bar on any screen edge, adjust floating margins and switch between Classic and Pills. Customize widget groups, order, visibility and labels.",
+      "Choose from 24 color schemes, use the Windows accent or generate Material You colors from your wallpaper with Matugen.",
+      "Customize Control Center, launch apps, monitor hardware and check for updates.",
+      "Manage notes, tasks and clipboard history, check weather and calendar events, and follow synchronized lyrics in the media player.",
+      "Zoomies, created entirely by markox92, animates a cat, dog, horse or parrot in response to CPU usage.",
+      "Felidbar saves the applied bar layout and exports a restored config.yaml when needed after an update."
     ]
   }
 ]

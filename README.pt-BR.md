@@ -26,9 +26,7 @@ yasbc addons install https://github.com/scartoni/felidbar
 
 Confira o aviso de origem no YASB. O comando instala a configuração diretamente deste repositório, independentemente do catálogo da comunidade.
 
-**Vai atualizar da v5 ou v6 para a v7?** Faça uma cópia do `config.yaml` ativo, execute `yasbc addons update scartoni.felidbar` e reinicie o YASB. Se personalizou a barra, confira [como recuperar o layout](#recuperar-o-layout-após-uma-atualização). Suas notas, tarefas e preferências de atalhos continuam na pasta de dados.
-
-**Ainda usa a v3 ou v4?** Guarde o `config.yaml` ativo fora da pasta de configuração. Depois de atualizar, recoloque seu YAML personalizado e reinicie o YASB uma vez para a Felidbar registrar o layout.
+**Atualizações futuras:** faça uma cópia do `config.yaml` ativo, execute `yasbc addons update scartoni.felidbar` e reinicie o YASB. Se personalizou a barra, confira [como recuperar o layout](#recuperar-o-layout-após-uma-atualização).
 
 O gato da Central de controle usa JetBrainsMono NFP quando a fonte está instalada. Caso contrário, a Felidbar desenha um gato vetorial nas cores do tema.
 
@@ -43,7 +41,7 @@ Se instalou pelo YASB, procure uma versão mais recente com `yasbc addons update
 
 ## Personalização
 
-**Novidade da v7: [Zoomies](https://github.com/amnweb/yasb-addons/tree/main/widgets/markox92/zoomies), de [markox92](https://github.com/markox92).** Clique no animal ao lado do Monitor de hardware para alternar entre gato, cachorro, cavalo e papagaio. O Zoomies memoriza sua escolha e acelera conforme o uso da CPU aumenta. Para mover ou ocultar o widget, abra **Configurações → Widgets**.
+**[Zoomies](https://github.com/amnweb/yasb-addons/tree/main/widgets/markox92/zoomies), de [markox92](https://github.com/markox92).** Clique no animal ao lado do Monitor de hardware para alternar entre gato, cachorro, cavalo e papagaio. O Zoomies memoriza sua escolha e acelera conforme o uso da CPU aumenta. Para mover ou ocultar o widget, abra **Configurações → Widgets**.
 
 Novos perfis começam em inglês, com Catppuccin Mocha, destaque Lavender e barra no topo em Pílulas. Selecione **Português (Brasil)** no guia inicial. **Pular** mantém as escolhas já feitas. Para reabrir o guia, clique com o botão direito em uma área vazia da barra e escolha **Configurações → Primeiros passos**.
 
@@ -71,7 +69,7 @@ Confira o arquivo, copie-o sobre o `config.yaml` ativo e reinicie o YASB **antes
 
 ### Recuperar o layout após uma atualização
 
-A partir da v5, a Felidbar salva o layout **aplicado** em `layout.json` na pasta de dados. Quando uma versão mais recente inicia com o YAML padrão intacto, ela combina as preferências da barra principal com os novos padrões: posição, margens, telas (todas ou principal), verificação de atualizações, ordem, setores e visibilidade dos widgets. Widgets novos mantêm os padrões da nova versão.
+A Felidbar salva o layout **aplicado** em `layout.json` na pasta de dados. Quando uma versão mais recente inicia com o YAML padrão intacto, ela combina as preferências da barra principal com os novos padrões: posição, margens, telas (todas ou principal), verificação de atualizações, ordem, setores e visibilidade dos widgets. Widgets novos mantêm os padrões da nova versão.
 
 Se houver um layout para recuperar, **Configurações → Layout da barra** indica o arquivo `%LOCALAPPDATA%\YASB\data\scartoni.felidbar\restored\config.yaml`. Confira o arquivo, copie-o sobre o `config.yaml` ativo e reinicie o YASB. A recuperação fica separada da exportação comum. Mantenha um backup de alterações manuais, como barras extras, IDs de widgets repetidos e listas personalizadas de monitores.
 
@@ -85,7 +83,7 @@ Se houver um layout para recuperar, **Configurações → Layout da barra** indi
 | **Grupos de widgets** | **Clima** |
 | ![Agrupamento de widgets vizinhos](.github/assets/groups.png) | ![Localização e unidades](.github/assets/weather.png) |
 
-**Mídia na v6** — abra a letra para acompanhar a música sem os controles de reprodução ocupando espaço. Use a seta para voltar. As opções de repetir e embaralhar aparecem quando o player oferece esses recursos.
+**Mídia** — abra a letra para acompanhar a música sem os controles de reprodução ocupando espaço. Use a seta para voltar. As opções de repetir e embaralhar aparecem quando o player oferece esses recursos.
 
 ![Player compacto e letra em modo imersivo com uma faixa de exemplo](.github/assets/media.png)
 
