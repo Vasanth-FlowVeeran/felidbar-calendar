@@ -50,7 +50,7 @@ PopupWindow {
         ControlCenter: "\ue429", Notes: "\ue745", Todo: "\ue065", "local.clipboardhistory": "\ue14f",
         Wallpapers: "\ue413", KomorebiLayout: "\ue871", KomorebiWorkspaces: "\ue3a6", ActiveWindow: "\ue051",
         QuickLaunch: "\ue5c3", Weather: "\ue81a", Clock: "\ue935", AudioVisualizer: "\ue01d", Media: "\ue405",
-        Systray: "\ue5ce", Bluetooth: "\ue1a7", Displays: "\ue30a", Drives: "\ue1db", HardwareMonitor: "\ue322",
+        Systray: "\ue5ce", "local.zoomies": "\ue91d", Bluetooth: "\ue1a7", Displays: "\ue30a", Drives: "\ue1db", HardwareMonitor: "\ue322",
         SystemUpdates: "\uf090", Volume: "\ue050", Notifications: "\ue7f4", PowerMenu: "\ue8ac",
         cpu: "\ue30d", ram: "\uf7a3", gpu: "\ue30a", disk: "\ue1db", network: "\ue9e4"
     })

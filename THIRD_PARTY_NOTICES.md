@@ -1,5 +1,11 @@
 # Third-party notices
 
+## Zoomies — markox92
+
+[markox92](https://github.com/markox92) is the sole author of [Zoomies v1](https://github.com/amnweb/yasb-addons/tree/main/widgets/markox92/zoomies/1) (`markox92.zoomies`). Felidbar bundles it as [local.zoomies](widgets/local.zoomies) with changes to theme bindings, sizing, frame timing, preference loading and bar settings.
+
+The [YASB Addons MIT license](widgets/local.zoomies/LICENSE) is included alongside the widget. The 29 original SVG frames retain their [Apache 2.0 license](widgets/local.zoomies/images/LICENSE) and [upstream notice](widgets/local.zoomies/images/NOTICE.txt).
+
 ## Design inspiration
 
 Thanks to [MrDLingters](https://github.com/MrDLingters), [SleepyCatHey](https://github.com/SleepyCatHey), [AshbornXS](https://github.com/AshbornXS/yasbelestia) and [markox92](https://github.com/amnweb/yasb-addons/tree/main/configs/markox92/orrery) for sharing their YASB designs. See the [README](README.md) for individual projects.

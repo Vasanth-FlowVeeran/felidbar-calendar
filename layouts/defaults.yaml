@@ -44,6 +44,7 @@ bars:
         - Media
         - Volume
         - Systray
+        - local.zoomies
         - HardwareMonitor
         - SystemUpdates
         - Notifications

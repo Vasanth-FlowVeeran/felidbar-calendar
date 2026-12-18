@@ -56,6 +56,7 @@ QtObject {
         AudioVisualizer: "widgets.audioVisualizer",
         Media: "widgets.media",
         Systray: "systray.systemTray",
+        "local.zoomies": "widgets.zoomies",
         Bluetooth: "common.bluetooth",
         Displays: "displays.title",
         Drives: "drives.title",

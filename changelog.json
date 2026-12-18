@@ -1,5 +1,13 @@
 [
   {
+    "version": 7,
+    "date": "2026-12-18",
+    "changes": [
+      "Added Zoomies, a widget created entirely by markox92. Click to cycle through the cat, dog, horse and parrot. The animation speeds up with CPU usage and remembers your choice.",
+      "Felidbar integrates Zoomies with the active accent color, horizontal and vertical layouts, and Settings > Widgets."
+    ]
+  },
+  {
     "version": 6,
     "date": "2026-12-18",
     "changes": [

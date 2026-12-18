@@ -26,7 +26,7 @@ yasbc addons install https://github.com/scartoni/felidbar
 
 Confira o aviso de origem no YASB. O comando instala a configuração diretamente deste repositório, independentemente do catálogo da comunidade.
 
-**Vai atualizar da v5 para a v6?** Faça uma cópia do `config.yaml` ativo, execute `yasbc addons update scartoni.felidbar` e reinicie o YASB. Se personalizou a barra, confira [como recuperar o layout](#recuperar-o-layout-após-uma-atualização). Suas notas, tarefas e preferências de atalhos continuam na pasta de dados.
+**Vai atualizar da v5 ou v6 para a v7?** Faça uma cópia do `config.yaml` ativo, execute `yasbc addons update scartoni.felidbar` e reinicie o YASB. Se personalizou a barra, confira [como recuperar o layout](#recuperar-o-layout-após-uma-atualização). Suas notas, tarefas e preferências de atalhos continuam na pasta de dados.
 
 **Ainda usa a v3 ou v4?** Guarde o `config.yaml` ativo fora da pasta de configuração. Depois de atualizar, recoloque seu YAML personalizado e reinicie o YASB uma vez para a Felidbar registrar o layout.
 
@@ -42,6 +42,8 @@ Se instalou pelo YASB, procure uma versão mais recente com `yasbc addons update
 </details>
 
 ## Personalização
+
+**Novidade da v7: [Zoomies](https://github.com/amnweb/yasb-addons/tree/main/widgets/markox92/zoomies), de [markox92](https://github.com/markox92).** Clique no animal ao lado do Monitor de hardware para alternar entre gato, cachorro, cavalo e papagaio. O Zoomies memoriza sua escolha e acelera conforme o uso da CPU aumenta. Para mover ou ocultar o widget, abra **Configurações → Widgets**.
 
 Novos perfis começam em inglês, com Catppuccin Mocha, destaque Lavender e barra no topo em Pílulas. Selecione **Português (Brasil)** no guia inicial. **Pular** mantém as escolhas já feitas. Para reabrir o guia, clique com o botão direito em uma área vazia da barra e escolha **Configurações → Primeiros passos**.
 
@@ -138,6 +140,8 @@ Se a Felidbar e a barra de tarefas do Windows ocuparem a borda inferior, o [Task
 - **Fechamento ao iniciar:** houve falhas nativas intermitentes nos testes, ainda sem causa confirmada. [Relate](https://github.com/scartoni/felidbar/issues/new/choose) a versão do YASB, os passos e apenas os trechos do log sem dados pessoais. A validação com vários monitores físicos ainda está pendente.
 
 ## 💜 Créditos e inspirações
+
+**O widget [Zoomies](https://github.com/amnweb/yasb-addons/tree/main/widgets/markox92/zoomies) é de autoria exclusiva de [markox92](https://github.com/markox92).** A Felidbar inclui o widget com ajustes de integração ao tema, às posições da barra e às configurações.
 
 Criada por [scartoni](https://github.com/scartoni), com inspiração em [Catppuccin](https://catppuccin.com/), Material You e [Material 3 Expressive](https://m3.material.io/).
 

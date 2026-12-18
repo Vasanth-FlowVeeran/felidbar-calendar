@@ -26,7 +26,7 @@ yasbc addons install https://github.com/scartoni/felidbar
 
 Review the source prompt in YASB. The command installs from this repository, independently of the community catalog.
 
-**Updating from v5 to v6?** Back up your active `config.yaml`, then run `yasbc addons update scartoni.felidbar` and restart YASB. If you customized the bar, check the [layout recovery steps](#recovering-a-layout-after-an-update). Your saved notes, tasks and shortcuts stay in the data folder.
+**Updating from v5 or v6 to v7?** Back up your active `config.yaml`, then run `yasbc addons update scartoni.felidbar` and restart YASB. If you customized the bar, check the [layout recovery steps](#recovering-a-layout-after-an-update). Your saved notes, tasks and shortcuts stay in the data folder.
 
 **Still on v3 or v4?** Save your active `config.yaml` outside the config folder. After updating, copy your customized YAML back and restart YASB once so Felidbar can record your layout.
 
@@ -42,6 +42,8 @@ For an installation managed by YASB, check for a newer version with `yasbc addon
 </details>
 
 ## Make it yours
+
+**New in v7: [Zoomies](https://github.com/amnweb/yasb-addons/tree/main/widgets/markox92/zoomies) by [markox92](https://github.com/markox92).** Click the animal next to Hardware Monitor to switch between a cat, dog, horse and parrot. Zoomies remembers your choice and speeds up as CPU usage rises. Move or hide it in **Settings → Widgets**.
 
 New profiles start in English with Catppuccin Mocha, Lavender accents and a top bar in Pills mode. **Skip** keeps any choices you made. To reopen the guide, right-click an empty part of the bar and choose **Settings → Getting Started**.
 
@@ -138,6 +140,8 @@ If Felidbar and the Windows taskbar share the bottom edge, [Taskbar Hide (THide)
 - **Startup closes unexpectedly:** intermittent native crashes were seen during testing; the cause is unconfirmed. Please [report](https://github.com/scartoni/felidbar/issues/new/choose) your YASB version, steps and redacted log lines. Physical multi-monitor setups still need testing.
 
 ## 💜 Credits & inspiration
+
+**[markox92](https://github.com/markox92) is the sole author of the [Zoomies widget](https://github.com/amnweb/yasb-addons/tree/main/widgets/markox92/zoomies).** Felidbar bundles the widget with adjustments for its theme, bar layouts and settings.
 
 Created by [scartoni](https://github.com/scartoni), with inspiration from [Catppuccin](https://catppuccin.com/), Material You and [Material 3 Expressive](https://m3.material.io/).
 
