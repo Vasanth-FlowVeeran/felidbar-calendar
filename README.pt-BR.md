@@ -26,6 +26,8 @@ yasbc addons install https://github.com/scartoni/felidbar
 
 Confira o aviso de origem no YASB. O comando instala a configuração diretamente deste repositório, independentemente do catálogo da comunidade.
 
+**Vai atualizar da v3 para a v4?** Antes, guarde uma cópia do `config.yaml` ativo fora da pasta de configuração. O YASB substitui esse arquivo na atualização. Como o YAML padrão da v4 é idêntico ao da v3, você pode recolocar sua cópia personalizada da v3 e reiniciar o YASB para recuperar a ordem e a visibilidade dos widgets, a posição da barra e as margens. As preferências na pasta de dados da Felidbar ficam separadas.
+
 <details>
 <summary>Instalação manual e atualizações</summary>
 
@@ -40,7 +42,7 @@ Se instalou pelo YASB, procure uma versão mais recente com `yasbc addons update
 Novos perfis começam em inglês, com Catppuccin Mocha, destaque Lavender e barra no topo em Pílulas. Selecione **Português (Brasil)** no guia inicial. **Pular** mantém as escolhas já feitas. Para reabrir o guia, clique com o botão direito em uma área vazia da barra e escolha **Configurações → Primeiros passos**.
 
 1. **Aparência** — escolha as cores, ajuste os popups ou adicione pastas à Galeria. A pasta inicial é `~/Pictures`.
-2. **Layout da barra** — escolha posição, flutuação e formato. O Clássico reúne cada seção numa superfície. Em Pílulas, você pode unir widgets vizinhos.
+2. **Layout da barra** — escolha posição, flutuação e formato. O Clássico reúne cada seção numa superfície. Em Pílulas, você pode unir widgets vizinhos. Nas laterais, o espaçamento diminui quando falta altura e volta ao normal assim que os widgets cabem.
 3. **Widgets** — use **Organizar** para mover ou ocultar widgets, **Agrupar** para unir vizinhos em Pílulas e **Texto** para configurar rótulos horizontais e verticais separadamente. As três abas compartilham a prévia até aplicar ou cancelar. **Ajustes** inclui Clima, Calendário e Monitor de hardware.
 4. **Atalhos** — personalize as teclas e a tela de abertura do Iniciador rápido e da Galeria.
 5. **Geral e sistema** — escolha o idioma, as telas e os avisos de atualização do YASB.

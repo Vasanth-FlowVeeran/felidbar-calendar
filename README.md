@@ -26,6 +26,8 @@ yasbc addons install https://github.com/scartoni/felidbar
 
 Review the source prompt in YASB. The command installs from this repository, independently of the community catalog.
 
+**Updating from v3 to v4?** Save a copy of your active `config.yaml` outside the configuration folder first. YASB replaces this file during the update. The v4 defaults are identical to v3, so you can copy your customized v3 YAML back and restart YASB to restore widget order, visibility, bar position and margins. Preferences in Felidbar’s data folder are stored separately.
+
 <details>
 <summary>Manual installation and updates</summary>
 
@@ -40,7 +42,7 @@ For an installation managed by YASB, check for a newer version with `yasbc addon
 New profiles start in English with Catppuccin Mocha, Lavender accents and a top bar in Pills mode. **Skip** keeps any choices you made. To reopen the guide, right-click an empty part of the bar and choose **Settings → Getting Started**.
 
 1. **Appearance** — choose colors, adjust popups or add Gallery folders. Gallery starts in `~/Pictures`.
-2. **Bar layout** — set the edge, floating margins and format. Classic groups each section on a single surface. Pills lets you link neighboring widgets.
+2. **Bar layout** — set the edge, floating margins and format. Classic groups each section on a single surface. Pills lets you link neighboring widgets. On the left and right edges, spacing tightens when height is limited and returns to normal when the widgets fit.
 3. **Widgets** — use **Organize** to move or hide widgets, **Group** to link neighbors in Pills mode and **Text** to set labels separately for horizontal and vertical bars. These tabs share a preview until you apply or cancel. **Options** includes Weather, Calendar and Hardware Monitor.
 4. **Shortcuts** — customize hotkeys and the screen where launchers open.
 5. **General and system** — choose the language, screens and YASB update notifications.

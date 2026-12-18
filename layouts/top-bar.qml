@@ -44,9 +44,34 @@ TopBarServices {
     topPadding: !vertical ? 0 : insetGroups ? 6 : pillFormat ? 4 : 0
     bottomPadding: topPadding
     spacing: 12
-    leftSlot.spacing: pillFormat ? 14 : 10
-    centerSlot.spacing: pillFormat ? 14 : 7
-    rightSlot.spacing: pillFormat ? 16 : 10
+    readonly property int startGap: pillFormat ? 14 : 10
+    readonly property int middleGap: pillFormat ? 14 : 7
+    readonly property int endGap: pillFormat ? 16 : 10
+    // Measure loaders, not contentLength: the latter already includes the spacing we set.
+    readonly property int sideGapLimit: {
+        if (!vertical)
+            return endGap
+        let room = height - topPadding - bottomPadding
+        const gaps = [leftSlot, centerSlot, rightSlot].map(slot => {
+            let count = 0
+            for (const child of slot.content.children) {
+                const loader = child as Loader
+                if (loader?.visible && loader.height > 0) {
+                    room -= loader.height
+                    ++count
+                }
+            }
+            return Math.max(0, count - 1)
+        })
+        if (room >= gaps[0] * startGap + gaps[1] * middleGap + gaps[2] * endGap)
+            return endGap
+        const count = gaps[0] + gaps[1] + gaps[2]
+        // Leave room between sections as well as between neighboring widgets.
+        return Math.max(0, Math.floor(room / (count + 2)))
+    }
+    leftSlot.spacing: Math.min(startGap, sideGapLimit)
+    centerSlot.spacing: Math.min(middleGap, sideGapLimit)
+    rightSlot.spacing: Math.min(endGap, sideGapLimit)
     // A temporary name leaves the native repeater empty while the preview supplies that slot.
     leftSlot.name: widgetPreview?.[0] ? "preview-left" : vertical ? "top" : "left"
     centerSlot.name: widgetPreview?.[1] ? "preview-center" : "center"
@@ -87,7 +112,8 @@ TopBarServices {
     component SlotSurface: Rectangle {
         required property YasbBar.WidgetSlot slot
 
-        readonly property int inset: 8
+        readonly property int inset: classicBar.sideGapLimit < classicBar.endGap
+            ? Math.floor(slot.spacing / 2) : 8
         readonly property real length: slot.contentLength
         property bool flushStart: false
         property bool flushEnd: false
@@ -155,7 +181,8 @@ TopBarServices {
         id: pills
 
         required property YasbBar.WidgetSlot slot
-        readonly property int inset: slot === classicBar.rightSlot ? 6 : 5
+        readonly property int inset: Math.min(slot === classicBar.rightSlot ? 6 : 5,
+            Math.max(0, Math.floor((slot.spacing - 2) / 2)))
         parent: classicBar.background
         model: classicBar.pillFormat ? spans() : []
 
@@ -188,7 +215,8 @@ TopBarServices {
                     const key = BarConfig.linkKey(current.last, name)
                     custom = custom || classicBar.pillLinks.includes(key)
                     // Match the horizontal gap before the divider to the calendar icon's inset.
-                    const inset = key === "Clock|Weather" ? (classicBar.vertical ? 0 : 3) : classicBar.compactPairInset
+                    const inset = key === "Clock|Weather" ? (classicBar.vertical ? 0 : 3)
+                        : Math.min(classicBar.compactPairInset, pills.inset)
                     current.start += inset
                     current.trim += inset
                     current.end = end - current.trim
@@ -249,7 +277,9 @@ TopBarServices {
                 // Power draws its own background without the usual pill inset.
                 return powerStart - (slot.spacing - 2 * inset) - end
             }
-            if (slot !== classicBar.centerSlot || controlEnd !== undefined || powerStart !== undefined)
+            // A compressed center slot needs the free space on both sides.
+            if (slot !== classicBar.centerSlot || controlEnd !== undefined || powerStart !== undefined
+                    || classicBar.sideGapLimit < classicBar.endGap)
                 return 0
 
             // Unequal outer sections can move the native slot away from the screen center.

@@ -1,5 +1,13 @@
 [
   {
+    "version": 4,
+    "date": "2026-12-18",
+    "changes": [
+      "Left and right bars now reduce spacing in Classic and Pills when the visible widgets need more room. Normal spacing returns as soon as there is enough height.",
+      "The default config.yaml is unchanged from v3. Back up your customized v3 YAML before updating and restore it afterwards to keep your layout."
+    ]
+  },
+  {
     "version": 3,
     "date": "2026-12-17",
     "changes": [
