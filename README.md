@@ -26,7 +26,9 @@ yasbc addons install https://github.com/scartoni/felidbar
 
 Review the source prompt in YASB. The command installs from this repository, independently of the community catalog.
 
-**Updating from v3 to v4?** Save a copy of your active `config.yaml` outside the configuration folder first. YASB replaces this file during the update. The v4 defaults are identical to v3, so you can copy your customized v3 YAML back and restart YASB to restore widget order, visibility, bar position and margins. Preferences in Felidbar’s data folder are stored separately.
+**Updating from v3 or v4 to v5?** Save your active `config.yaml` outside the config folder. Run `yasbc addons update scartoni.felidbar`, copy your customized YAML back and restart YASB. These versions share the same defaults. This one-time step lets v5 record your layout for future updates.
+
+The Control Center cat uses JetBrainsMono NFP when installed. Otherwise, Felidbar draws a vector cat in the active theme.
 
 <details>
 <summary>Manual installation and updates</summary>
@@ -63,13 +65,21 @@ Colors, language, format and pill links are saved directly. Changes to **edge, m
 
 Review this file, copy it over your active `config.yaml` and restart YASB **before the next YAML change**. Every export starts from the active file and replaces the previous export. Keep the block-style lists if editing by hand.
 
+### Recovering a layout after an update
+
+Starting with v5, Felidbar saves the **applied** layout in `layout.json` in its data folder. When a newer version starts with the unmodified default YAML, it merges your primary bar’s edge, margins, screens (all or primary), update checks, widget positions and visibility with the new defaults. New widgets keep their shipped settings.
+
+If recovery is needed, **Settings → Bar layout** points to `%LOCALAPPDATA%\YASB\data\scartoni.felidbar\restored\config.yaml`. Review it, copy it over the active `config.yaml` and restart YASB. This is separate from a regular export. Back up custom YAML, including extra bars, duplicate widget IDs and custom screen lists, separately.
+
 ## Gallery
 
 | Colors | Widget editor |
 | --- | --- |
 | ![Palette and accent controls](.github/assets/colors.png) | ![Widget order and groups](.github/assets/widgets.png) |
-| **Hardware indicators** | **Weather and time** |
-| ![Choose visible indicators](.github/assets/indicators.png) | ![Location, units and clock](.github/assets/weather.png) |
+| **Bar layout** | **Widget labels** |
+| ![Edge and floating margins](.github/assets/layout.png) | ![Horizontal and vertical labels](.github/assets/labels.png) |
+| **Widget groups** | **Weather** |
+| ![Link neighboring widgets](.github/assets/groups.png) | ![Location and units](.github/assets/weather.png) |
 
 **Notes and tasks** — pin a note, set priorities and switch between a list and a grid. The examples below use demo data.
 

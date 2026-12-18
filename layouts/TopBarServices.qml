@@ -12,6 +12,9 @@ PopupWatchingBar {
     readonly property var widgetPreview: appearance?.widgetPreview ?? null
     property Window gettingStarted: null
 
+    // YASB starts watching config.yaml after creating the initial bars.
+    Component.onCompleted: Qt.callLater(Storage.syncLayout, services.name)
+
     function openAppearance(area: rect) {
         if (!appearance)
             appearance = appearanceComponent.createObject(services) as AppearancePanel

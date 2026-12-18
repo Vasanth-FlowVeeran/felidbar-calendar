@@ -1,5 +1,15 @@
 [
   {
+    "version": 5,
+    "date": "2026-12-18",
+    "changes": [
+      "Felidbar now saves the applied primary bar layout in layout.json. On future upgrades, it merges saved positions and visibility with new widgets and exports restored/config.yaml for manual application.",
+      "Coming from v4? Back up your active YAML and copy it back once after upgrading. The shipped config.yaml is unchanged.",
+      "Settings navigation and search now share a dedicated component. The English General and system subtitle fits the sidebar.",
+      "Control Center now draws a theme-aware cat if the default JetBrainsMono NFP font is missing."
+    ]
+  },
+  {
     "version": 4,
     "date": "2026-12-18",
     "changes": [

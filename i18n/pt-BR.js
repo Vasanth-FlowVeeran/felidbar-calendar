@@ -1253,6 +1253,7 @@ var messages = {
     "widgets.apply": "Aplicar alterações nos widgets",
     "widgets.audioVisualizer": "Visualizador de áudio",
     "widgets.center": "Centro",
+    "appearance.layoutRecovered": "Layout recuperado. Copie restored/config.yaml da pasta de dados da Felidbar para a pasta de configuração do YASB e reinicie o YASB.",
     "appearance.configExportHint": "Cada alteração no YAML substitui a exportação anterior. Aplique o arquivo manualmente antes da próxima alteração.",
     "appearance.configExported": "Config.yaml exportado para a pasta de dados do addon. Copie o arquivo para a pasta de configuração e reinicie o YASB.",
     "widgets.configChanged": "A lista de widgets mudou no arquivo. Confira a lista antes de aplicar novamente.",

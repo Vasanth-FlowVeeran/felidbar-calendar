@@ -151,11 +151,12 @@ function withMargins(current, edge, values) {
     return current.text.slice(0, current.offset) + body + current.text.slice(current.offset + current.body.length)
 }
 
+var edgeField = /^(    edge:[ \t]*(["']?))(top|bottom|left|right)(?=\2[ \t]*(?:#[^\r\n]*)?\r?$)/m
+
 function withEdge(text, name, oldEdge, edge) {
     const bar = namedBar(text, name)
     const widgets = widgetBlock(text, name)
-    const field = /^(    edge:[ \t]*(["']?))(top|bottom|left|right)(?=\2[ \t]*(?:#[^\r\n]*)?\r?$)/m
-    if (!bar || !widgets || field.exec(bar.body)?.[3] !== oldEdge)
+    if (!bar || !widgets || edgeField.exec(bar.body)?.[3] !== oldEdge)
         return null
     const vertical = edge === "left" || edge === "right"
     if (vertical !== widgets.vertical) {
@@ -167,7 +168,74 @@ function withEdge(text, name, oldEdge, edge) {
     }
     const offset = widgets.offset - bar.offset
     const body = bar.body.slice(0, offset) + widgets.lines.join("\n") + bar.body.slice(offset + widgets.body.length)
-    return text.slice(0, bar.offset) + body.replace(field, "$1" + edge) + text.slice(bar.offset + bar.body.length)
+    return text.slice(0, bar.offset) + body.replace(edgeField, "$1" + edge) + text.slice(bar.offset + bar.body.length)
+}
+
+function layoutProfile(text, name) {
+    const block = widgetBlock(text, name)
+    const edge = edgeField.exec(namedBar(text, name)?.body ?? "")?.[3]
+    const margin = margins(text, name)
+    const system = systemOptions(text, name)
+    if (!block || !edge || !margin || !system.screens || !system.updates
+            || block.vertical !== (edge === "left" || edge === "right"))
+        return null
+    const groups = block.groups.map(group => group.entries.map(entry => ({ name: entry.name, enabled: entry.enabled })))
+    const ids = [].concat(...groups).map(entry => entry.name)
+    if (new Set(ids).size !== ids.length)
+        return null
+    return { edge, margins: margin.values, screens: system.screens.value, updates: system.updates.value, groups }
+}
+
+function mergeLayout(text, name, profile) {
+    const current = layoutProfile(text, name)
+    if (!current || !["top", "bottom", "left", "right"].includes(profile?.edge)
+            || !["all", "primary"].includes(profile.screens) || typeof profile.updates !== "boolean"
+            || !Array.isArray(profile.groups) || profile.groups.length !== 3 || !profile.groups.every(Array.isArray))
+        return null
+    const values = marginKeys(profile.edge).map(key => profile.margins?.[key])
+    if (!values.every(value => Number.isSafeInteger(value) && value >= 0))
+        return null
+    const block = widgetBlock(text, name)
+    const available = new Map()
+    for (const group of block.groups)
+        for (const entry of group.entries)
+            available.set(entry.name, entry)
+
+    const selection = {}
+    const seen = new Set()
+    const groups = [[], [], []]
+    for (let i = 0; i < groups.length; ++i) {
+        for (const saved of profile.groups[i]) {
+            if (typeof saved?.name !== "string" || typeof saved.enabled !== "boolean" || seen.has(saved.name))
+                return null
+            seen.add(saved.name)
+            const entry = available.get(saved.name)
+            if (entry) {
+                groups[i].push(entry)
+                selection[entry.index] = saved.enabled
+            }
+        }
+    }
+    // Anchor new widgets to the next surviving neighbor in their default slot.
+    block.groups.forEach((group, i) => {
+        const target = groups[i]
+        let next = target.length
+        for (let j = group.entries.length - 1; j >= 0; --j) {
+            const entry = group.entries[j]
+            if (!seen.has(entry.name))
+                target.splice(next, 0, entry)
+            else if (target.includes(entry))
+                next = target.indexOf(entry)
+        }
+    })
+    let result = withWidgets(text, block, groups, selection)
+    result = withEdge(result, name, current.edge, profile.edge)
+    const margin = result && margins(result, name)
+    if (!margin)
+        return null
+    result = withMargins(margin, profile.edge, values)
+    result = withSystemOptions(result, systemOptions(result, name), profile.screens, profile.updates)
+    return layoutProfile(result, name) ? result : null
 }
 
 function widgetBlock(text, name) {

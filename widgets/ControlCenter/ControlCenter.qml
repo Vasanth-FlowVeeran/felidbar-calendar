@@ -5,6 +5,7 @@ import "../../themes" as Themes
 import "../../layouts" as Layouts
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQuick.Shapes
 import Yasb
 import Yasb.Bar
 import Yasb.Common
@@ -987,7 +988,7 @@ Item {
     }
 
     implicitWidth: Math.max(34, label.implicitWidth)
-    implicitHeight: bar.vertical ? Math.max(34, label.implicitHeight) : label.implicitHeight
+    implicitHeight: bar.vertical ? Math.max(34, label.height) : label.height
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
     Accessible.name: ColorSchemes.translate("controlCenter.controlCenter")
@@ -1164,14 +1165,38 @@ Item {
     Text {
         id: label
 
+        readonly property bool drawCat: center.settings.icon === "\udb80\udd1b"
+            && !Qt.fontFamilies().includes(center.settings.iconFont.family)
+
         anchors.centerIn: parent
-        text: center.settings.icon
+        height: drawCat ? center.settings.iconSize : implicitHeight
+        text: drawCat ? "" : center.settings.icon
         textFormat: Text.PlainText
         color: triggerHover.hovered || popup.visible ? center.theme.colors.textOnAccent : center.settings.textColor
         font.family: center.settings.iconFont.family
         font.weight: center.settings.iconFont.weight
         font.variableAxes: center.settings.iconFont.variableAxes
         font.pixelSize: center.settings.iconSize
+    }
+
+    Loader {
+        anchors.centerIn: parent
+        active: label.drawCat
+        sourceComponent: Shape {
+            width: 20
+            height: 20
+            scale: center.settings.iconSize / 20
+            ShapePath {
+                strokeWidth: -1
+                fillColor: label.color
+                fillRule: ShapePath.OddEvenFill
+                PathSvg {
+                    path: "M3 4 Q3 3 4 3.6 L8 6 Q10 5.5 12 6 L16 3.6 Q17 3 17 4 L16.5 9"
+                        + " Q19 16 10 16 Q1 16 3.5 9 Z"
+                        + " M6 9 h1.6 v2 H6 Z M12.4 9 H14 v2 h-1.6 Z M8.5 11.5 h3 L10 13 Z"
+                }
+            }
+        }
     }
 
     MouseArea {

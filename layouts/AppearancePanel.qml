@@ -40,38 +40,12 @@ PopupWindow {
     readonly property bool shortcutsChanged: Object.keys(ColorSchemes.shortcutDefaults)
         .some(key => editedShortcuts[key] !== ColorSchemes.savedShortcuts[key])
     readonly property bool sideNavigation: width >= 660 && height >= 520
-    readonly property var sections: [
-        { label: "settings.appearance", detail: "settings.appearanceHint", icon: "\ue40a", pages: ["colors", "popup", "gallery"] },
-        { label: "appearance.barTab", detail: "appearance.barSectionHint", icon: "\ue8b8", pages: ["bar"] },
-        { label: "widgets.tab", detail: "settings.widgetsHint", icon: "\ue1bd", pages: ["order", "links", "text", "options"] },
-        { label: "appearance.shortcutsTab", detail: "appearance.shortcutsSectionHint", icon: "\ue312", pages: ["shortcuts"] },
-        { label: "settings.general", detail: "settings.generalHint", icon: "\ue30a", pages: ["general"] }
-    ]
-    readonly property var widgetOptions: ["weather", "clock", "hardware", "updates", "notifications", "launcher", "workspaces"]
-    readonly property var pages: ({
-        colors: ["appearance.colorsTab", "appearance.colorMode", "appearance.colorScheme", "appearance.accentColor",
-            "appearance.materialYouStyle", "appearance.useWallpaperColors", "appearance.windowsAccentColor", "Material You"],
-        popup: ["appearance.popupStyle", "appearance.popupOpacity", "appearance.popupCorners", "appearance.popupOutlines"],
-        gallery: ["appearance.galleryTab", "appearance.galleryFolders", "appearance.galleryRotation", "common.wallpapers", "appearance.galleryAutoChange"],
-        bar: ["appearance.barTab", "appearance.barPosition", "appearance.barFormatClassic", "appearance.barFormatPills", "appearance.floatingBar", "appearance.barOpacity",
-            "appearance.barOutline", "appearance.barCorners", "appearance.barGroupInset", "appearance.barTooltips"],
-        order: ["settings.organize", "appearance.widgetsSectionHint", "widgets.moveTogether", "hardware.barIndicators", "widgets.tab"],
-        links: ["settings.group", "widgets.pillGroups", "widgets.resetLinks"],
-        text: ["hardware.indicatorText", "settings.horizontal", "settings.vertical"],
-        options: ["settings.options", "settings.widgetOptions"],
-        shortcuts: ["appearance.shortcutsTab", "launcher.quickLaunch", "appearance.galleryTab", "clipboard.clipboard", "appearance.shortcutPanelScreen"],
-        general: ["settings.general", "appearance.language", "appearance.systemScreens", "appearance.systemUpdates"],
-        weather: ["weather.title", "appearance.weatherLocation", "appearance.weatherUnits", "weather.temperature"],
-        clock: ["calendar.calendar", "appearance.clockFormat", "appearance.clock24h", "appearance.clock12h"],
-        hardware: ["hardware.title", "appearance.hardwareSectionHint", "hardware.adapter", "hardware.speedUnit", "hardware.networkMode",
-            "hardware.refreshInterval", "hardware.cpuBarMetric", "hardware.gpuBarMetric", "hardware.mainDisk", "weather.temperature", "RAM"],
-        updates: ["updates.title", "updates.schedule", "Windows Update", "Winget", "Scoop"],
-        notifications: ["common.notifications", "appearance.notificationPreviewDuration"],
-        launcher: ["launcher.quickLaunch", "appearance.quickLaunchBarIcon"],
-        workspaces: ["widgets.workspaces", "appearance.hideEmptyWorkspaces", "appearance.workspaceVirtualDesktops"]
-    })
-    readonly property bool inOptions: widgetOptions.includes(route)
-    readonly property var currentSection: sections.find(s => s.pages.includes(inOptions ? "options" : route))
+    SettingsNavigation {
+        id: navModel
+        route: panel.route
+        query: search.text
+        widgetNames: panel.widgetEditor.widgetNames
+    }
     readonly property var widgetGlyphs: ({
         ControlCenter: "\ue429", Notes: "\ue745", Todo: "\ue065", "local.clipboardhistory": "\ue14f",
         Wallpapers: "\ue413", KomorebiLayout: "\ue871", KomorebiWorkspaces: "\ue3a6", ActiveWindow: "\ue051",
@@ -117,13 +91,6 @@ PopupWindow {
         route = key
     }
 
-    function searchable(value: string): string {
-        return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
-    }
-
-    function pageLabel(key: string): string {
-        return ColorSchemes.translate(pages[key][0])
-    }
     property var savedSystem: null
     property string screenMode: ""
     property bool updateCheck: false
@@ -1012,13 +979,13 @@ PopupWindow {
 
                     anchors.fill: parent
                     anchors.margins: 6
-                    columns: panel.sideNavigation ? 1 : panel.sections.length
+                    columns: panel.sideNavigation ? 1 : navModel.sections.length
                     uniformCellWidths: true
                     rowSpacing: 4
                     columnSpacing: 4
 
                     Repeater {
-                        model: panel.sections
+                        model: navModel.sections
 
                         delegate: Chip {
                             id: sectionButton
@@ -1029,7 +996,7 @@ PopupWindow {
                             Layout.minimumWidth: 0
                             implicitHeight: panel.sideNavigation ? 52 : 34
                             text: ColorSchemes.translate(modelData.label)
-                            selected: !panel.searching && panel.currentSection.label === modelData.label
+                            selected: !panel.searching && navModel.currentSection.label === modelData.label
                             Accessible.name: text
                             Accessible.description: ColorSchemes.translate(modelData.detail)
                             Accessible.role: Accessible.PageTab
@@ -1085,7 +1052,7 @@ PopupWindow {
                     Item { Layout.fillHeight: true; visible: panel.sideNavigation }
 
                     Chip {
-                        Layout.columnSpan: panel.sideNavigation ? 1 : panel.sections.length
+                        Layout.columnSpan: panel.sideNavigation ? 1 : navModel.sections.length
                         Layout.fillWidth: true
                         glyph: "\uea19"
                         text: ColorSchemes.translate("gettingStarted.title")
@@ -1116,7 +1083,7 @@ PopupWindow {
                 RowLayout {
                     Layout.fillWidth: true
                     Chip {
-                        visible: panel.inOptions && !panel.searching
+                        visible: navModel.inOptions && !panel.searching
                         glyph: "\ue5c4"
                         Accessible.name: ColorSchemes.translate("settings.widgetOptions")
                         onClicked: panel.navigate("options")
@@ -1124,7 +1091,7 @@ PopupWindow {
                     Text {
                         Layout.fillWidth: true
                         text: panel.searching ? ColorSchemes.translate("settings.search")
-                            : panel.inOptions ? panel.pageLabel(panel.route) : ColorSchemes.translate(panel.currentSection.label)
+                            : navModel.inOptions ? navModel.pageLabel(panel.route) : ColorSchemes.translate(navModel.currentSection.label)
                         color: panel.theme.colors.text
                         font.family: panel.font.family
                         font.pixelSize: 21
@@ -1134,22 +1101,22 @@ PopupWindow {
                     }
                     SettingNote {
                         Layout.fillWidth: false
-                        visible: !panel.searching && (panel.inOptions || panel.currentSection.pages.includes("colors"))
+                        visible: !panel.searching && (navModel.inOptions || navModel.currentSection.pages.includes("colors"))
                         text: ColorSchemes.translate("settings.instant")
                     }
                 }
                 RowLayout {
-                    visible: !panel.searching && !panel.inOptions && panel.currentSection.pages.length > 1
+                    visible: !panel.searching && !navModel.inOptions && navModel.currentSection.pages.length > 1
                     Layout.fillWidth: true
                     spacing: 4
                     uniformCellSizes: true
                     Repeater {
-                        model: panel.currentSection.pages
+                        model: navModel.currentSection.pages
                         delegate: Chip {
                             id: tab
                             required property string modelData
                             Layout.fillWidth: true
-                            text: panel.pageLabel(modelData)
+                            text: navModel.pageLabel(modelData)
                             selected: panel.route === modelData
                             Accessible.role: Accessible.PageTab
                             Accessible.selected: selected
@@ -1205,26 +1172,13 @@ PopupWindow {
                         spacing: 4
                         Repeater {
                             id: results
-                            model: {
-                                if (!panel.searching)
-                                    return panel.route === "options" ? panel.widgetOptions : []
-                                const term = panel.searchable(search.text.trim())
-                                return Object.keys(panel.pages).filter(key => {
-                                    const labels = panel.pages[key].map(name => ColorSchemes.translate(name))
-                                    if (key === "colors")
-                                        labels.push(...ColorSchemes.schemes.map(scheme => scheme.name))
-                                    if (key === "order")
-                                        labels.push(...Object.values(panel.widgetEditor.widgetNames).map(name => ColorSchemes.translate(name)))
-                                    return labels.some(label => panel.searchable(label).includes(term))
-                                }).sort((a,b) => Number(panel.searchable(panel.pageLabel(b)).includes(term))
-                                    - Number(panel.searchable(panel.pageLabel(a)).includes(term)))
-                            }
+                            model: navModel.destinations
                             delegate: Button {
                                 id: destination
                                 required property string modelData
                                 Layout.fillWidth: true
                                 implicitHeight: 48
-                                text: panel.pageLabel(modelData)
+                                text: navModel.pageLabel(modelData)
                                 onClicked: panel.navigate(modelData)
                                 Keys.onReturnPressed: click()
                                 background: Rectangle {
@@ -1257,12 +1211,7 @@ PopupWindow {
                                             font.family: panel.font.family
                                             font.pixelSize: 11
                                             elide: Text.ElideRight
-                                            text: {
-                                                const key = destination.modelData
-                                                const section = panel.sections.find(s => s.pages.includes(key))
-                                                return section ? ColorSchemes.translate(section.label)
-                                                    : ColorSchemes.translate("widgets.tab") + " › " + panel.pageLabel("options")
-                                            }
+                                            text: navModel.sectionLabel(destination.modelData)
                                         }
                                     }
                                     Glyph { text: "\ue5cc" }
@@ -2069,7 +2018,8 @@ PopupWindow {
                                 }
                             }
                             SettingNote {
-                                text: panel.marginMessage || ColorSchemes.translate(Addon.Storage.exportOnly
+                                text: panel.marginMessage || ColorSchemes.translate(Addon.Storage.recoveryReady
+                                    ? "appearance.layoutRecovered" : Addon.Storage.exportOnly
                                     ? "appearance.configExportHint" : "appearance.floatingBarHint")
                             }
 
@@ -2583,7 +2533,8 @@ PopupWindow {
                             onClicked: panel.applySystem()
                         }
                         SettingNote {
-                            text: ColorSchemes.translate(panel.systemMessageKey || (Addon.Storage.exportOnly
+                            text: ColorSchemes.translate(panel.systemMessageKey || (Addon.Storage.recoveryReady
+                                ? "appearance.layoutRecovered" : Addon.Storage.exportOnly
                                 ? "appearance.configExportHint" : panel.updatesChanged
                                 ? "appearance.systemRestartHint" : "appearance.systemApplyHint"))
                             color: panel.systemMessageKey && panel.systemMessageKey !== "appearance.configExported"
@@ -2687,7 +2638,8 @@ PopupWindow {
 
                 Text {
                     Layout.fillWidth: true
-                    text: ColorSchemes.translate(panel.widgetEditor.widgetMessageKey || (Addon.Storage.exportOnly
+                    text: ColorSchemes.translate(panel.widgetEditor.widgetMessageKey || (Addon.Storage.recoveryReady
+                        ? "appearance.layoutRecovered" : Addon.Storage.exportOnly
                         ? (panel.widgetEditor.widgetConfigChanged ? "appearance.configExportHint" : "widgets.exportHint")
                         : "settings.draft"))
                     wrapMode: Text.WordWrap

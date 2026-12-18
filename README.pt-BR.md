@@ -26,7 +26,9 @@ yasbc addons install https://github.com/scartoni/felidbar
 
 Confira o aviso de origem no YASB. O comando instala a configuração diretamente deste repositório, independentemente do catálogo da comunidade.
 
-**Vai atualizar da v3 para a v4?** Antes, guarde uma cópia do `config.yaml` ativo fora da pasta de configuração. O YASB substitui esse arquivo na atualização. Como o YAML padrão da v4 é idêntico ao da v3, você pode recolocar sua cópia personalizada da v3 e reiniciar o YASB para recuperar a ordem e a visibilidade dos widgets, a posição da barra e as margens. As preferências na pasta de dados da Felidbar ficam separadas.
+**Vai atualizar da v3 ou v4 para a v5?** Guarde o `config.yaml` ativo fora da pasta de configuração. Execute `yasbc addons update scartoni.felidbar`, recoloque seu YAML personalizado e reinicie o YASB. Essas versões usam o mesmo YAML padrão. Esse passo inicial permite que a v5 registre seu layout para as próximas atualizações.
+
+O gato da Central de controle usa JetBrainsMono NFP quando a fonte está instalada. Caso contrário, a Felidbar desenha um gato vetorial nas cores do tema.
 
 <details>
 <summary>Instalação manual e atualizações</summary>
@@ -63,13 +65,21 @@ Cores, idioma, formato e elos das pílulas são salvos diretamente. Alterações
 
 Confira o arquivo, copie-o sobre o `config.yaml` ativo e reinicie o YASB **antes de outra alteração no YAML**. Cada exportação parte do arquivo ativo e substitui a exportação anterior. Se editar manualmente, preserve as listas em blocos e a indentação.
 
+### Recuperar o layout após uma atualização
+
+A partir da v5, a Felidbar salva o layout **aplicado** em `layout.json` na pasta de dados. Quando uma versão mais recente inicia com o YAML padrão intacto, ela combina as preferências da barra principal com os novos padrões: posição, margens, telas (todas ou principal), verificação de atualizações, ordem, setores e visibilidade dos widgets. Widgets novos mantêm os padrões da nova versão.
+
+Se houver um layout para recuperar, **Configurações → Layout da barra** indica o arquivo `%LOCALAPPDATA%\YASB\data\scartoni.felidbar\restored\config.yaml`. Confira o arquivo, copie-o sobre o `config.yaml` ativo e reinicie o YASB. A recuperação fica separada da exportação comum. Mantenha um backup de alterações manuais, como barras extras, IDs de widgets repetidos e listas personalizadas de monitores.
+
 ## Galeria
 
 | Cores | Editor de widgets |
 | --- | --- |
 | ![Paletas e destaques](.github/assets/colors.png) | ![Ordem e grupos](.github/assets/widgets.png) |
-| **Indicadores de hardware** | **Clima e hora** |
-| ![Indicadores visíveis](.github/assets/indicators.png) | ![Localização, unidades e relógio](.github/assets/weather.png) |
+| **Layout da barra** | **Texto dos widgets** |
+| ![Posição e flutuação](.github/assets/layout.png) | ![Texto horizontal e vertical](.github/assets/labels.png) |
+| **Grupos de widgets** | **Clima** |
+| ![Agrupamento de widgets vizinhos](.github/assets/groups.png) | ![Localização e unidades](.github/assets/weather.png) |
 
 **Notas e Tarefas** — fixe notas, defina prioridades e alterne entre lista e blocos. A imagem usa dados fictícios.
 
