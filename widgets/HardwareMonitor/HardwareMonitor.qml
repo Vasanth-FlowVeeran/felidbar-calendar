@@ -24,7 +24,7 @@ Item {
         property string interfaceName: "auto"
         property string lhmUrl: "http://localhost:8085/data.json"
         property int popupWidth: 510
-        property color cpuColor: theme.processorAccent ?? theme.colors.accent
+        property color cpuColor: (theme as Themes.FelidbarTheme)?.processorAccent ?? theme.colors.accent
         property color memoryColor: theme.colors.accent
         property color gpuColor: (theme as Themes.FelidbarTheme)?.clockAccent ?? theme.colors.accent
         property color downloadColor: (theme as Themes.FelidbarTheme)?.weatherAccent ?? theme.colors.accent
