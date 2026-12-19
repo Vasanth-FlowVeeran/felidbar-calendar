@@ -12,7 +12,7 @@ QtObject {
     readonly property string powershell: (Environment.value("SystemRoot") || "C:\\Windows")
         + "\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
     property var monitors: []
-    readonly property var visibleMonitors: monitors.filter(monitor => monitor.visible)
+    readonly property var diskMonitors: monitors.filter(monitor => monitor.watchDisks)
     readonly property bool gpuAvailable: monitors.some(monitor => monitor.gpuAvailable)
     readonly property var adapterNames: {
         const names = new Set(detectedAdapters)
@@ -75,9 +75,9 @@ QtObject {
         format: "json"
         encoding: "utf-8"
         timeout: 30000
-        interval: inventory.visibleMonitors.length > 0
-            ? Math.min(...inventory.visibleMonitors.map(monitor => monitor.diskPollInterval)) : 60000
-        active: inventory.visibleMonitors.length > 0
+        interval: inventory.diskMonitors.length > 0
+            ? Math.min(...inventory.diskMonitors.map(monitor => monitor.diskPollInterval)) : 60000
+        active: inventory.diskMonitors.length > 0
         onFinished: {
             const text = String(output)
             if (text !== inventory.diskSnapshotText) {

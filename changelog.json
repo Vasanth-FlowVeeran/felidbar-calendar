@@ -1,9 +1,12 @@
 [
   {
     "version": 1,
-    "date": "2026-12-18",
+    "date": "2026-12-19",
     "changes": [
       "Initial release of Felidbar for YASB 3 on Windows, with a setup guide in English and Brazilian Portuguese.",
+      "Limit notification image sizes and load visible rows on demand to prevent freezes and excessive memory use.",
+      "Start with 18 widgets and six Control Center tiles, plus audio controls and a media player. Bluetooth, Displays, Zoomies and Updates are optional bar widgets.",
+      "Reduce background work for wallpaper colors, hardware monitoring and closed panels. Keep unsaved Notes and Tasks drafts in memory for ten minutes after closing.",
       "Place the bar on any screen edge, adjust floating margins and switch between Classic and Pills. Customize widget groups, order, visibility and labels.",
       "Choose from 24 color schemes, use the Windows accent or generate Material You colors from your wallpaper with Matugen.",
       "Customize Control Center, launch apps, monitor hardware and check for updates.",

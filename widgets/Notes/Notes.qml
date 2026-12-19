@@ -341,9 +341,9 @@ Item {
     readonly property bool listMode: NotesStore.listMode
     onListModeChanged: {
         if (listMode)
-            notesList?.positionViewAtBeginning()
+            popup.view?.listView.positionViewAtBeginning()
         else
-            notesGrid?.positionViewAtBeginning()
+            popup.view?.gridView.positionViewAtBeginning()
     }
     // The note open in this bar's editor, or "" while the list shows
     property string editingUid: ""
@@ -420,6 +420,8 @@ Item {
         reading = false
         creatingNote = false
         const separator = n.text.indexOf("\n")
+        const titleEditor = popup.view.titleField
+        const editor = popup.view.bodyField
         titleEditor.text = separator < 0 ? n.text : n.text.slice(0, separator)
         editor.text = separator < 0 ? "" : n.text.slice(separator + 1)
         editor.cursorPosition = editor.length
@@ -429,6 +431,7 @@ Item {
     }
 
     function activatePopup() {
+        contentLoader.active = true
         pendingDeleteUid = ""
         popup.hoverPreview?.dismissForClick(popup)
         if (!popup.visible) {
@@ -439,10 +442,10 @@ Item {
 
     function focusTitle() {
         if (popup.visible && editingForm)
-            titleEditor.forceActiveFocus()
+            popup.view.titleField.forceActiveFocus()
     }
 
-    // Discard the draft when leaving the editor or closing the popup.
+    // Closing the window is temporary; leaving the editor explicitly discards the draft.
     function closeEditor() {
         if (!editing)
             return
@@ -453,6 +456,8 @@ Item {
         creatingNote = false
         reading = false
         readingText = ""
+        popup.view?.titleField.clear()
+        popup.view?.bodyField.clear()
     }
 
     function newNote() {
@@ -460,8 +465,8 @@ Item {
         closeEditor()
         creatingNote = true
         editingUpdated = Date.now()
-        titleEditor.text = ""
-        editor.text = ""
+        popup.view.titleField.text = ""
+        popup.view.bodyField.text = ""
         editingUid = "__new__"
         Qt.callLater(focusTitle)
     }
@@ -469,11 +474,12 @@ Item {
     property var submittedNote: null
 
     function noteDraft(): string {
-        return titleEditor.text.trim() + (editor.text.trim() !== "" ? "\n" + editor.text : "")
+        const body = popup.view.bodyField.text
+        return popup.view.titleField.text.trim() + (body.trim() !== "" ? "\n" + body : "")
     }
 
     function saveEditor() {
-        const title = titleEditor.text.trim()
+        const title = popup.view.titleField.text.trim()
         if (!editingForm || title === "")
             return
         // Keep the title and body in the existing single-string format.
@@ -551,11 +557,29 @@ Item {
     }
 
     function togglePopup() {
+        contentLoader.active = true
         panelStyle.toggle(popup, root)
     }
 
     function openOnNewNote() {
+        if (hasDraft()) {
+            activatePopup()
+            return
+        }
         newNote()
+    }
+
+    function hasDraft(): bool {
+        if (!editingForm || !popup.view)
+            return false
+        const title = popup.view.titleField.text
+        const body = popup.view.bodyField.text
+        if (creatingNote)
+            return title !== "" || body !== ""
+        const original = NotesStore.note(editingUid)?.text ?? ""
+        const split = original.indexOf("\n")
+        return title !== (split < 0 ? original : original.slice(0, split))
+            || body !== (split < 0 ? "" : original.slice(split + 1))
     }
 
     implicitWidth: row.implicitWidth
@@ -610,12 +634,10 @@ Item {
         function onYChanged() { if (popup.visible) root.placePopup() }
     }
 
-    Connections {
-        target: popup
-        function onVisibleChanged() {
-            if (!popup.visible)
-                root.closeEditor()
-        }
+    Timer {
+        id: draftExpiry
+        interval: 10 * 60 * 1000
+        onTriggered: if (!popup.visible) root.closeEditor()
     }
 
     Row {
@@ -695,7 +717,8 @@ Item {
 
     MovableBackdropPopup {
         id: popup
-        dragHandle: headerTitle
+        readonly property NotesView view: contentLoader.item as NotesView
+        dragHandle: view?.heading ?? null
         property Layouts.PopupHoverPreview hoverPreview
         Component.onCompleted: Qt.callLater(() => {
             const watchingBar = root.bar as Layouts.PopupWatchingBar
@@ -716,7 +739,13 @@ Item {
         exit: NumberAnimation { target: popup; property: "reveal"; to: 0; duration: root.settings.popupCloseDuration; easing.type: Easing.InCubic }
         onHeightChanged: { if (visible) root.placePopup() }
         onVisibleChanged: {
-            if (!visible) {
+            if (visible) {
+                draftExpiry.stop()
+            } else {
+                if (root.hasDraft())
+                    draftExpiry.restart()
+                else
+                    root.closeEditor()
                 reveal = 0
                 root.pendingDeleteUid = ""
                 root.closeNoteMenus()
@@ -739,10 +768,20 @@ Item {
             scale: 0.95 + popup.reveal * 0.05
             transformOrigin: root.edge === "bottom" ? Item.Bottom : Item.Top
 
-            ColumnLayout {
-
+            Loader {
+                id: contentLoader
                 anchors.fill: parent
                 anchors.margins: panelStyle.margin
+                active: false
+                sourceComponent: NotesView {}
+            }
+
+            component NotesView: ColumnLayout {
+                readonly property alias heading: headerTitle
+                readonly property alias listView: notesList
+                readonly property alias gridView: notesGrid
+                readonly property alias titleField: titleEditor
+                readonly property alias bodyField: editor
                 spacing: panelStyle.gap
 
                 RowLayout {
@@ -944,7 +983,7 @@ Item {
                     cellHeight: panelStyle.gridCellHeight
                     bottomMargin: panelStyle.gap
                     boundsBehavior: Flickable.StopAtBounds
-                    model: NotesStore.notes
+                    model: !root.listMode ? NotesStore.notes : null
                     delegate: noteDelegate
                     onMovementStarted: root.closeNoteMenus()
                     ScrollBar.vertical: ThemedScrollBar { ink: root.settings.popupSecondaryTextColor }
@@ -960,7 +999,7 @@ Item {
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
                     bottomMargin: panelStyle.gap
-                    model: NotesStore.notes
+                    model: root.listMode ? NotesStore.notes : null
                     delegate: noteDelegate
                     onMovementStarted: root.closeNoteMenus()
                     section.property: "pinned"

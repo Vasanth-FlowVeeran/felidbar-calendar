@@ -41,7 +41,7 @@ For an installation managed by YASB, check for a newer version with `yasbc addon
 
 ## Make it yours
 
-**[Zoomies](https://github.com/amnweb/yasb-addons/tree/main/widgets/markox92/zoomies) by [markox92](https://github.com/markox92).** Click the animal next to Hardware Monitor to switch between a cat, dog, horse and parrot. Zoomies remembers your choice and speeds up as CPU usage rises. Move or hide it in **Settings → Widgets**.
+**[Zoomies](https://github.com/amnweb/yasb-addons/tree/main/widgets/markox92/zoomies) by [markox92](https://github.com/markox92).** Enable it in **Settings → Widgets**. Click the animal to switch between a cat, dog, horse and parrot. Zoomies remembers your choice and speeds up as CPU usage rises.
 
 New profiles start in English with Catppuccin Mocha, Lavender accents and a top bar in Pills mode. **Skip** keeps any choices you made. To reopen the guide, right-click an empty part of the bar and choose **Settings → Getting Started**.
 
@@ -51,7 +51,9 @@ New profiles start in English with Catppuccin Mocha, Lavender accents and a top 
 4. **Shortcuts** — customize hotkeys and the screen where launchers open.
 5. **General and system** — choose the language, screens and YASB update notifications.
 
-QuickLaunch starts on the left, with Weather and Clock in the center. Right-click the clock to expand the weekday. Bluetooth and Displays start disabled. Hardware Monitor shows CPU, GPU (when available) and RAM. Enable Drives or Network under **Widgets → Organize**.
+If you skip setup without making changes, Material You stays off and 18 widgets are enabled. QuickLaunch follows Control Center on the left. Bluetooth, Displays, Zoomies and Updates are optional under **Widgets → Organize**.
+
+Control Center starts with Ethernet, Bluetooth, Dark mode, Energy, Capture and Accessibility, plus audio controls and a player when media is available. Weather and Clock sit in the center. Right-click the clock to expand the weekday. Hardware Monitor shows CPU, GPU (when available) and RAM. Enable Drives or Network under **Widgets → Organize**.
 
 **Updates** checks Windows Update, Winget and Scoop automatically and appears only when updates are available. Installation is manual. Search Settings for **Winget** to change the check intervals.
 
@@ -68,6 +70,8 @@ Colors, language, format and pill links are saved directly. Changes to **edge, m
 Review this file, copy it over your active `config.yaml` and restart YASB **before the next YAML change**. Every export starts from the active file and replaces the previous export. Keep the block-style lists if editing by hand.
 
 ### Recovering a layout after an update
+
+Already on the December 18 build of v1? This revision keeps the same version number. Use the manual ZIP instructions above to get the fixes. Layout recovery also works for that earlier build.
 
 Felidbar saves the **applied** layout in `layout.json` in its data folder. When a newer version starts with the unmodified default YAML, it merges your primary bar’s edge, margins, screens (all or primary), update checks, widget positions and visibility with the new defaults. New widgets keep their shipped settings.
 

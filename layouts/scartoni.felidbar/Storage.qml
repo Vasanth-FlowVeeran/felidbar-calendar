@@ -35,7 +35,9 @@ QtObject {
         if (!profile)
             return
         recoveryReady = false
-        if (saved && (saved.version < version || saved.pending)) {
+        // The first v1 build shipped a different layout under the same catalog version.
+        const previousV1 = version === 1 && saved?.version === 1 && !saved.released
+        if (saved && (saved.version < version || saved.pending || previousV1)) {
             // Only replace a pristine installation, never a manually edited YAML.
             const template = FileStore.exists("layouts/defaults.yaml") ? "layouts/defaults.yaml" : "tools/config.yaml.in"
             if (!FileStore.exists(template))
@@ -57,7 +59,7 @@ QtObject {
                 }
             }
         }
-        const next = JSON.stringify({ schema: 1, version, pending: recoveryReady, profile })
+        const next = JSON.stringify({ schema: 1, version, released: manifest.released, pending: recoveryReady, profile })
         if (next !== raw && !FileStore.write(path, next))
             console.warn("Felidbar: could not save the layout profile")
     }

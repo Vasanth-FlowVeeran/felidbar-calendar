@@ -3,7 +3,8 @@ param(
     [Parameter(Mandatory)][string]$RequiredRoles,
     [ValidateSet('scheme-smart', 'scheme-tonal-spot', 'scheme-vibrant', 'scheme-expressive',
         'scheme-fidelity', 'scheme-monochrome')]
-    [string]$Scheme = 'scheme-tonal-spot'
+    [string]$Scheme = 'scheme-tonal-spot',
+    [switch]$Once
 )
 
 $ErrorActionPreference = 'Stop'
@@ -28,7 +29,8 @@ if (!$matugen) {
 
 $config = Join-Path $PSScriptRoot 'matugen.toml'
 $roles = $RequiredRoles.Split(',')
-Add-Type @'
+if (!$Once) {
+    Add-Type @'
 using System;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
@@ -39,6 +41,7 @@ public static class YasbWallpaperColors {
         SafeRegistryHandle key, bool subtree, uint filter, SafeWaitHandle signal, bool asynchronous);
 }
 '@
+}
 
 $desktop = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Control Panel\Desktop')
 $changed = [Threading.AutoResetEvent]::new($false)
@@ -48,7 +51,7 @@ $retryAt = $null
 $armed = $false
 try {
     while ($true) {
-        if (!$armed) {
+        if (!$Once -and !$armed) {
             # A retry timeout does not consume the outstanding registry notification.
             $code = [YasbWallpaperColors]::RegNotifyChangeKeyValue($desktop.Handle, $false, 4, $changed.SafeWaitHandle, $true)
             if ($code) { throw [ComponentModel.Win32Exception]::new($code) }
@@ -84,6 +87,7 @@ try {
                 Send-Result $result
             }
         }
+        if ($Once -and $null -eq $retryAt) { break }
         $timeout = if ($null -eq $retryAt) { -1 } else { [Math]::Max(0, $retryAt - $clock.ElapsedMilliseconds) }
         if ($changed.WaitOne([int]$timeout)) { $armed = $false }
     }

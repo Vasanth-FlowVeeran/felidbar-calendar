@@ -346,6 +346,7 @@ Item {
     readonly property bool listMode: TodoStore.listMode
     property string editingUid: ""
     property string editDraft: ""
+    onEditingUidChanged: if (editingUid === "") editDraft = ""
     readonly property bool boardVisible: pickingUid === ""
     readonly property bool taskOptionsVisible: !!(taskMenu?.visible || dueMenu?.visible || priorityMenu?.visible)
     property string pendingDeleteUid: ""
@@ -526,6 +527,7 @@ Item {
     }
 
     function togglePopup() {
+        contentLoader.active = true
         panelStyle.toggle(popup, root)
     }
 
@@ -806,9 +808,21 @@ Item {
 
     HoverHandler { id: triggerHover }
 
+    Timer {
+        id: draftExpiry
+        interval: 10 * 60 * 1000
+        onTriggered: {
+            if (popup.visible || !popup.view)
+                return
+            root.editingUid = ""
+            popup.view.quickField.clear()
+        }
+    }
+
     MovableBackdropPopup {
         id: popup
-        dragHandle: headerTitle
+        readonly property TasksView view: contentLoader.item as TasksView
+        dragHandle: view?.heading ?? null
         property Layouts.PopupHoverPreview hoverPreview
         Component.onCompleted: Qt.callLater(() => {
             hoverPreview = (root.bar as Layouts.PopupWatchingBar)?.watchPopup(popup, () => root.togglePopup(),
@@ -828,10 +842,18 @@ Item {
         exit: NumberAnimation { target: popup; property: "reveal"; to: 0; duration: root.settings.popupCloseDuration; easing.type: Easing.InCubic }
         onHeightChanged: { if (visible) root.placePopup() }
         onVisibleChanged: {
-            if (visible)
+            if (visible) {
+                draftExpiry.stop()
+                if (root.editingUid && !TodoStore.task(root.editingUid))
+                    root.editingUid = ""
                 return
+            }
             reveal = 0
-            root.editingUid = ""
+            const task = root.editingUid ? TodoStore.task(root.editingUid) : null
+            if (!task || task.text === root.editDraft)
+                root.editingUid = ""
+            if (root.editingUid || view?.quickField.length)
+                draftExpiry.restart()
             root.pickingUid = ""
             root.expandedUids = []
             root.dismissDelete()
@@ -853,10 +875,17 @@ Item {
             scale: 0.95 + popup.reveal * 0.05
             transformOrigin: root.edge === "bottom" ? Item.Bottom : Item.Top
 
-            ColumnLayout {
-
+            Loader {
+                id: contentLoader
                 anchors.fill: parent
                 anchors.margins: panelStyle.margin
+                active: false
+                sourceComponent: TasksView {}
+            }
+
+            component TasksView: ColumnLayout {
+                readonly property alias heading: headerTitle
+                readonly property alias quickField: quickTask
                 spacing: panelStyle.gap
 
                 RowLayout {
@@ -1170,7 +1199,7 @@ Item {
                 // Open tasks under a heading for each group
                 TaskList {
                     visible: root.boardVisible && root.listMode && tabs.currentIndex === 0
-                    model: TodoStore.openTasks
+                    model: root.listMode ? TodoStore.openTasks : null
                     emptyText: ColorSchemes.translate("tasks.youreAllCaughtUpAddA")
                     section.property: "section"
                     section.delegate: Item {
@@ -1215,7 +1244,7 @@ Item {
 
                 TaskList {
                     visible: root.boardVisible && root.listMode && tabs.currentIndex === 1
-                    model: TodoStore.doneTasks
+                    model: root.listMode ? TodoStore.doneTasks : null
                     emptyText: ColorSchemes.translate("tasks.completedTasksWillAppearHere")
                     section.property: "section"
                     header: CompletedHeader {
@@ -1238,7 +1267,7 @@ Item {
                     bottomMargin: panelStyle.gap
                     cellWidth: Math.floor((width - panelStyle.scrollGutter) / 2)
                     cellHeight: panelStyle.gridCellHeight
-                    model: completed ? TodoStore.doneTasks : TodoStore.openTasks
+                    model: root.listMode ? null : completed ? TodoStore.doneTasks : TodoStore.openTasks
                     delegate: taskRow
                     onModelChanged: positionViewAtBeginning()
                     onMovementStarted: root.closeTaskMenus()

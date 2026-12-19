@@ -41,7 +41,7 @@ Se instalou pelo YASB, procure uma versão mais recente com `yasbc addons update
 
 ## Personalização
 
-**[Zoomies](https://github.com/amnweb/yasb-addons/tree/main/widgets/markox92/zoomies), de [markox92](https://github.com/markox92).** Clique no animal ao lado do Monitor de hardware para alternar entre gato, cachorro, cavalo e papagaio. O Zoomies memoriza sua escolha e acelera conforme o uso da CPU aumenta. Para mover ou ocultar o widget, abra **Configurações → Widgets**.
+**[Zoomies](https://github.com/amnweb/yasb-addons/tree/main/widgets/markox92/zoomies), de [markox92](https://github.com/markox92).** Ative em **Configurações → Widgets**. Clique no animal para alternar entre gato, cachorro, cavalo e papagaio. O Zoomies memoriza sua escolha e acelera conforme o uso da CPU aumenta.
 
 Novos perfis começam em inglês, com Catppuccin Mocha, destaque Lavender e barra no topo em Pílulas. Selecione **Português (Brasil)** no guia inicial. **Pular** mantém as escolhas já feitas. Para reabrir o guia, clique com o botão direito em uma área vazia da barra e escolha **Configurações → Primeiros passos**.
 
@@ -51,7 +51,9 @@ Novos perfis começam em inglês, com Catppuccin Mocha, destaque Lavender e barr
 4. **Atalhos** — personalize as teclas e a tela de abertura do Iniciador rápido e da Galeria.
 5. **Geral e sistema** — escolha o idioma, as telas e os avisos de atualização do YASB.
 
-O Iniciador rápido começa à esquerda, com Clima e Relógio no centro. Clique com o botão direito no relógio para ver o dia da semana por extenso. Bluetooth e Monitores começam desativados. O Monitor de hardware exibe CPU, GPU (quando disponível) e RAM. Ative Discos ou Rede em **Widgets → Organizar**.
+Se você pular o guia sem fazer alterações, o Material You ficará desligado e 18 widgets estarão ativos. O Iniciador rápido fica logo após a Central de controle, à esquerda. Bluetooth, Monitores, Zoomies e Atualizações são opcionais em **Widgets → Organizar**.
+
+A Central de controle começa com Ethernet, Bluetooth, Modo escuro, Energia, Captura de tela e Acessibilidade, além dos controles de áudio e do player quando há mídia disponível. Clima e Relógio ficam no centro. Clique com o botão direito no relógio para ver o dia da semana por extenso. O Monitor de hardware exibe CPU, GPU (quando disponível) e RAM. Ative Discos ou Rede em **Widgets → Organizar**.
 
 **Atualizações** verifica Windows Update, Winget e Scoop automaticamente e só aparece quando há atualizações disponíveis. A instalação é manual. Busque **Winget** nas Configurações para ajustar os intervalos de verificação.
 
@@ -68,6 +70,8 @@ Cores, idioma, formato e elos das pílulas são salvos diretamente. Alterações
 Confira o arquivo, copie-o sobre o `config.yaml` ativo e reinicie o YASB **antes de outra alteração no YAML**. Cada exportação parte do arquivo ativo e substitui a exportação anterior. Se editar manualmente, preserve as listas em blocos e a indentação.
 
 ### Recuperar o layout após uma atualização
+
+Já instalou a v1 de 18 de dezembro? Esta revisão mantém o mesmo número. Use as instruções de instalação manual pelo ZIP acima para receber as correções. A recuperação de layout também funciona para a v1 anterior.
 
 A Felidbar salva o layout **aplicado** em `layout.json` na pasta de dados. Quando uma versão mais recente inicia com o YAML padrão intacto, ela combina as preferências da barra principal com os novos padrões: posição, margens, telas (todas ou principal), verificação de atualizações, ordem, setores e visibilidade dos widgets. Widgets novos mantêm os padrões da nova versão.
 

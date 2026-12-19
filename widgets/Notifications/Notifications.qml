@@ -24,8 +24,8 @@ Item {
         property bool hideEmpty: true
         property int previewWidth: 390
         property int previewTimeout: ColorSchemes.options.notificationPreviewTimeout
-        property int popupWidth: 364
-        property int popupHeight: 544
+        property int popupWidth: 360
+        property int popupHeight: 460
         // The bell on the bar, drawn in iconFont and the text colour, and the one while Do Not Disturb is on
         property string icon: "\ue7f5"
         property string doNotDisturbIcon: "\ue7f6"
@@ -48,7 +48,7 @@ Item {
         popupSmallFont.pixelSize: 12
         property font popupTitleFont
         popupTitleFont.family: theme.popup.font.family
-        popupTitleFont.pixelSize: 25
+        popupTitleFont.pixelSize: 22
         popupTitleFont.weight: Font.DemiBold
         // Each app's name over its notifications; each notification's title, age and attribution
         property font appNameFont
@@ -57,7 +57,7 @@ Item {
         appNameFont.weight: 600
         property font notificationTitleFont
         notificationTitleFont.family: theme.popup.font.family
-        notificationTitleFont.pixelSize: 13
+        notificationTitleFont.pixelSize: 14
         notificationTitleFont.weight: 600
         property font timeFont
         timeFont.family: theme.popup.font.family
@@ -97,13 +97,15 @@ Item {
 
     property real now: Date.now()
     readonly property var groups: {
+        if (!popup.visible)
+            return []
         const groups = []
         const byApp = new Map()
         for (const item of visibleItems) {
             const key = item.appId ? `id:${item.appId}` : `name:${item.appName}`
             let group = byApp.get(key)
             if (!group) {
-                group = { appId: item.appId, appName: item.appName, icon: item.icon, items: [] }
+                group = { key, appId: item.appId, appName: item.appName, icon: item.icon, items: [] }
                 byApp.set(key, group)
                 groups.push(group)
             }
@@ -292,6 +294,36 @@ Item {
         font: notifications.settings.popupFont
     }
 
+    // The layout owns the viewport. Decoding must never depend on Image.width.
+    component Attachment: Item {
+        id: viewport
+        required property string url
+        property bool hero: false
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        Layout.preferredWidth: 0
+        Layout.preferredHeight: hero ? 84 : 112
+        visible: picture.status === Image.Ready
+        clip: true
+
+        Image {
+            id: picture
+            anchors.centerIn: parent
+            source: popup.visible && viewport.url ? notifications.notificationImage(viewport.url) : ""
+            sourceSize: Qt.size(640, 360)
+            // Qt can decode to the larger ratio even for PreserveAspectFit. Fit the decoded bitmap here.
+            fillMode: Image.Stretch
+            readonly property real fitX: viewport.width / Math.max(1, implicitWidth)
+            readonly property real fitY: viewport.height / Math.max(1, implicitHeight)
+            readonly property real factor: viewport.hero
+                ? Math.min(Math.max(fitX, fitY), 3 * Math.min(fitX, fitY)) : Math.min(fitX, fitY)
+            width: implicitWidth * factor
+            height: implicitHeight * factor
+            asynchronous: true
+            cache: false
+        }
+    }
+
     component ActionButton: Button {
         id: action
 
@@ -299,7 +331,7 @@ Item {
         property bool destructive: false
         property bool dots: false
         property string symbol: ""
-        property int iconButtonSize: 34
+        property int iconButtonSize: 30
         readonly property bool iconOnly: dots || symbol !== ""
         readonly property color ink: destructive ? notifications.theme.colors.critical
             : selected ? notifications.theme.colors.textOnAccent : notifications.settings.popupTextColor
@@ -388,13 +420,35 @@ Item {
 
         property real reveal: 0
         property var pending: null
+        property var expanded: []
+        // One model row per visible notification, even for a single very large group.
+        readonly property var rows: {
+            const result = []
+            for (const group of notifications.groups) {
+                const open = expanded.includes(group.key)
+                const count = open ? group.items.length : 1
+                for (let i = 0; i < count; ++i)
+                    result.push({ group, item: group.items[i], first: i === 0, last: i === count - 1, open })
+            }
+            return result
+        }
+        function toggleGroup(key: string) {
+            pending = null
+            const opening = !expanded.includes(key)
+            expanded = opening ? expanded.concat([key]) : expanded.filter(k => k !== key)
+            Qt.callLater(() => {
+                const index = rows.findIndex(row => row.group.key === key)
+                if (visible && index >= 0)
+                    list.positionViewAtIndex(index, ListView.Beginning)
+            })
+        }
         property bool showMutedApps: false
         property string statusMessage: ""
         readonly property string preferenceMessage: notifications.mutedAppsPreference.failedState !== ""
             ? ColorSchemes.translate("notifications.couldNotSaveThePreference") : ""
         readonly property int itemCount: notifications.visibleItems.length
         readonly property real maxListHeight: Math.max(64, Math.min(notifications.settings.popupHeight,
-            notifications.Screen.desktopAvailableHeight - 44) - header.implicitHeight - nativeCenter.implicitHeight - 44)
+            notifications.Screen.desktopAvailableHeight - 40) - header.implicitHeight - nativeCenter.implicitHeight - 40)
 
         function showActions(entry: var, trigger: Item) {
             if (actions.visible) {
@@ -415,16 +469,14 @@ Item {
             if (!entry)
                 return
             pending = entry
-            if (entry.scope === "all")
-                list.contentY = 0
-            else
+            if (entry.scope !== "all")
                 Qt.callLater(() => {
                     if (pending !== entry || !entry.prompt?.visible)
                         return
                     const top = entry.prompt.mapToItem(list, 0, 0).y
                     const bottom = top + entry.prompt.height
                     if (bottom > list.height)
-                        list.contentY = Math.min(list.contentHeight - list.height, list.contentY + bottom - list.height)
+                        list.contentY = Math.min(list.originY + list.contentHeight - list.height, list.contentY + bottom - list.height)
                 })
         }
 
@@ -459,14 +511,14 @@ Item {
                 center.dismiss(entry.id)
         }
 
-        function openNotification(id: int) {
+        function openNotification(id: double) {
             center.activate(id)
             close()
         }
 
         title: ColorSchemes.translate("common.notifications")
         width: Math.min(notifications.settings.popupWidth, notifications.Screen.width - 16)
-        height: popupContent.implicitHeight + 28
+        height: popupContent.implicitHeight + 24
         anchor: notifications
         font: notifications.settings.popupFont
         theme: notifications.theme
@@ -477,10 +529,11 @@ Item {
             if (!visible) {
                 reveal = 0
                 actions.close()
+                actions.entry = null
+                expanded = []
                 pending = null
                 statusMessage = ""
                 showMutedApps = false
-                list.contentY = 0
             }
         }
 
@@ -581,8 +634,8 @@ Item {
                 }
 
                 PopupMenuItem {
-                    visible: actions.entry?.scope === "app"
-                    text: ColorSchemes.translate("notifications.manageInWindows")
+                    visible: actions.entry?.scope === "app" || actions.entry?.scope === "all"
+                    text: ColorSchemes.translate(actions.entry?.scope === "all" ? "notifications.notificationSettings" : "notifications.manageInWindows")
                     symbol: "\ue8b8"
                     onTriggered: popup.openSettings("ms-settings:notifications")
                 }
@@ -593,12 +646,12 @@ Item {
                     symbol: "\ue8ef"
                     onTriggered: {
                         popup.showMutedApps = !popup.showMutedApps
-                        list.contentY = 0
+                        Qt.callLater(() => list.positionViewAtBeginning())
                     }
                 }
 
                 PopupMenuItem {
-                    visible: actions.entry?.scope !== "all" || center.notifications.length > 0
+                    visible: actions.entry?.scope !== "all"
                     destructive: true
                     symbol: "\ue92e"
                     text: actions.entry?.scope === "item" ? ColorSchemes.translate("notifications.dismiss")
@@ -610,9 +663,9 @@ Item {
             ColumnLayout {
                 id: popupContent
 
-                x: 14
-                y: 14
-                width: parent.width - 28
+                x: 12
+                y: 12
+                width: parent.width - 24
                 spacing: 8
 
                 ColumnLayout {
@@ -625,36 +678,33 @@ Item {
                         Layout.leftMargin: 4
                         spacing: 4
 
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 1
-
-                            PopupText {
-                                id: panelHeading
-                                Layout.fillWidth: true
-                                text: ColorSchemes.translate("common.notifications")
-                                font: notifications.settings.popupTitleFont
-                                elide: Text.ElideRight
-                            }
-
-                            PopupText {
-                                Layout.fillWidth: true
-                                text: popup.itemCount === 0 ? ColorSchemes.translate("notifications.noVisibleNotifications")
-                                    : popup.itemCount === 1 ? ColorSchemes.translate("notifications.value1Notification")
-                                    : ColorSchemes.translate("notifications.count").arg(popup.itemCount)
-                                font: notifications.settings.popupSmallFont
-                                color: notifications.settings.popupSecondaryTextColor
-                                wrapMode: Text.Wrap
-                            }
+                        PopupText {
+                            id: panelHeading
+                            Layout.minimumWidth: 0
+                            text: ColorSchemes.translate("common.notifications")
+                            font: notifications.settings.popupTitleFont
+                            elide: Text.ElideRight
                         }
 
+                        Rectangle {
+                            implicitWidth: Math.max(22, total.implicitWidth + 10)
+                            implicitHeight: 20
+                            radius: 10
+                            color: notifications.theme.colors.accent
+                            PopupText {
+                                id: total
+                                anchors.centerIn: parent
+                                text: String(popup.itemCount)
+                                font: notifications.settings.popupSmallFont
+                                color: notifications.theme.colors.textOnAccent
+                            }
+                        }
+                        Item { Layout.fillWidth: true }
                         ActionButton {
-                            symbol: "\ue8b8"
-                            Accessible.name: ColorSchemes.translate("notifications.notificationSettings")
-                            ToolTip.visible: hovered
-                            ToolTip.delay: 600
-                            ToolTip.text: ColorSchemes.translate("notifications.notificationSettings")
-                            onClicked: popup.openSettings("ms-settings:notifications")
+                            visible: center.notifications.length > 0
+                            symbol: "\ue92e"
+                            Accessible.name: ColorSchemes.translate("common.clearAll")
+                            onClicked: popup.requestRemoval({ scope: "all" })
                         }
 
                         ActionButton {
@@ -675,7 +725,7 @@ Item {
 
                             Layout.fillWidth: true
                             Layout.minimumWidth: 0
-                            implicitHeight: 72
+                            implicitHeight: 38
                             leftPadding: 10
                             rightPadding: 10
                             topPadding: 0
@@ -693,7 +743,7 @@ Item {
 
                             indicator: Rectangle {
                                 x: dnd.width - dnd.rightPadding - width
-                                y: 8
+                                y: 9
                                 width: 36
                                 height: 20
                                 radius: height / 2
@@ -723,33 +773,13 @@ Item {
                                 border.color: dnd.ink
                             }
 
-                            contentItem: Item {
-                                ColumnLayout {
-                                    anchors.fill: parent
-                                    anchors.topMargin: 8
-                                    anchors.bottomMargin: 8
-                                    spacing: 2
-
-                                    Text {
-                                        text: "\ue7f6"
-                                        font.family: notifications.theme.popup.iconFont.family
-                                        font.pixelSize: 16
-                                        color: dnd.checked ? dnd.ink : notifications.theme.colors.accent
-                                    }
-                                    PopupText {
-                                        Layout.fillWidth: true
-                                        text: ColorSchemes.translate("notifications.doNotDisturb")
-                                        font: notifications.settings.notificationTitleFont
-                                        elide: Text.ElideRight
-                                        color: dnd.ink
-                                    }
-                                    PopupText {
-                                        Layout.fillWidth: true
-                                        text: !dnd.enabled ? ColorSchemes.translate("common.unavailable") : dnd.checked ? ColorSchemes.translate("common.enabled") : ColorSchemes.translate("common.disabled")
-                                        font: notifications.settings.popupSmallFont
-                                        color: dnd.checked ? dnd.ink : notifications.settings.popupSecondaryTextColor
-                                    }
-                                }
+                            contentItem: PopupText {
+                                rightPadding: 40
+                                verticalAlignment: Text.AlignVCenter
+                                text: ColorSchemes.translate("notifications.doNotDisturb")
+                                font: notifications.settings.appNameFont
+                                elide: Text.ElideRight
+                                color: dnd.ink
                             }
                             HoverHandler { enabled: dnd.enabled; cursorShape: Qt.PointingHandCursor }
                         }
@@ -759,7 +789,7 @@ Item {
 
                             Layout.fillWidth: true
                             Layout.minimumWidth: 0
-                            implicitHeight: 72
+                            implicitHeight: 38
                             leftPadding: 10
                             rightPadding: 10
                             topPadding: 0
@@ -775,43 +805,26 @@ Item {
                                 border.width: focusTile.visualFocus ? 1 : 0
                                 border.color: notifications.theme.colors.success
                             }
-                            contentItem: Item {
-                                ColumnLayout {
-                                    anchors.fill: parent
-                                    anchors.topMargin: 8
-                                    anchors.bottomMargin: 8
-                                    spacing: 2
-
-                                    RowLayout {
-                                        Layout.fillWidth: true
-
-                                        Text {
-                                            Layout.fillWidth: true
-                                            text: "\ue425"
-                                            font.family: notifications.theme.popup.iconFont.family
-                                            font.pixelSize: 16
-                                            color: notifications.theme.colors.success
-                                        }
-                                        Text {
-                                            text: "\ue89e"
-                                            font.family: notifications.theme.popup.iconFont.family
-                                            font.pixelSize: 14
-                                            color: notifications.settings.popupSecondaryTextColor
-                                        }
-                                    }
-                                    PopupText {
-                                        Layout.fillWidth: true
-                                        text: ColorSchemes.translate("notifications.focus")
-                                        font: notifications.settings.notificationTitleFont
-                                        elide: Text.ElideRight
-                                    }
-                                    PopupText {
-                                        Layout.fillWidth: true
-                                        text: ColorSchemes.translate("notifications.windowsSession")
-                                        elide: Text.ElideRight
-                                        font: notifications.settings.popupSmallFont
-                                        color: notifications.settings.popupSecondaryTextColor
-                                    }
+                            contentItem: RowLayout {
+                                spacing: 6
+                                Text {
+                                    text: "\ue425"
+                                    font.family: notifications.theme.popup.iconFont.family
+                                    font.pixelSize: 17
+                                    color: notifications.theme.colors.accent
+                                }
+                                PopupText {
+                                    Layout.fillWidth: true
+                                    Layout.minimumWidth: 0
+                                    text: ColorSchemes.translate("notifications.focus")
+                                    font: notifications.settings.appNameFont
+                                    elide: Text.ElideRight
+                                }
+                                Text {
+                                    text: "\ue89e"
+                                    font.family: notifications.theme.popup.iconFont.family
+                                    font.pixelSize: 15
+                                    color: notifications.settings.popupSecondaryTextColor
                                 }
                             }
                             HoverHandler { cursorShape: Qt.PointingHandCursor }
@@ -820,30 +833,74 @@ Item {
 
                     PopupText {
                         Layout.fillWidth: true
-                         visible: text !== ""
-                         text: popup.statusMessage || popup.preferenceMessage
+                        visible: text !== ""
+                        text: popup.statusMessage || popup.preferenceMessage
                         wrapMode: Text.Wrap
                         color: notifications.theme.colors.critical
                         font: notifications.settings.popupSmallFont
                     }
                 }
 
-                Flickable {
+                ListView {
                     id: list
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Math.min(feed.implicitHeight, popup.maxListHeight)
-                    contentHeight: feed.implicitHeight
-                    contentWidth: width
+                    Layout.minimumWidth: 0
+                    Layout.preferredHeight: popup.maxListHeight
+                    model: popup.rows
                     clip: true
-                    flickableDirection: Flickable.VerticalFlick
+                    spacing: 3
+                    cacheBuffer: 120
+                    currentIndex: -1
                     boundsBehavior: Flickable.StopAtBounds
-                    onContentYChanged: actions.close()
-                    ScrollBar.vertical: ThemedScrollBar { ink: notifications.settings.popupSecondaryTextColor }
+                    flickDeceleration: 1800
+                    onModelChanged: wheelMotion.stop()
+                    onMovementStarted: wheelMotion.stop()
+                    onContentYChanged: if (actions.visible) actions.close()
+                    ScrollBar.vertical: ThemedScrollBar {
+                        ink: notifications.settings.popupSecondaryTextColor
+                        onPressedChanged: if (pressed) wheelMotion.stop()
+                    }
 
-                    Column {
-                        id: feed
-                        width: list.width - (list.contentHeight > list.height + 0.5 ? 10 : 0)
-                        spacing: 9
+                    NumberAnimation {
+                        id: wheelMotion
+                        target: list
+                        property: "contentY"
+                        duration: 155
+                        easing.type: Easing.OutQuad
+                    }
+
+                    WheelHandler {
+                        acceptedDevices: PointerDevice.Mouse
+                        orientation: Qt.Vertical
+                        onWheel: event => {
+                            if (event.pixelDelta.y || !event.angleDelta.y) {
+                                wheelMotion.stop()
+                                event.accepted = false
+                                return
+                            }
+
+                            const start = list.originY
+                            const end = Math.max(start, start + list.contentHeight - list.height)
+                            const delta = -event.angleDelta.y / 120 * Application.styleHints.wheelScrollLines * 18
+                            const current = list.contentY
+                            // Accumulate wheel ticks, but reverse immediately when the direction changes.
+                            const base = wheelMotion.running && (wheelMotion.to - current) * delta > 0
+                                ? wheelMotion.to : current
+                            const next = Math.max(start, Math.min(end, base + delta))
+                            if (next === base)
+                                return
+                            wheelMotion.stop()
+                            list.cancelFlick()
+                            wheelMotion.from = current
+                            wheelMotion.to = next
+                            wheelMotion.start()
+                        }
+                    }
+
+                    header: Column {
+                        onHeightChanged: if (popup.visible && height > 0) Qt.callLater(() => list.positionViewAtBeginning())
+                        width: list.width - 6
+                        spacing: 8
 
                         Confirmation {
                             width: parent.width
@@ -955,279 +1012,290 @@ Item {
                                     text: ColorSchemes.translate("notifications.viewMutedApps")
                                     onClicked: {
                                         popup.showMutedApps = true
-                                        list.contentY = 0
+                                        Qt.callLater(() => list.positionViewAtBeginning())
                                     }
                                 }
                             }
                         }
 
-                        Repeater {
-                            model: notifications.groups
+                    }
 
-                            delegate: Column {
-                                id: group
-                                required property var modelData
-                                readonly property string appName: modelData.appName || ColorSchemes.translate("notifications.unknownApp")
-                                width: feed.width
-                                spacing: 4
+                    delegate: Column {
+                        id: group
+                        required property var modelData
+                        readonly property var appGroup: modelData.group
+                        readonly property string appName: appGroup.appName || ColorSchemes.translate("notifications.unknownApp")
+                        readonly property bool stacked: appGroup.items.length > 1 && !modelData.open
+                        width: list.width - 6
+                        spacing: 3
 
-                                RowLayout {
-                                    x: 4
-                                    width: parent.width - 8
-                                    spacing: 7
+                        RowLayout {
+                            visible: group.modelData.first
+                            x: 4
+                            width: parent.width - 8
+                            spacing: 7
 
-                                    Rectangle {
-                                        Layout.preferredWidth: 24
-                                        Layout.preferredHeight: 24
-                                        radius: 7
-                                        color: notifications.settings.popupCardColor
-                                        Accessible.ignored: true
+                            Rectangle {
+                                Layout.preferredWidth: 24
+                                Layout.preferredHeight: 24
+                                radius: 7
+                                color: notifications.settings.popupCardColor
+                                Accessible.ignored: true
 
-                                        Image {
-                                            id: appIcon
-                                            anchors.centerIn: parent
-                                            width: 18
-                                            height: 18
-                                            source: group.modelData.icon
-                                            sourceSize: Qt.size(24, 24)
-                                            fillMode: Image.PreserveAspectFit
-                                        }
+                                Image {
+                                    id: appIcon
+                                    anchors.centerIn: parent
+                                    width: 18
+                                    height: 18
+                                    source: group.appGroup.icon
+                                    sourceSize: Qt.size(24, 24)
+                                    fillMode: Image.Stretch
+                                }
 
-                                        Text {
-                                            anchors.centerIn: parent
-                                            visible: appIcon.status !== Image.Ready
-                                            text: "\ue5c3"
-                                            color: notifications.theme.colors.accent
-                                            font.family: notifications.theme.popup.iconFont.family
-                                            font.pixelSize: 15
-                                        }
+                                Text {
+                                    anchors.centerIn: parent
+                                    visible: appIcon.status !== Image.Ready
+                                    text: "\ue5c3"
+                                    color: notifications.theme.colors.accent
+                                    font.family: notifications.theme.popup.iconFont.family
+                                    font.pixelSize: 15
+                                }
+                            }
+
+                            PopupText {
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                text: group.appName
+                                elide: Text.ElideRight
+                                font: notifications.settings.appNameFont
+                            }
+
+                            Rectangle {
+                                visible: group.appGroup.items.length > 1
+                                implicitWidth: Math.max(22, groupCount.implicitWidth + 10)
+                                implicitHeight: 20
+                                radius: height / 2
+                                color: notifications.theme.colors.accent
+                                Accessible.role: Accessible.StaticText
+                                Accessible.name: groupCount.text === "1"
+                                    ? ColorSchemes.translate("notifications.value1Notification")
+                                    : ColorSchemes.translate("notifications.count").arg(groupCount.text)
+
+                                PopupText {
+                                    id: groupCount
+                                    anchors.centerIn: parent
+                                    text: String(group.appGroup.items.length)
+                                    font: notifications.settings.timeFont
+                                    color: notifications.theme.colors.textOnAccent
+                                    Accessible.ignored: true
+                                }
+                            }
+
+                            ActionButton {
+                                visible: group.appGroup.items.length > 1
+                                iconButtonSize: 30
+                                symbol: group.stacked ? "\ue5cf" : "\ue5ce"
+                                Accessible.name: ColorSchemes.translate(group.stacked ? "notifications.expand" : "notifications.collapse").arg(group.appName)
+                                onClicked: popup.toggleGroup(group.appGroup.key)
+                            }
+
+                            ActionButton {
+                                id: groupActions
+                                dots: true
+                                iconButtonSize: 28
+                                visible: group.appGroup.appId !== ""
+                                Accessible.name: ColorSchemes.translate("common.actionsFor").arg(group.appName)
+                                onClicked: popup.showActions({ scope: "app", id: group.appGroup.appId,
+                                    appId: group.appGroup.appId, appName: group.appName,
+                                    prompt: groupConfirmation }, groupActions)
+                            }
+                        }
+
+                        Confirmation {
+                            id: groupConfirmation
+                            width: parent.width
+                            visible: group.modelData.first && popup.pending?.scope === "app" && popup.pending.id === group.appGroup.appId
+                            message: ColorSchemes.translate("notifications.clearAllNotificationsFrom").arg(group.appName)
+                            confirmText: ColorSchemes.translate("common.clear")
+                        }
+
+                        Column {
+                            id: card
+                            readonly property var modelData: group.modelData.item
+                            readonly property string heading: modelData.title || group.appName
+                            width: group.width
+                            spacing: 4
+
+                            Rectangle {
+                                width: parent.width
+                                height: cardBody.implicitHeight + 14
+                                topLeftRadius: group.modelData.first ? 16 : 5
+                                topRightRadius: topLeftRadius
+                                bottomLeftRadius: group.modelData.last ? 16 : 5
+                                bottomRightRadius: bottomLeftRadius
+                                activeFocusOnTab: true
+                                color: cardPress.pressed ? notifications.theme.colors.controlPressed
+                                    : cardHover.hovered || activeFocus
+                                    || (actions.visible && actions.entry?.scope === "item" && actions.entry.id === card.modelData.id)
+                                    ? notifications.settings.popupHoverColor : notifications.settings.popupCardColor
+                                border.width: activeFocus ? 1 : 0
+                                border.color: notifications.theme.colors.accent
+                                Accessible.role: Accessible.Button
+                                Accessible.name: `${card.heading}. ${card.modelData.body}`
+                                Accessible.onPressAction: popup.openNotification(card.modelData.id)
+                                Keys.onReturnPressed: popup.openNotification(card.modelData.id)
+                                Keys.onSpacePressed: popup.openNotification(card.modelData.id)
+
+                                HoverHandler { id: cardHover }
+                                MouseArea {
+                                    id: cardPress
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: popup.openNotification(card.modelData.id)
+                                }
+
+                                ColumnLayout {
+                                    id: cardBody
+                                    x: 10
+                                    y: 7
+                                    width: parent.width - 20
+                                    spacing: 4
+
+                                    Attachment {
+                                        url: card.modelData.hero
+                                        hero: true
                                     }
 
-                                    PopupText {
+                                    RowLayout {
                                         Layout.fillWidth: true
-                                        Layout.minimumWidth: 0
-                                        text: group.appName
-                                        wrapMode: Text.Wrap
-                                        font: notifications.settings.appNameFont
-                                    }
+                                        spacing: 8
 
-                                    Rectangle {
-                                        implicitWidth: Math.max(22, groupCount.implicitWidth + 10)
-                                        implicitHeight: 20
-                                        radius: height / 2
-                                        color: notifications.theme.colors.accent
-                                        Accessible.role: Accessible.StaticText
-                                        Accessible.name: groupCount.text === "1"
-                                            ? ColorSchemes.translate("notifications.value1Notification")
-                                            : ColorSchemes.translate("notifications.count").arg(groupCount.text)
-
-                                        PopupText {
-                                            id: groupCount
-                                            anchors.centerIn: parent
-                                            text: String(group.modelData.items.length)
-                                            font: notifications.settings.timeFont
-                                            color: notifications.theme.colors.textOnAccent
+                                        Item {
+                                            Layout.preferredWidth: 30
+                                            Layout.preferredHeight: 30
+                                            Layout.topMargin: 2
+                                            Layout.alignment: Qt.AlignTop
+                                            visible: logo.status === Image.Ready
                                             Accessible.ignored: true
-                                        }
-                                    }
 
-                                    ActionButton {
-                                        id: groupActions
-                                        dots: true
-                                        iconButtonSize: 28
-                                        visible: group.modelData.appId !== ""
-                                        Accessible.name: ColorSchemes.translate("common.actionsFor").arg(group.appName)
-                                        onClicked: popup.showActions({ scope: "app", id: group.modelData.appId,
-                                            appId: group.modelData.appId, appName: group.appName,
-                                            prompt: groupConfirmation }, groupActions)
-                                    }
-                                }
-
-                                Confirmation {
-                                    id: groupConfirmation
-                                    width: parent.width
-                                    visible: popup.pending?.scope === "app" && popup.pending.id === group.modelData.appId
-                                    message: ColorSchemes.translate("notifications.clearAllNotificationsFrom").arg(group.appName)
-                                    confirmText: ColorSchemes.translate("common.clear")
-                                }
-
-                                Repeater {
-                                    model: group.modelData.items
-
-                                    delegate: Column {
-                                        id: card
-                                        required property int index
-                                        required property var modelData
-                                        readonly property string heading: modelData.title || group.appName
-                                        width: group.width
-                                        spacing: 4
-
-                                        Rectangle {
-                                            width: parent.width
-                                            height: cardBody.implicitHeight + 14
-                                            topLeftRadius: card.index === 0 ? 16 : 7
-                                            topRightRadius: topLeftRadius
-                                            bottomLeftRadius: card.index === group.modelData.items.length - 1 ? 16 : 7
-                                            bottomRightRadius: bottomLeftRadius
-                                            activeFocusOnTab: true
-                                            color: cardPress.pressed ? notifications.theme.colors.controlPressed
-                                                : cardHover.hovered || activeFocus
-                                                || (actions.visible && actions.entry?.scope === "item" && actions.entry.id === card.modelData.id)
-                                                ? notifications.settings.popupHoverColor : notifications.settings.popupCardColor
-                                            border.width: activeFocus ? 1 : 0
-                                            border.color: notifications.theme.colors.accent
-                                            Accessible.role: Accessible.Button
-                                            Accessible.name: `${card.heading}. ${card.modelData.body}`
-                                            Accessible.onPressAction: popup.openNotification(card.modelData.id)
-                                            Keys.onReturnPressed: popup.openNotification(card.modelData.id)
-                                            Keys.onSpacePressed: popup.openNotification(card.modelData.id)
-
-                                            HoverHandler { id: cardHover }
-                                            MouseArea {
-                                                id: cardPress
+                                            Image {
+                                                id: logo
                                                 anchors.fill: parent
-                                                cursorShape: Qt.PointingHandCursor
-                                                onClicked: popup.openNotification(card.modelData.id)
+                                                visible: !card.modelData.logoCircle
+                                                source: notifications.notificationImage(card.modelData.logo)
+                                                sourceSize: Qt.size(72, 72)
+                                                fillMode: Image.Stretch
+                                                asynchronous: true
                                             }
-
-                                            ColumnLayout {
-                                                id: cardBody
-                                                x: 10
-                                                y: 7
-                                                width: parent.width - 20
-                                                spacing: 4
-
-                                                Image {
-                                                    Layout.fillWidth: true
-                                                    Layout.preferredHeight: Math.round(width / 2)
-                                                    visible: status === Image.Ready
-                                                    source: notifications.notificationImage(card.modelData.hero)
-                                                    sourceSize.width: width * 2
-                                                    fillMode: Image.PreserveAspectCrop
-                                                    asynchronous: true
-                                                    clip: true
-                                                }
-
-                                                RowLayout {
-                                                    Layout.fillWidth: true
-                                                    spacing: 8
-
-                                                    Item {
-                                                        Layout.preferredWidth: 30
-                                                        Layout.preferredHeight: 30
-                                                        Layout.topMargin: 2
-                                                        Layout.alignment: Qt.AlignTop
-                                                        visible: logo.status === Image.Ready
-                                                        Accessible.ignored: true
-
-                                                        Image {
-                                                            id: logo
-                                                            anchors.fill: parent
-                                                            visible: !card.modelData.logoCircle
-                                                            source: notifications.notificationImage(card.modelData.logo)
-                                                            sourceSize: Qt.size(72, 72)
-                                                            fillMode: Image.PreserveAspectCrop
-                                                            asynchronous: true
-                                                        }
-                                                        MultiEffect {
-                                                            anchors.fill: parent
-                                                            visible: card.modelData.logoCircle
-                                                            source: logo
-                                                            maskEnabled: true
-                                                            maskSource: circle
-                                                        }
-                                                        Rectangle {
-                                                            id: circle
-                                                            anchors.fill: parent
-                                                            radius: width / 2
-                                                            visible: false
-                                                            layer.enabled: true
-                                                        }
-                                                    }
-
-                                                    ColumnLayout {
-                                                        Layout.fillWidth: true
-                                                        Layout.minimumWidth: 0
-                                                        spacing: 2
-
-                                                        RowLayout {
-                                                            Layout.fillWidth: true
-                                                            spacing: 5
-
-                                                            PopupText {
-                                                                Layout.fillWidth: true
-                                                                Layout.minimumWidth: 0
-                                                                Layout.alignment: Qt.AlignTop
-                                                                Layout.topMargin: 4
-                                                                text: card.heading
-                                                                wrapMode: Text.Wrap
-                                                                font: notifications.settings.notificationTitleFont
-                                                            }
-
-                                                            PopupText {
-                                                                Layout.alignment: Qt.AlignTop
-                                                                Layout.topMargin: 5
-                                                                text: notifications.age(card.modelData.time, notifications.now)
-                                                                color: notifications.settings.popupSecondaryTextColor
-                                                                font: notifications.settings.timeFont
-                                                            }
-
-                                                            ActionButton {
-                                                                id: itemActions
-                                                                Layout.alignment: Qt.AlignTop
-                                                                dots: true
-                                                                iconButtonSize: 26
-                                                                Accessible.name: ColorSchemes.translate("notifications.actionsForNotification").arg(card.heading)
-                                                                onClicked: popup.showActions({ scope: "item", id: card.modelData.id,
-                                                                    appId: group.modelData.appId, appName: group.appName,
-                                                                    prompt: itemConfirmation }, itemActions)
-                                                            }
-                                                        }
-
-                                                        PopupText {
-                                                            Layout.fillWidth: true
-                                                            Layout.minimumWidth: 0
-                                                            visible: text !== ""
-                                                            text: card.modelData.body
-                                                            color: notifications.settings.popupSecondaryTextColor
-                                                            font: notifications.settings.popupSmallFont
-                                                            wrapMode: Text.Wrap
-                                                        }
-
-                                                        PopupText {
-                                                            Layout.fillWidth: true
-                                                            Layout.minimumWidth: 0
-                                                            visible: text !== ""
-                                                            text: card.modelData.attribution
-                                                            color: notifications.settings.popupSecondaryTextColor
-                                                            font: notifications.settings.attributionFont
-                                                            wrapMode: Text.Wrap
-                                                        }
-                                                    }
-                                                }
-
-                                                Image {
-                                                    Layout.fillWidth: true
-                                                    Layout.preferredHeight: Math.min(160, implicitHeight * width / Math.max(1, implicitWidth))
-                                                    visible: status === Image.Ready
-                                                    source: notifications.notificationImage(card.modelData.image)
-                                                    sourceSize.width: width * 2
-                                                    fillMode: Image.PreserveAspectFit
-                                                    horizontalAlignment: Image.AlignLeft
-                                                    asynchronous: true
-                                                }
+                                            MultiEffect {
+                                                anchors.fill: parent
+                                                visible: card.modelData.logoCircle
+                                                source: logo
+                                                maskEnabled: true
+                                                maskSource: circle
+                                            }
+                                            Rectangle {
+                                                id: circle
+                                                anchors.fill: parent
+                                                radius: width / 2
+                                                visible: false
+                                                layer.enabled: true
                                             }
                                         }
 
-                                        Confirmation {
-                                            id: itemConfirmation
-                                            width: parent.width
-                                            visible: popup.pending?.scope === "item" && popup.pending.id === card.modelData.id
-                                            message: ColorSchemes.translate("notifications.dismissConfirmation").arg(card.heading)
-                                            confirmText: ColorSchemes.translate("notifications.dismiss")
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            Layout.minimumWidth: 0
+                                            spacing: 2
+
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 5
+
+                                                PopupText {
+                                                    Layout.fillWidth: true
+                                                    Layout.minimumWidth: 0
+                                                    Layout.alignment: Qt.AlignTop
+                                                    Layout.topMargin: 4
+                                                    text: card.heading
+                                                    wrapMode: Text.Wrap
+                                                    font: notifications.settings.notificationTitleFont
+                                                }
+
+                                                PopupText {
+                                                    Layout.alignment: Qt.AlignTop
+                                                    Layout.topMargin: 5
+                                                    text: notifications.age(card.modelData.time, notifications.now)
+                                                    color: notifications.settings.popupSecondaryTextColor
+                                                    font: notifications.settings.timeFont
+                                                }
+
+                                                ActionButton {
+                                                    id: itemActions
+                                                    Layout.alignment: Qt.AlignTop
+                                                    dots: true
+                                                    iconButtonSize: 26
+                                                    Accessible.name: ColorSchemes.translate("notifications.actionsForNotification").arg(card.heading)
+                                                    onClicked: popup.showActions({ scope: "item", id: card.modelData.id,
+                                                        appId: group.appGroup.appId, appName: group.appName,
+                                                        prompt: itemConfirmation }, itemActions)
+                                                }
+                                            }
+
+                                            PopupText {
+                                                Layout.fillWidth: true
+                                                Layout.minimumWidth: 0
+                                                visible: text !== ""
+                                                text: card.modelData.body
+                                                color: notifications.settings.popupSecondaryTextColor
+                                                font: notifications.settings.popupSmallFont
+                                                wrapMode: Text.Wrap
+                                            }
+
+                                            PopupText {
+                                                Layout.fillWidth: true
+                                                Layout.minimumWidth: 0
+                                                visible: text !== ""
+                                                text: card.modelData.attribution
+                                                color: notifications.settings.popupSecondaryTextColor
+                                                font: notifications.settings.attributionFont
+                                                wrapMode: Text.Wrap
+                                            }
                                         }
                                     }
+
+                                    Attachment { url: card.modelData.image }
                                 }
+                            }
+
+                            Confirmation {
+                                id: itemConfirmation
+                                width: parent.width
+                                visible: popup.pending?.scope === "item" && popup.pending.id === card.modelData.id
+                                message: ColorSchemes.translate("notifications.dismissConfirmation").arg(card.heading)
+                                confirmText: ColorSchemes.translate("notifications.dismiss")
+                            }
+                        }
+
+                        Item {
+                            width: parent.width
+                            height: group.stacked ? 13 : group.modelData.last ? 5 : 0
+                            visible: group.modelData.last
+                            Rectangle {
+                                visible: group.stacked
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                width: parent.width - 32
+                                height: 7
+                                radius: 4
+                                color: notifications.settings.popupCardColor
+                            }
+                            Rectangle {
+                                visible: group.stacked
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                width: parent.width - 16
+                                height: 4
+                                radius: 2
+                                color: Qt.tint(notifications.settings.popupCardColor, Qt.alpha(notifications.theme.colors.accent, 0.2))
                             }
                         }
                     }
@@ -1235,6 +1303,7 @@ Item {
 
                 ActionButton {
                     id: nativeCenter
+                    selected: true
                     Layout.fillWidth: true
                     text: ColorSchemes.translate("notifications.windowsNotificationCenter")
                     contentItem: RowLayout {
@@ -1244,7 +1313,7 @@ Item {
                             text: "\ue7f5"
                             font.family: notifications.theme.popup.iconFont.family
                             font.pixelSize: 17
-                            color: notifications.theme.colors.accent
+                            color: nativeCenter.ink
                             Accessible.ignored: true
                         }
                         PopupText {

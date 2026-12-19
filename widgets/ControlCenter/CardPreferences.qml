@@ -5,11 +5,9 @@ import "../../components/Preferences" as Preferences
 import "../../layouts/scartoni.felidbar" as Addon
 
 QtObject {
-    readonly property var standardTiles: ["wifi", "bluetooth", "darkMode", "energy", "focus", "nightLight",
-        "projection", "capture", "ethernet"]
-    readonly property var extraTiles: ["airplane", "hotspot", "vpn", "nearbySharing",
-        "batterySaver", "hdr", "refreshRate", "location", "gameMode",
-        "accessibility"]
+    readonly property var standardTiles: ["ethernet", "bluetooth", "darkMode", "energy", "capture", "accessibility"]
+    readonly property var extraTiles: ["nightLight", "refreshRate", "focus", "wifi", "projection",
+        "airplane", "hotspot", "vpn", "nearbySharing", "batterySaver", "hdr", "location", "gameMode"]
     readonly property var panels: ["audio", "media"]
     readonly property var defaults: [...standardTiles, ...extraTiles, ...panels]
     readonly property int tileLimit: 10
@@ -53,7 +51,7 @@ QtObject {
         for (const id of defaults) {
             if (!seen.has(id)) {
                 const tile = !panels.includes(id)
-                const shown = !tile || (id !== "focus" && standardTiles.includes(id) && tileCount < tileLimit)
+                const shown = !tile || (standardTiles.includes(id) && tileCount < tileLimit)
                 result.push({ id: id, shown: shown })
                 if (tile && shown)
                     tileCount++

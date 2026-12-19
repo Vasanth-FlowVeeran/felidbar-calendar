@@ -155,6 +155,7 @@ Label {
         reminderStore.load()
         calendar.remindersExpanded = false
         calendar.holidaysExpanded = false
+        calendar.daysActive = true
         calendarScroll.contentY = 0
         placePopup()
         calendar.open()
@@ -588,6 +589,7 @@ Label {
         readonly property int leadingDays: (new Date(year, month, 1, 12).getDay() - locale.firstDayOfWeek + 7) % 7
         readonly property int monthDays: new Date(year, month + 1, 0, 12).getDate()
         readonly property int weekCount: Math.ceil((leadingDays + monthDays) / 7)
+        property bool daysActive: false
         readonly property var monthHolidays: Holidays.forMonth(year, month, clock.settings.holidayRegion)
         readonly property var selectedHoliday: Holidays.onDate(selected, clock.settings.holidayRegion)
         readonly property string selectedMoonPhase: MoonPhase.forDate(selected)
@@ -724,6 +726,7 @@ Label {
                 reminderMenu.close()
                 pendingRemoval = null
                 closeReminderEditor()
+                daysActive = false
             }
         }
         onHeightChanged: { if (visible) clock.placePopup() }
@@ -953,7 +956,7 @@ Label {
                                 rowSpacing: 2
 
                                 Repeater {
-                                    model: calendar.weekCount * 7
+                                    model: calendar.daysActive ? calendar.weekCount * 7 : 0
 
                                     delegate: DayButton {
                                         date: new Date(calendar.year, calendar.month, index + 1 - calendar.leadingDays, 12)

@@ -637,7 +637,7 @@ Item {
                         spacing: 3
 
                         Repeater {
-                            model: audio.devices
+                            model: popup.visible && popup.devicesOpen ? audio.devices : []
 
                             delegate: VolumeButton {
                                 required property var modelData
@@ -715,7 +715,7 @@ Item {
                             spacing: 4
 
                             Repeater {
-                                model: audio.apps
+                                model: popup.visible && popup.appsOpen && volume.settings.showApps ? audio.apps : []
 
                                 delegate: Rectangle {
                                     id: app

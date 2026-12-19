@@ -23,7 +23,7 @@ PopupWindow {
     required property int timeout
     required property real gap
     required property var formatAge
-    signal notificationActivated(notificationId: int)
+    signal notificationActivated(notificationId: double)
 
     readonly property real loadedAt: Date.now()
     readonly property int margin: 8
@@ -133,6 +133,16 @@ PopupWindow {
 
     ListModel { id: stackModel }
 
+    component PreviewIcon: Image {
+        anchors.centerIn: parent
+        sourceSize: Qt.size(48, 48)
+        // Bound the decode first, then fit the bitmap inside the avatar.
+        fillMode: Image.Stretch
+        readonly property real factor: Math.max(0, parent.width - 16) / Math.max(1, implicitWidth, implicitHeight)
+        width: implicitWidth * factor
+        height: implicitHeight * factor
+    }
+
     component PreviewText: Text {
         font.family: previews.theme.popup.font.family
         textFormat: Text.PlainText
@@ -159,7 +169,7 @@ PopupWindow {
                 id: card
 
                 required property int index
-                required property int notificationId
+                required property double notificationId
                 required property string appId
                 required property string appName
                 required property string heading
@@ -306,26 +316,17 @@ PopupWindow {
                         font.pixelSize: 21
                     }
 
-                    Image {
+                    PreviewIcon {
                         id: senderIcon
-
-                        anchors.fill: parent
-                        anchors.margins: 8
                         visible: status === Image.Ready
                         // The legacy Windows Security sender resolves to a blank shell icon.
                         source: card.windowsSecurityToast ? "" : card.appIcon
-                        sourceSize: Qt.size(48, 48)
-                        fillMode: Image.PreserveAspectFit
                     }
 
-                    Image {
+                    PreviewIcon {
                         id: notificationLogo
-
-                        anchors.fill: senderIcon
                         visible: status === Image.Ready && !senderIcon.visible
                         source: senderIcon.status === Image.Ready ? "" : card.toastLogo
-                        sourceSize: Qt.size(48, 48)
-                        fillMode: Image.PreserveAspectFit
                         asynchronous: true
                     }
                 }

@@ -81,6 +81,8 @@ Item {
     readonly property var indicatorTitles: HardwareInventory.indicatorTitles
     readonly property var shownIndicators: IndicatorPreferences.visibleKeys(indicatorLayout, gpu.available)
     readonly property bool watchBarCpuTemperature: visible && cpuTemperatureMode && shownIndicators.includes("cpu")
+    readonly property bool watchDisks: (visible && shownIndicators.includes("disk"))
+        || (popup.visible && (popup.isOverview || popup.page === "disks"))
     readonly property bool shareSensors: settings.lhmUrl === driveSettings.lhmUrl
     readonly property var diskReport: DriveLogic.evaluate(
         DriveLogic.join(HardwareInventory.windowsDisks, diskSensors), driveSettings, ColorSchemes.translate)
@@ -145,6 +147,7 @@ Item {
         HardwareInventory.detach(hardware)
         diskSensorsReader.cancel()
         cpuSensorsReader.cancel()
+        gpuReader.cancel()
         popup.hide()
     }
 
@@ -292,8 +295,11 @@ Item {
     LhmReader {
         id: diskSensorsReader
         endpoint: hardware.driveSettings.lhmUrl
-        polling: hardware.visible && endpoint !== ""
-        interval: popup.visible ? hardware.diskRefresh : hardware.driveSettings.updateInterval
+        // CPU tooltips can request a single reading even when periodic polling is off.
+        active: endpoint !== ""
+        polling: hardware.watchDisks || (popup.visible && popup.page !== "network")
+            || (hardware.shareSensors && hardware.watchBarCpuTemperature)
+        interval: hardware.diskPollInterval
         timeout: 4000
         onSample: tree => hardware.acceptDiskSensors(tree)
     }
@@ -319,11 +325,69 @@ Item {
         }
     }
 
-    GpuMonitor {
+    QtObject {
         id: gpu
-        gpuIndex: hardware.settings.gpuIndex
-        updateInterval: hardware.preferences.interval || 2000
-        onDataChanged: hardware.gpuHistory = [...hardware.gpuHistory, data.utilization].slice(-60)
+        property var sample: null
+        property var capacity: null
+        readonly property GpuMonitor monitor: nativeGpu.item as GpuMonitor
+        readonly property bool available: !!monitor?.available || (!nativeGpu.active && !!capacity)
+        readonly property var data: monitor?.available ? monitor.data
+            : !nativeGpu.active && capacity && sample ? sample : ({ temp: 0, mem_used: 0, utilization: 0 })
+        onDataChanged: if (data.name)
+            hardware.gpuHistory = [...hardware.gpuHistory, data.utilization].slice(-60)
+    }
+
+    Process {
+        id: capacityReader
+        // LHM has live D3D counters but only DXGI reports the shared memory limit.
+        command: [HardwareInventory.powershell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+            "-File", FileStore.resolve(Qt.resolvedUrl("GpuCapacity.ps1").toString())]
+        // PowerShell and DXGI can take longer during Windows sign-in.
+        timeout: 15000
+        encoding: "utf-8"
+        onFailed: nativeGpu.active = true
+        onFinished: {
+            try {
+                const result = JSON.parse(output)
+                if (nativeGpu.active || result.name !== gpu.sample?.name || !(result.mem_shared_total > 0)) {
+                    nativeGpu.active = true
+                    return
+                }
+                gpu.sample = Object.assign({}, gpu.sample, { mem_shared_total: result.mem_shared_total })
+                gpu.capacity = result
+            } catch (error) {
+                nativeGpu.active = true
+            }
+        }
+    }
+
+    Loader {
+        id: nativeGpu
+        active: hardware.settings.gpuIndex !== 0 || hardware.settings.lhmUrl !== "http://localhost:8085/data.json"
+        sourceComponent: GpuMonitor {
+            gpuIndex: hardware.settings.gpuIndex
+            updateInterval: hardware.preferences.interval || 2000
+        }
+    }
+
+    LhmReader {
+        id: gpuReader
+        endpoint: hardware.settings.lhmUrl
+        polling: !nativeGpu.active
+        interval: hardware.preferences.interval || 2000
+        timeout: 1800
+        onSample: tree => {
+            // A live QML reload can retain the previous Sensors.js library until restart.
+            const reading = typeof Sensors.gpuSample === "function" ? Sensors.gpuSample(tree) : null
+            if (!reading || (gpu.capacity && gpu.capacity.name !== reading.name)) {
+                nativeGpu.active = true
+                return
+            }
+            reading.mem_shared_total = gpu.capacity?.mem_shared_total ?? 0
+            gpu.sample = reading
+            if (!gpu.capacity && !capacityReader.running)
+                capacityReader.run()
+        }
     }
 
     NetworkTrafficMonitor {
@@ -890,7 +954,8 @@ Item {
         onPageChanged: viewport.contentY = 0
         onVisibleChanged: {
             if (visible) {
-                HardwareInventory.refreshDisks()
+                if (hardware.watchDisks)
+                    HardwareInventory.refreshDisks()
                 HardwareInventory.readCpuName()
                 if (hardware.shareSensors)
                     diskSensorsReader.read()
@@ -981,9 +1046,15 @@ Item {
                         width: Math.max(0, viewport.width - 7)
                         spacing: 7
 
-                        ColumnLayout {
-                            visible: popup.page === "overview"
+                        Loader {
+                            id: overviewLoader
+                            active: popup.visible && popup.isOverview
+                            visible: active
                             Layout.fillWidth: true
+                            sourceComponent: Overview {}
+                        }
+
+                        component Overview: ColumnLayout {
                             spacing: 8
 
                             GridLayout {

@@ -797,8 +797,8 @@ Item {
         gameMode: nativeTile("gameMode", "\ue338", windowsDetail, "gaming-gamemode", false),
         accessibility: { title: tr("accessibility"), glyph: "\ue92c", detail: tr("accessibilityTools"),
             drillDown: true, action: keyboardFocus => popup.openPage("accessibility", keyboardFocus) },
-        audio: { title: tr("audioLevels"), component: audioCard },
-        media: { title: tr("mediaCard"), component: mediaCard }
+        audio: { title: tr("audioLevels") },
+        media: { title: tr("mediaCard") }
     })
     readonly property bool ethernetLinked: network.primary.kind === "ethernet"
     readonly property var visibleCards: CardPreferences.cards.filter(card => card.shown
@@ -865,6 +865,7 @@ Item {
                 || !mainScreen || !center.Window.window?.visible)
             return
         Displays.DisplaysState.shownDeadline = pending.deadline
+        contentLoader.active = true
         popup.openPage("projection", false)
         placePopup()
         popup.open()
@@ -942,6 +943,7 @@ Item {
             popup.close()
             return
         }
+        contentLoader.active = true
         session.refresh()
         refreshModesPending = true
         if (!PowerPlans.loading)
@@ -1241,7 +1243,8 @@ Item {
 
     MovableBackdropPopup {
         id: popup
-        dragHandle: panelHeading
+        readonly property ControlView view: contentLoader.item as ControlView
+        dragHandle: view?.heading ?? null
 
         property Layouts.PopupHoverPreview hoverPreview
         property real reveal: 0
@@ -1282,7 +1285,7 @@ Item {
                 controlsHeight = height
             page = next
             if (!mainPage)
-                pageBack.forceActiveFocus(keyboardFocus ? Qt.TabFocusReason : Qt.OtherFocusReason)
+                view?.backButton.forceActiveFocus(keyboardFocus ? Qt.TabFocusReason : Qt.OtherFocusReason)
             if (next === "projection" && Displays.DisplaysState.pending === null)
                 Displays.DisplaysState.refresh()
             if (displayPage && !Displays.DisplaysState.busy)
@@ -1292,7 +1295,10 @@ Item {
         }
 
         function revealControl(control: Item) {
-            const top = control.mapToItem(popupContent, 0, 0).y
+            const scroll = view
+            if (!scroll)
+                return
+            const top = control.mapToItem(scroll.contentItem, 0, 0).y
             if (top < scroll.contentY)
                 scroll.contentY = top
             else if (top + control.height > scroll.contentY + scroll.height)
@@ -1304,7 +1310,7 @@ Item {
         title: ColorSchemes.translate("controlCenter.controlCenter")
         pinned: center.pairing.active && center.pairing.owner === center
         width: Math.min(center.settings.popupWidth, center.Screen.width - 16)
-        height: Math.min(page === "customize" && controlsHeight > 0 ? controlsHeight : popupContent.implicitHeight + 28,
+        height: Math.min(page === "customize" && controlsHeight > 0 ? controlsHeight : (view?.contentHeight ?? 0) + 28,
             Math.max(1, bottomBound - topBound))
         anchor: center
         font: center.settings.popupFont
@@ -1316,7 +1322,8 @@ Item {
             closeMenus()
             tileLimitRejected = false
             nativeLaunchFailed = false
-            scroll.contentY = 0
+            if (view)
+                view.contentY = 0
         }
         onShowBluetoothChanged: {
             if (!showBluetooth && center.pairing.owner === center)
@@ -1344,7 +1351,8 @@ Item {
                 closeMenus()
                 nativeLaunchFailed = false
                 page = "controls"
-                scroll.contentY = 0
+                if (view)
+                    view.contentY = 0
             }
         }
 
@@ -1361,11 +1369,26 @@ Item {
             transformOrigin: center.edge === "bottom" ? Item.Bottom : Item.Top
             HoverHandler { id: panelHover }
 
-            Flickable {
-                id: scroll
-
+            Loader {
+                id: contentLoader
                 anchors.fill: parent
                 anchors.margins: 14
+                active: false
+                sourceComponent: ControlView {}
+            }
+
+            // Keep the view through the exit animation and quick reopenings.
+            Timer {
+                interval: 3000
+                running: contentLoader.active && !popup.visible
+                onTriggered: contentLoader.active = false
+            }
+
+            component ControlView: Flickable {
+                id: scroll
+                readonly property alias heading: panelHeading
+                readonly property alias backButton: pageBack
+
                 contentWidth: width
                 contentHeight: popupContent.implicitHeight
                 flickableDirection: Flickable.VerticalFlick
@@ -1515,7 +1538,7 @@ Item {
                             delegate: Loader {
                                 required property var modelData
                                 Layout.fillWidth: true
-                                sourceComponent: center.cards[modelData.id].component
+                                sourceComponent: modelData.id === "audio" ? audioCard : mediaCard
                             }
                         }
                         Component {
@@ -2096,7 +2119,7 @@ Item {
                         visible: popup.page === "focus"
                         spacing: 5
                         Repeater {
-                            model: center.focusModes
+                            model: popup.page === "focus" ? center.focusModes : []
                             delegate: DetailRow {
                                 required property var modelData
                                 text: modelData.label
@@ -2151,7 +2174,7 @@ Item {
                             text: Displays.DisplaysState.state ? center.tr("projectNeedsDisplay") : ColorSchemes.translate("displays.reading")
                         }
                         Repeater {
-                            model: center.projectionModes
+                            model: popup.page === "projection" ? center.projectionModes : []
                             delegate: DetailRow {
                                 required property var modelData
                                 text: modelData.label
@@ -2695,7 +2718,7 @@ Item {
             PanelMenu {
                 id: screenMenu
                 Instantiator {
-                    model: center.brightnessTargets
+                    model: popup.visible ? center.brightnessTargets : []
                     delegate: MenuOption {
                         required property var modelData
                         text: modelData?.name ?? ""
@@ -2710,7 +2733,7 @@ Item {
             PanelMenu {
                 id: speakerMenu
                 Instantiator {
-                    model: speakers.devices
+                    model: popup.visible ? speakers.devices : []
                     delegate: MenuOption {
                         required property var modelData
                         text: modelData.name
@@ -2735,7 +2758,7 @@ Item {
             PanelMenu {
                 id: microphoneMenu
                 Instantiator {
-                    model: microphone.devices
+                    model: popup.visible ? microphone.devices : []
                     delegate: MenuOption {
                         required property var modelData
                         text: modelData.name

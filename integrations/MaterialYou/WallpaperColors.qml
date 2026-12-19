@@ -7,6 +7,8 @@ QtObject {
     required property bool enabled
     required property string scheme
     property string runningScheme: ""
+    property bool fallback: false
+    property bool pending: false
     property var palettes: null
     property string status: "loading"
 
@@ -20,20 +22,49 @@ QtObject {
     })
 
     onEnabledChanged: Qt.callLater(sync)
-    onSchemeChanged: Qt.callLater(sync)
+    onSchemeChanged: if (enabled && runningScheme !== "") Qt.callLater(refresh)
     Component.onCompleted: sync()
 
-    readonly property Process watcher: Process {
+    readonly property Timer startup: Timer {
+        interval: 10000
+        onTriggered: {
+            integration.useFallback()
+            integration.events.kill()
+        }
+    }
+
+    readonly property Process events: Process {
+        command: [
+            FileStore.resolve("%SystemRoot%/System32/cscript.exe"), "//B", "//NoLogo", "//E:JScript",
+            FileStore.resolve(Qt.resolvedUrl("WallpaperEvents.js").toString())
+        ]
+        format: "lines"
+        onReceived: value => {
+            if (value === "changed" && integration.enabled && !integration.fallback) {
+                integration.startup.stop()
+                integration.refresh()
+            }
+        }
+        onFailed: error => {
+            if (error === "Stopped" && !integration.fallback)
+                Qt.callLater(integration.sync)
+            else
+                integration.useFallback()
+        }
+        onFinished: integration.useFallback()
+    }
+
+    readonly property Process generator: Process {
         command: [
             "powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
             "-File", FileStore.resolve(Qt.resolvedUrl("WatchWallpaperColors.ps1").toString()),
             "-RequiredRoles", [...new Set(Object.values(integration.roles))].join(","),
             "-Scheme", integration.runningScheme
-        ]
+        ].concat(integration.fallback ? [] : ["-Once"])
         format: "jsonLines"
         encoding: "utf-8"
         onReceived: result => {
-            if (!integration.enabled || integration.runningScheme !== integration.scheme)
+            if (!integration.enabled || integration.pending || integration.runningScheme !== integration.scheme)
                 return
             if (result.status !== "ready") {
                 integration.status = result.status
@@ -49,31 +80,60 @@ QtObject {
             }
         }
         onFailed: error => {
-            if (!integration.enabled)
-                return
-            if (error === "Stopped" || integration.runningScheme !== integration.scheme)
-                Qt.callLater(integration.sync)
-            else
+            if (integration.pending)
+                Qt.callLater(integration.generate)
+            else if (integration.enabled && error !== "Stopped")
                 integration.status = "unavailable"
         }
         onFinished: {
-            if (integration.enabled && integration.runningScheme !== integration.scheme)
-                Qt.callLater(integration.sync)
+            if (integration.pending)
+                Qt.callLater(integration.generate)
         }
     }
 
     function sync() {
-        if (watcher.running) {
-            if (!enabled || runningScheme !== scheme) {
-                if (enabled)
-                    status = "loading"
-                watcher.kill()
-            }
-        } else if (enabled) {
+        if (!enabled) {
+            startup.stop()
+            pending = false
+            if (events.running)
+                events.kill()
+            if (generator.running)
+                generator.kill()
+        } else if (fallback) {
+            refresh()
+        } else if (!events.running) {
             status = "loading"
-            runningScheme = scheme
-            watcher.run()
+            startup.restart()
+            events.run()
         }
+    }
+
+    function useFallback() {
+        if (!enabled || fallback)
+            return
+        startup.stop()
+        fallback = true
+        refresh()
+    }
+
+    function refresh() {
+        if (!enabled)
+            return
+        status = "loading"
+        pending = true
+        // Only the compatibility watcher runs indefinitely. Coalesce changes during one-shot generation.
+        if (fallback && generator.running)
+            generator.kill()
+        else
+            generate()
+    }
+
+    function generate() {
+        if (!enabled || !pending || generator.running)
+            return
+        pending = false
+        runningScheme = scheme
+        generator.run()
     }
 
     function palette(colors: var, variant: string): var {

@@ -142,7 +142,8 @@ QtObject {
     }
 
     function previewWidgetFile(name: string): var {
-        const filename = name.split(".").pop()
+        const filename = name === "local.zoomies" ? "Zoomies"
+            : name === "local.clipboardhistory" ? "ClipboardHistory" : name.split(".").pop()
         const folder = `../widgets/${name}`
         const localUrl = Qt.resolvedUrl(`${folder}/${filename}.qml`)
         const manifestUrl = Qt.resolvedUrl(`${folder}/manifest.json`)

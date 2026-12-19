@@ -694,7 +694,7 @@ Item {
                                 anchors.centerIn: parent
                                 width: 19
                                 height: width
-                                source: popup.showLyrics ? "" : media.app?.icon ?? ""
+                                source: popup.visible && !popup.showLyrics ? media.app?.icon ?? "" : ""
                                 sourceSize: Qt.size(32, 32)
                             }
                             Text {
@@ -1084,7 +1084,7 @@ Item {
                 Binding {
                     target: timeline
                     property: "value"
-                    value: player.position
+                    value: popup.visible ? player.position : 0
                     when: !timeline.pressed
                 }
 

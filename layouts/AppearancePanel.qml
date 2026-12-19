@@ -314,6 +314,11 @@ PopupWindow {
         }
     }
 
+    component PageLoader: Loader {
+        Layout.fillWidth: true
+        visible: active && !panel.searching
+    }
+
     component SectionTitle: Text {
         Layout.fillWidth: true
         Layout.leftMargin: 2
@@ -1452,9 +1457,12 @@ PopupWindow {
                         }
                     }
 
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        visible: !panel.searching && panel.route === "links"
+                    PageLoader {
+                        active: panel.route === "links"
+                        sourceComponent: LinksPage {}
+                    }
+
+                    component LinksPage: ColumnLayout {
                         spacing: 8
                         RowLayout {
                             Layout.fillWidth: true
@@ -1486,9 +1494,12 @@ PopupWindow {
                         }
                     }
 
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        visible: !panel.searching && panel.route === "text"
+                    PageLoader {
+                        active: panel.route === "text"
+                        sourceComponent: TextPage {}
+                    }
+
+                    component TextPage: ColumnLayout {
                         spacing: 8
                         RowLayout {
                             Layout.fillWidth: true
@@ -1557,9 +1568,12 @@ PopupWindow {
                         }
                     }
 
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        visible: !panel.searching && panel.route === "gallery"
+                    PageLoader {
+                        active: panel.route === "gallery"
+                        sourceComponent: GalleryPage {}
+                    }
+
+                    component GalleryPage: ColumnLayout {
                         spacing: 7
 
                         SectionTitle { text: ColorSchemes.translate("common.wallpapers") }
@@ -1929,9 +1943,12 @@ PopupWindow {
                         }
 
                     }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        visible: !panel.searching && panel.route === "bar"
+                    PageLoader {
+                        active: panel.route === "bar"
+                        sourceComponent: BarPage {}
+                    }
+
+                    component BarPage: ColumnLayout {
                         spacing: 7
                         SectionTitle {
                             Layout.topMargin: 4
@@ -2065,9 +2082,12 @@ PopupWindow {
 
                         }
                     }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        visible: !panel.searching && ["launcher", "popup", "notifications"].includes(panel.route)
+                    PageLoader {
+                        active: ["launcher", "popup", "notifications"].includes(panel.route)
+                        sourceComponent: PopupPage {}
+                    }
+
+                    component PopupPage: ColumnLayout {
                         SettingsCard {
                             visible: panel.route === "launcher"
                             SettingRow {
@@ -2318,9 +2338,12 @@ PopupWindow {
                         }
 
                     }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        visible: !panel.searching && panel.route === "clock"
+                    PageLoader {
+                        active: panel.route === "clock"
+                        sourceComponent: ClockPage {}
+                    }
+
+                    component ClockPage: ColumnLayout {
                         SectionTitle { text: ColorSchemes.translate("appearance.clockFormat") }
                         SettingsCard {
                             RowLayout {
@@ -2351,9 +2374,12 @@ PopupWindow {
                             }
                         }
                     }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        visible: !panel.searching && panel.route === "shortcuts"
+                    PageLoader {
+                        active: panel.route === "shortcuts"
+                        sourceComponent: ShortcutsPage {}
+                    }
+
+                    component ShortcutsPage: ColumnLayout {
                         spacing: 7
 
                         Repeater {
@@ -2442,9 +2468,12 @@ PopupWindow {
                         SettingNote { text: ColorSchemes.translate("appearance.shortcutExternalHint") }
                     }
 
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        visible: !panel.searching && panel.route === "general"
+                    PageLoader {
+                        active: panel.route === "general"
+                        sourceComponent: GeneralPage {}
+                    }
+
+                    component GeneralPage: ColumnLayout {
                         spacing: 7
 
                         SettingsCard {
@@ -2515,9 +2544,12 @@ PopupWindow {
                         }
 
                     }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        visible: !panel.searching && panel.route === "updates"
+                    PageLoader {
+                        active: panel.route === "updates"
+                        sourceComponent: UpdatesPage {}
+                    }
+
+                    component UpdatesPage: ColumnLayout {
                         SectionTitle { text: ColorSchemes.translate("updates.schedule") }
                         SettingsCard {
                             Repeater {
@@ -2548,9 +2580,12 @@ PopupWindow {
                         }
                     }
 
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        visible: !panel.searching && panel.route === "workspaces"
+                    PageLoader {
+                        active: panel.route === "workspaces"
+                        sourceComponent: WorkspacesPage {}
+                    }
+
+                    component WorkspacesPage: ColumnLayout {
                         spacing: 7
 
                         SettingsCard {

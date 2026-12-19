@@ -26,6 +26,7 @@ bars:
     widgets:
       left:
         - ControlCenter
+        - QuickLaunch
         - Notes
         - Todo
         - local.clipboardhistory
@@ -34,7 +35,6 @@ bars:
         # yasb-disabled: - Displays
         - KomorebiLayout
         - KomorebiWorkspaces
-        - QuickLaunch
         - ActiveWindow
       center:
         - Weather
@@ -44,8 +44,8 @@ bars:
         - Media
         - Volume
         - Systray
-        - local.zoomies
+        # yasb-disabled: - local.zoomies
         - HardwareMonitor
-        - SystemUpdates
+        # yasb-disabled: - SystemUpdates
         - Notifications
         - PowerMenu

@@ -1146,7 +1146,7 @@ Item {
                 // The header's bottom line, which the loading bar runs along
                 LoadingLine {
                     Layout.fillWidth: true
-                    running: popup.picking ? forecast.searching : forecast.loading
+                    running: popup.visible && (popup.picking ? forecast.searching : forecast.loading)
                     trackColor: weather.settings.popupDividerColor
                 }
 
@@ -1332,7 +1332,7 @@ Item {
                                     spacing: 4
 
                                     Repeater {
-                                        model: popup.rainHours
+                                        model: popup.visible ? popup.rainHours : []
                                         delegate: Rectangle {
                                             id: barTrack
                                             required property var modelData
@@ -1496,7 +1496,7 @@ Item {
 
                             Repeater {
                                 objectName: "days"
-                                model: forecast.days
+                                model: popup.visible ? forecast.days : []
 
                                 delegate: Item {
                                     id: dayRow
@@ -1648,8 +1648,9 @@ Item {
                         property string metric: "temperature"
                         readonly property bool chances: metric !== "temperature"
                         // From the hour under way today, all of another day
-                        readonly property var hours: (popup.day === 0 ? weather.upcomingHours : forecast.hours[popup.day] ?? [])
-                            .filter(hour => Number.isFinite(hour.temperature))
+                        readonly property var hours: popup.visible && weather.settings.showHourly
+                            ? (popup.day === 0 ? weather.upcomingHours : forecast.hours[popup.day] ?? [])
+                                .filter(hour => Number.isFinite(hour.temperature)) : []
                         // As many whole hours as fit, sharing the width
                         readonly property real hourWidth: {
                             const width = hourlyFlick.width
@@ -1914,6 +1915,7 @@ Item {
 
                     Loader {
                         id: detailSection
+                        active: popup.visible && forecast.ready
                         Layout.fillWidth: true
                         sourceComponent: detailContent
                     }
