@@ -3,6 +3,7 @@
     "version": 2,
     "date": "2026-12-20",
     "changes": [
+      "Share one window between Getting Started, Settings and What’s New. Open any of them from the bar context menu and configure the bar in step 3.",
       "Open Getting Started even when the default YASB setup left notes or tasks behind. Resume an unfinished guide at the last page.",
       "Apply bar placement, widget order and visibility directly to config.yaml. Check for external edits before writing and restore the saved layout on an unchanged default configuration after an update.",
       "Reuse the last valid Material You palette while Matugen refreshes wallpaper colors.",

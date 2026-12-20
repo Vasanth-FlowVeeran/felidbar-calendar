@@ -41,7 +41,7 @@ Se instalou pelo YASB, procure uma versão mais recente com `yasbc addons update
 
 ## Personalização
 
-Novos perfis começam em inglês, com Catppuccin Mocha, destaque Lavender e barra no topo em Pílulas. Selecione **Português (Brasil)** no guia inicial. **Pular** mantém as escolhas já feitas. Para reabrir o guia, clique com o botão direito em uma área vazia da barra e escolha **Configurações → Primeiros passos**.
+Novos perfis começam em inglês, com Catppuccin Mocha, destaque Lavender e barra no topo em Pílulas. Selecione **Português (Brasil)** no guia inicial. **Pular** mantém as escolhas já feitas. Para reabrir o guia, clique com o botão direito em uma área vazia da barra e escolha **Primeiros passos**. A etapa 3 usa os mesmos controles de **Configurações**. Para ver os destaques de cada versão, escolha **Novidades**.
 
 1. **Aparência** — escolha as cores, ajuste os popups ou adicione pastas à Galeria. A pasta inicial é `~/Pictures`.
 2. **Layout da barra** — escolha posição, flutuação e formato. O Clássico reúne cada seção numa superfície. Em Pílulas, você pode unir widgets vizinhos. Nas laterais, o espaçamento diminui quando falta altura e volta ao normal assim que os widgets cabem.

@@ -222,11 +222,29 @@ PopupWindow {
 
                 SectionLabel { text: ColorSchemes.translate("barMenu.barAndSystem"); separated: true }
                 ActionButton {
+                    glyph: "\uea19"
+                    text: ColorSchemes.translate("gettingStarted.title")
+                    visible: (barMenu.bar as TopBarServices) !== null
+                    onClicked: {
+                        (barMenu.bar as TopBarServices)?.openAppearance(barMenu.area, "guide")
+                        barMenu.close()
+                    }
+                }
+                ActionButton {
                     glyph: "\ue40a"
                     text: ColorSchemes.translate("appearance.open")
                     visible: (barMenu.bar as TopBarServices) !== null
                     onClicked: {
                         (barMenu.bar as TopBarServices)?.openAppearance(barMenu.area)
+                        barMenu.close()
+                    }
+                }
+                ActionButton {
+                    glyph: "\ue031"
+                    text: ColorSchemes.translate("gettingStarted.changes")
+                    visible: (barMenu.bar as TopBarServices) !== null
+                    onClicked: {
+                        (barMenu.bar as TopBarServices)?.openAppearance(barMenu.area, "changes")
                         barMenu.close()
                     }
                 }

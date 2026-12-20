@@ -41,7 +41,7 @@ For an installation managed by YASB, check for a newer version with `yasbc addon
 
 ## Make it yours
 
-New profiles start in English with Catppuccin Mocha, Lavender accents and a top bar in Pills mode. **Skip** keeps any choices you made. To reopen the guide, right-click an empty part of the bar and choose **Settings → Getting Started**.
+New profiles start in English with Catppuccin Mocha, Lavender accents and a top bar in Pills mode. **Skip** keeps any choices you made. To reopen the guide, right-click an empty part of the bar and choose **Getting Started**. Step 3 uses the same controls as **Settings**. For release highlights, choose **What’s New**.
 
 1. **Appearance** — choose colors, adjust popups or add Gallery folders. Gallery starts in `~/Pictures`.
 2. **Bar layout** — set the edge, floating margins and format. Classic groups each section on a single surface. Pills lets you link neighboring widgets. On the left and right edges, spacing tightens when height is limited and returns to normal when the widgets fit.

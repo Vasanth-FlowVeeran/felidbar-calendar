@@ -22,8 +22,75 @@ PopupWindow {
     readonly property Themes.FelidbarTheme felidbarTheme: theme as Themes.FelidbarTheme
     required property BarBase anchor
     property font font
-    signal gettingStartedRequested(area: rect)
-    property bool gettingStartedOpenFailed: false
+    property string mode: "settings"
+    readonly property bool guiding: mode === "guide"
+    readonly property bool settingsVisible: mode === "settings" || (guiding && step === 2)
+    readonly property list<string> steps: ["welcome", "environment", "settings", "tour", "ready"]
+    property int step: 0
+    readonly property bool lastStep: step === steps.length - 1
+    readonly property string pageKey: "gettingStarted." + (guiding ? steps[step] : "changes")
+    property bool saveFailed: false
+    property string finishing: ""
+
+    function startGuide() {
+        const saved = Addon.GettingStartedState.resumePage
+        const key = saved === "personalization" ? "settings" : saved === "notifications" ? "tour" : saved
+        step = Math.max(0, steps.indexOf(key))
+        if (step === 2 && Object.keys(navModel.pages).includes(Addon.GettingStartedState.resumeRoute))
+            navigate(Addon.GettingStartedState.resumeRoute)
+        const ready = Addon.GettingStartedState.ensurePending()
+        saveFailed = !ready && !Addon.GettingStartedState.saving
+        rememberPage()
+        advance.forceActiveFocus(Qt.TabFocusReason)
+    }
+
+    function rememberPage() {
+        if (!visible || !guiding || finishing || Addon.GettingStartedState.status !== "pending" || Addon.GettingStartedState.saving)
+            return
+        const category = step === 2 ? route : ""
+        if ((Addon.GettingStartedState.resumePage || "welcome") !== steps[step] || Addon.GettingStartedState.resumeRoute !== category)
+            saveFailed = !Addon.GettingStartedState.save("pending", steps[step], category)
+    }
+
+    onStepChanged: {
+        shortcutEditor.endCapture()
+        search.clear()
+        Qt.callLater(rememberPage)
+    }
+
+    function finish(result: string) {
+        if (Addon.GettingStartedState.status === "completed" || (result === "skipped" && Addon.GettingStartedState.status === result)) {
+            dismiss()
+            return
+        }
+        finishing = result
+        if (!Addon.GettingStartedState.saving && !Addon.GettingStartedState.save(result)) {
+            finishing = ""
+            saveFailed = true
+        }
+    }
+
+    Connections {
+        target: Addon.GettingStartedState
+        function onSaved(result) {
+            panel.saveFailed = false
+            if (panel.finishing && panel.finishing === result) {
+                panel.finishing = ""
+                panel.dismiss()
+            } else if (panel.finishing) {
+                panel.finish(panel.finishing)
+            } else {
+                panel.rememberPage()
+            }
+        }
+        function onSaveFailedChanged() {
+            if (Addon.GettingStartedState.saveFailed) {
+                panel.finishing = ""
+                panel.saveFailed = true
+            }
+        }
+    }
+
     readonly property int defaultPopupRadius: 27
     property rect screenArea: Qt.rect(0, 0, 820, 600)
     readonly property rect currentArea: !screen || screen.name === anchor.screenName ? screenArea
@@ -101,12 +168,12 @@ PopupWindow {
         && savedMargins[edgeMargins[3]] === floatingSideMargin && savedMargins[anchor.edge] === floatingTopMargin
     readonly property WidgetEditor widgetEditor: WidgetEditor {
         anchor: panel.anchor
-        previewActive: panel.visible && panel.editingWidgets
+        previewActive: panel.visible && panel.settingsVisible && panel.editingWidgets
     }
     readonly property var linkPreview: widgetEditor.linkPreview
     readonly property var widgetPreview: widgetEditor.widgetPreview
 
-    title: ColorSchemes.translate("appearance.title")
+    title: ColorSchemes.translate(settingsVisible ? "appearance.title" : pageKey)
     width: Math.min(742, Math.max(1, currentArea.width - 32))
     height: Math.min(578, Math.max(1, currentArea.height - 32))
 
@@ -128,6 +195,7 @@ PopupWindow {
 
     onSearchingChanged: if (viewport) viewport.contentY = 0
     onRouteChanged: {
+        Qt.callLater(rememberPage)
         shortcutEditor.endCapture()
         languagePicker?.popup?.close()
         viewport?.cancelFlick()
@@ -202,19 +270,25 @@ PopupWindow {
         onFinished: panel.hide()
     }
 
-    function showForScreen(area: rect) {
+    function showForScreen(area: rect, target = "settings") {
         screenArea = area
+        const starting = target === "guide" && (!visible || !guiding)
+        if (starting)
+            step = 0
+        mode = target
         if (!visible) {
-            gettingStartedOpenFailed = false
             loadMargins()
-            widgetEditor.loadWidgets()
-            if (route === "general")
+            if (!widgetEditor.widgetsChanged)
+                widgetEditor.loadWidgets()
+            if (route === "general" && !systemEditor.modified)
                 systemEditor.load()
         }
         keepInReach()
         hideAnimation.stop()
         show()
         requestActivate()
+        if (starting)
+            startGuide()
         showAnimation.restart()
     }
 
@@ -223,7 +297,7 @@ PopupWindow {
         hideAnimation.start()
     }
 
-    onClosing: event => { event.accepted = false }
+    onClosing: event => { event.accepted = false; dismiss() }
     onActiveChanged: {
         if (!active) {
             shortcutEditor.endCapture()
@@ -676,7 +750,52 @@ PopupWindow {
         }
     }
 
+    component GuideButton: Button {
+        id: action
+
+        property bool selected: false
+        property bool prominent: false
+        readonly property bool filled: selected || prominent
+
+        implicitHeight: Math.max(36, contentItem.implicitHeight + 14)
+        leftPadding: 12
+        rightPadding: 12
+        topPadding: 7
+        bottomPadding: 7
+        hoverEnabled: true
+        Keys.onReturnPressed: click()
+
+        background: Rectangle {
+            radius: action.down ? 10 : height / 2
+            color: action.filled ? panel.theme.colors.accent
+                : action.hovered ? panel.theme.colors.controlHover : panel.theme.colors.card
+            border.width: action.visualFocus ? 2 : 0
+            border.color: action.filled ? panel.theme.colors.textOnAccent : panel.theme.colors.accent
+            opacity: action.enabled ? 1 : 0.5
+            Behavior on radius { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
+        }
+
+        contentItem: Label {
+            text: action.text
+            font: panel.theme.popup.font
+            color: !action.enabled ? panel.theme.colors.textDisabled
+                : action.filled ? panel.theme.colors.textOnAccent : panel.theme.colors.text
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            wrapMode: Text.Wrap
+        }
+    }
+
+    component BodyLabel: Label {
+        Layout.fillWidth: true
+        font: panel.theme.popup.font
+        color: panel.theme.colors.textSecondary
+        wrapMode: Text.Wrap
+    }
+
     Rectangle {
+        Keys.onEscapePressed: panel.dismiss()
+        focus: true
         id: surface
         enabled: !panel.widgetEditor.pendingWidgets
 
@@ -717,7 +836,11 @@ PopupWindow {
                             implicitHeight: 40
                             radius: 14
                             color: Qt.tint(panel.theme.colors.card, Qt.alpha(panel.theme.colors.accent, 0.16))
-                            Glyph { anchors.centerIn: parent; text: "\ue40a"; font.pixelSize: 23 }
+                            Glyph {
+                                anchors.centerIn: parent
+                                text: panel.settingsVisible ? "\ue40a" : panel.guiding ? "\uea19" : "\ue031"
+                                font.pixelSize: 23
+                            }
                         }
 
                         ColumnLayout {
@@ -735,7 +858,8 @@ PopupWindow {
                             }
                             Text {
                                 Layout.fillWidth: true
-                                text: ColorSchemes.translate("appearance.dragTheHeaderToMove")
+                                text: panel.guiding ? ColorSchemes.translate("gettingStarted.progress").arg(panel.step + 1).arg(panel.steps.length)
+                                    : ColorSchemes.translate("appearance.dragTheHeaderToMove")
                                 color: panel.theme.colors.textSecondary
                                 font: panel.font
                                 elide: Text.ElideRight
@@ -755,6 +879,7 @@ PopupWindow {
 
                 TextField {
                     id: search
+                visible: panel.settingsVisible
                     Layout.preferredWidth: Math.min(232, panel.width * 0.36)
                     Layout.preferredHeight: 36
                     leftPadding: 34
@@ -799,6 +924,7 @@ PopupWindow {
             }
 
             Rectangle {
+                visible: panel.settingsVisible
                 Layout.row: 1
                 Layout.column: 0
                 Layout.rowSpan: panel.sideNavigation ? 3 : 1
@@ -887,15 +1013,6 @@ PopupWindow {
 
                     Item { Layout.fillHeight: true; visible: panel.sideNavigation }
 
-                    Chip {
-                        Layout.columnSpan: panel.sideNavigation ? 1 : navModel.sections.length
-                        Layout.fillWidth: true
-                        glyph: "\uea19"
-                        text: ColorSchemes.translate("gettingStarted.title")
-                        Accessible.description: ColorSchemes.translate("appearance.gettingStartedHint")
-                        onClicked: panel.gettingStartedRequested(panel.currentArea)
-                    }
-
                     Text {
                         Layout.fillWidth: true
                         Layout.bottomMargin: 3
@@ -910,6 +1027,7 @@ PopupWindow {
             }
 
             ColumnLayout {
+                visible: panel.settingsVisible
                 Layout.row: panel.sideNavigation ? 1 : 2
                 Layout.column: panel.sideNavigation ? 1 : 0
                 Layout.columnSpan: panel.sideNavigation ? 1 : 2
@@ -968,19 +1086,11 @@ PopupWindow {
                         }
                     }
                 }
-                Text {
-                    Layout.fillWidth: true
-                    visible: panel.gettingStartedOpenFailed
-                    text: ColorSchemes.translate("gettingStarted.openFailed")
-                    font: panel.font
-                    color: panel.theme.colors.critical
-                    wrapMode: Text.Wrap
-                    Accessible.role: Accessible.AlertMessage
-                }
             }
 
             Flickable {
                 id: viewport
+                visible: panel.settingsVisible
 
                 Layout.row: panel.sideNavigation ? 2 : 3
                 Layout.column: panel.sideNavigation ? 1 : 0
@@ -1307,7 +1417,7 @@ PopupWindow {
                     }
 
                     PageLoader {
-                        active: panel.route === "links"
+                        active: panel.settingsVisible && panel.route === "links"
                         sourceComponent: LinksPage {}
                     }
 
@@ -1344,7 +1454,7 @@ PopupWindow {
                     }
 
                     PageLoader {
-                        active: panel.route === "text"
+                        active: panel.settingsVisible && panel.route === "text"
                         sourceComponent: TextPage {}
                     }
 
@@ -1418,7 +1528,7 @@ PopupWindow {
                     }
 
                     PageLoader {
-                        active: panel.route === "gallery"
+                        active: panel.settingsVisible && panel.route === "gallery"
                         sourceComponent: GalleryPage {}
                     }
 
@@ -1793,7 +1903,7 @@ PopupWindow {
 
                     }
                     PageLoader {
-                        active: panel.route === "bar"
+                        active: panel.settingsVisible && panel.route === "bar"
                         sourceComponent: BarPage {}
                     }
 
@@ -1932,7 +2042,7 @@ PopupWindow {
                         }
                     }
                     PageLoader {
-                        active: ["launcher", "popup", "notifications"].includes(panel.route)
+                        active: panel.settingsVisible && ["launcher", "popup", "notifications"].includes(panel.route)
                         sourceComponent: PopupPage {}
                     }
 
@@ -2052,7 +2162,7 @@ PopupWindow {
                         SectionTitle { text: ColorSchemes.translate("appearance.weatherLocation") }
 
                         Loader {
-                            active: panel.visible && panel.route === "weather"
+                            active: panel.visible && panel.settingsVisible && panel.route === "weather"
                             Layout.fillWidth: true
 
                             sourceComponent: Rectangle {
@@ -2196,7 +2306,7 @@ PopupWindow {
 
                     }
                     PageLoader {
-                        active: panel.route === "clock"
+                        active: panel.settingsVisible && panel.route === "clock"
                         sourceComponent: ClockPage {}
                     }
 
@@ -2244,7 +2354,7 @@ PopupWindow {
                         }
                     }
                     PageLoader {
-                        active: panel.route === "shortcuts"
+                        active: panel.settingsVisible && panel.route === "shortcuts"
                         sourceComponent: ShortcutsPage {}
                     }
 
@@ -2333,7 +2443,7 @@ PopupWindow {
                     }
 
                     PageLoader {
-                        active: panel.route === "general"
+                        active: panel.settingsVisible && panel.route === "general"
                         sourceComponent: GeneralPage {}
                     }
 
@@ -2409,7 +2519,7 @@ PopupWindow {
 
                     }
                     PageLoader {
-                        active: panel.route === "updates"
+                        active: panel.settingsVisible && panel.route === "updates"
                         sourceComponent: UpdatesPage {}
                     }
 
@@ -2445,7 +2555,7 @@ PopupWindow {
                     }
 
                     PageLoader {
-                        active: panel.route === "workspaces"
+                        active: panel.settingsVisible && panel.route === "workspaces"
                         sourceComponent: WorkspacesPage {}
                     }
 
@@ -2479,7 +2589,7 @@ PopupWindow {
 
                     Loader {
                         Layout.fillWidth: true
-                        active: panel.visible && panel.route === "hardware"
+                        active: panel.visible && panel.settingsVisible && panel.route === "hardware"
                         visible: active && !panel.searching
                         sourceComponent: Hardware.HardwareSettings {
                             theme: panel.theme
@@ -2504,7 +2614,7 @@ PopupWindow {
                 Layout.column: panel.sideNavigation ? 1 : 0
                 Layout.columnSpan: panel.sideNavigation ? 1 : 2
                 Layout.fillWidth: true
-                visible: panel.editingWidgets && !panel.searching && (panel.widgetEditor.widgetsChanged || panel.widgetEditor.widgetMessageKey !== "")
+                visible: panel.settingsVisible && panel.editingWidgets && !panel.searching && (panel.widgetEditor.widgetsChanged || panel.widgetEditor.widgetMessageKey !== "")
 
                 Text {
                     Layout.fillWidth: true
@@ -2532,6 +2642,442 @@ PopupWindow {
                 }
             }
 
+            Loader {
+                Layout.row: 5
+                visible: active
+                Layout.column: 0
+                Layout.columnSpan: 2
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.preferredHeight: 1
+                active: panel.visible && !panel.settingsVisible
+                sourceComponent: RowLayout {
+                    id: guide
+                    spacing: 18
+                    property var checks: null
+                    property string lhmStatus: "checking"
+                    property bool notificationSettingsFailed: false
+                    readonly property list<string> checkKeys: ["fonts", "powershell", "matugen", "komorebi", "lhm"]
+                    readonly property bool checking: panel.guiding && panel.step === 1
+                    onCheckingChanged: if (checking) Qt.callLater(checkEnvironment)
+                    Connections {
+                        target: panel
+                        function onPageKeyChanged() { scroll.contentY = 0 }
+                    }
+
+                    Shared.LhmReader {
+                        active: guide.checking
+                        endpoint: "http://localhost:8085/data.json"
+                        timeout: 2500
+                        onActiveChanged: if (active) Qt.callLater(read)
+                        onSample: tree => guide.lhmStatus = Array.isArray(tree?.Children) ? "connected" : "notConnected"
+                    }
+
+                    function executableStatus(name: string, locations: list<string>): string {
+                        if (locations.some(path => path !== "" && FileStore.exists(path)))
+                            return "available"
+                        const path = Environment.value("PATH")
+                        let incomplete = path.trim() === ""
+                        for (const entry of path.split(";")) {
+                            const directory = entry.trim().replace(/^"|"$/g, "").replace(/\\/g, "/")
+                            // Avoid probing network paths or resolving relative PATH entries against the config folder.
+                            if (!/^[a-z]:\//i.test(directory)) {
+                                incomplete = true
+                                continue
+                            }
+                            if (FileStore.exists(directory + "/" + name))
+                                return "available"
+                        }
+                        return incomplete ? "notChecked" : "missing"
+                    }
+
+                    function checkEnvironment() {
+                        const fonts = Qt.fontFamilies()
+                        const windows = Environment.value("SystemRoot")
+                        const powershell = windows === "" ? "notChecked"
+                            : FileStore.exists(windows + "/System32/WindowsPowerShell/v1.0/powershell.exe") ? "available" : "missing"
+                        checks = {
+                            fonts: fonts.length === 0 ? "notChecked"
+                                : fonts.includes("Segoe UI Variable") && fonts.includes("Material Symbols Rounded") ? "available" : "missing",
+                            powershell: powershell,
+                            matugen: executableStatus("matugen.exe", ["%USERPROFILE%/.cargo/bin/matugen.exe",
+                                "%LOCALAPPDATA%/YASB/matugen/bin/matugen.exe"]),
+                            komorebi: executableStatus("komorebic.exe", [Environment.value("KOMOREBIC_PATH"),
+                                "%ProgramFiles%/komorebi/bin/komorebic.exe"])
+                        }
+                    }
+
+                    Rectangle {
+                        Layout.preferredWidth: 216
+                        Layout.fillHeight: true
+                        visible: panel.guiding && panel.width >= 620 && panel.height >= 420
+                        radius: 21
+                        color: panel.theme.colors.card
+                        Accessible.ignored: true
+
+                        Column {
+                            anchors.centerIn: parent
+                            width: parent.width - 28
+                            spacing: 14
+
+                            Rectangle {
+                                width: parent.width
+                                height: 119
+                                radius: 16
+                                color: panel.theme.colors.background
+                                border.width: 1
+                                border.color: panel.theme.popup.border
+
+                                Rectangle {
+                                    anchors.top: parent.top
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.margins: 8
+                                    height: 17
+                                    radius: 8
+                                    color: panel.theme.colors.card
+
+                                    Row {
+                                        anchors.left: parent.left
+                                        anchors.leftMargin: 7
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        spacing: 4
+                                        Repeater {
+                                            model: 4
+                                            Rectangle {
+                                                required property int index
+                                                width: index === 0 ? 18 : 6
+                                                height: 6
+                                                radius: 3
+                                                color: index === 0 ? panel.theme.colors.accent
+                                                    : Qt.alpha(panel.theme.colors.textSecondary, 0.45)
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Rectangle {
+                                    anchors.centerIn: parent
+                                    anchors.verticalCenterOffset: 9
+                                    width: 101
+                                    height: 57
+                                    radius: 13
+                                    color: panel.theme.colors.card
+                                    border.width: 1
+                                    border.color: Qt.alpha(panel.theme.colors.accent, 0.4)
+
+                                    Row {
+                                        anchors.centerIn: parent
+                                        spacing: 8
+                                        Rectangle {
+                                            width: 23
+                                            height: 23
+                                            radius: 8
+                                            color: panel.theme.colors.accent
+
+                                            Text {
+                                                anchors.centerIn: parent
+                                                text: "\ue40a"
+                                                font.family: panel.theme.popup.iconFont.family
+                                                font.pixelSize: 15
+                                                color: panel.theme.colors.textOnAccent
+                                            }
+                                        }
+                                        Column {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            spacing: 5
+                                            Rectangle {
+                                                width: 45
+                                                height: 5
+                                                radius: 3
+                                                color: panel.theme.colors.accent
+                                            }
+                                            Rectangle {
+                                                width: 33
+                                                height: 4
+                                                radius: 2
+                                                color: panel.theme.colors.textSecondary
+                                                opacity: 0.5
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            Text {
+                                width: parent.width
+                                text: ColorSchemes.translate("common.barName")
+                                horizontalAlignment: Text.AlignHCenter
+                                font.family: panel.theme.popup.font.family
+                                font.pixelSize: 14
+                                font.weight: Font.DemiBold
+                                color: panel.theme.colors.text
+                            }
+                        }
+
+                        Row {
+                            anchors.bottom: parent.bottom
+                            anchors.bottomMargin: 18
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            spacing: 5
+
+                            Repeater {
+                                model: panel.steps.length
+                                Rectangle {
+                                    required property int index
+                                    width: index === panel.step ? 16 : 6
+                                    height: 6
+                                    radius: 3
+                                    color: index === panel.step ? panel.theme.colors.accent
+                                        : Qt.alpha(panel.theme.colors.textSecondary, 0.55)
+                                }
+                            }
+                        }
+                    }
+
+                    Flickable {
+                        id: scroll
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.preferredWidth: 1
+                        clip: true
+                        contentWidth: width
+                        contentHeight: contents.implicitHeight
+                        boundsBehavior: Flickable.StopAtBounds
+                        ScrollBar.vertical: ScrollBar {}
+                        ColumnLayout {
+                            id: contents
+                            y: Math.max(0, (scroll.height - implicitHeight) / 2)
+                            width: scroll.width - 12
+                            spacing: 12
+                            BodyLabel {
+                                text: ColorSchemes.translate(panel.pageKey + "Body")
+                                color: panel.theme.colors.text
+                                font.pixelSize: 17
+                                font.weight: Font.DemiBold
+                            }
+                            Repeater {
+                                model: panel.guiding ? [] : ["v2", "v1"]
+                                delegate: Rectangle {
+                                    required property string modelData
+                                    Layout.fillWidth: true
+                                    implicitHeight: entry.implicitHeight + 24
+                                    radius: 16
+                                    color: panel.theme.colors.card
+                                    ColumnLayout {
+                                        id: entry
+                                        anchors.fill: parent
+                                        anchors.margins: 12
+                                        spacing: 8
+                                        BodyLabel {
+                                            text: ColorSchemes.translate("gettingStarted." + modelData)
+                                            color: panel.theme.colors.accent
+                                            font.weight: Font.DemiBold
+                                        }
+                                        BodyLabel { text: ColorSchemes.translate("gettingStarted." + modelData + "Body") }
+                                    }
+                                }
+                            }
+                            BodyLabel {
+                                visible: panel.guiding && panel.lastStep
+                                text: ColorSchemes.activeLanguage.label + " · " + (panel.felidbarTheme?.activeScheme ?? ColorSchemes.activePalette).name
+                                color: panel.theme.colors.accent
+                                font.weight: Font.DemiBold
+                            }
+                            BodyLabel {
+                                visible: panel.guiding && panel.lastStep
+                                text: ColorSchemes.translate("gettingStarted.readyReturn")
+                            }
+
+                            BodyLabel {
+                                visible: panel.guiding && panel.lastStep
+                                text: ColorSchemes.translate("gettingStarted.readyShortcuts")
+                            }
+
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                visible: panel.guiding && panel.step === 0
+
+                                BodyLabel { text: ColorSchemes.translate("appearance.language") }
+
+                                GridLayout {
+                                    Layout.fillWidth: true
+                                    columns: width >= 300 ? 2 : 1
+                                    uniformCellWidths: true
+
+                                    Repeater {
+                                        model: ColorSchemes.languages
+                                        delegate: GuideButton {
+                                            required property var modelData
+                                            Layout.fillWidth: true
+                                            text: modelData.label
+                                            selected: modelData.code === ColorSchemes.language
+                                            Accessible.role: Accessible.RadioButton
+                                            Accessible.checkable: true
+                                            Accessible.checked: selected
+                                            onClicked: {
+                                                const code = modelData.code
+                                                if (!selected)
+                                                    ColorSchemes.updateOptions({ language: code })
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                visible: guide.checking
+                                spacing: 4
+
+                                Repeater {
+                                    model: guide.checking ? guide.checkKeys : []
+
+                                    delegate: Rectangle {
+                                        id: check
+
+                                        required property string modelData
+                                        readonly property string status: modelData === "lhm" ? guide.lhmStatus
+                                            : guide.checks?.[modelData] ?? "notChecked"
+                                        Layout.fillWidth: true
+                                        implicitHeight: checkText.implicitHeight + 12
+                                        radius: 12
+                                        color: panel.theme.colors.card
+
+                                        ColumnLayout {
+                                            id: checkText
+
+                                            anchors.left: parent.left
+                                            anchors.right: parent.right
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            anchors.margins: 10
+                                            spacing: 2
+
+                                            RowLayout {
+                                                Rectangle {
+                                                    implicitWidth: 8
+                                                    implicitHeight: 8
+                                                    radius: width / 2
+                                                    color: check.status === "available" || check.status === "connected" ? panel.theme.colors.success
+                                                        : check.status === "missing" ? panel.theme.colors.critical
+                                                        : panel.theme.colors.textSecondary
+                                                    Accessible.ignored: true
+                                                }
+
+                                                BodyLabel {
+                                                    text: ColorSchemes.translate("gettingStarted.checkStatus")
+                                                        .arg(ColorSchemes.translate("gettingStarted." + check.modelData))
+                                                        .arg(ColorSchemes.translate("gettingStarted." + check.status))
+                                                    color: panel.theme.colors.text
+                                                    font.weight: Font.DemiBold
+                                                }
+                                            }
+
+                                            BodyLabel { text: ColorSchemes.translate("gettingStarted." + check.modelData + "Impact") }
+                                        }
+                                    }
+                                }
+
+                            }
+                            BodyLabel {
+                                visible: panel.guiding && panel.lastStep
+                                Layout.topMargin: 8
+                                text: ColorSchemes.translate("gettingStarted.thideHint")
+                            }
+                            GuideButton {
+                                visible: panel.guiding && panel.lastStep
+                                Layout.fillWidth: true
+                                text: ColorSchemes.translate("gettingStarted.thideDownloads")
+                                onClicked: Qt.openUrlExternally("https://github.com/amnweb/thide/releases/latest")
+                            }
+                            BodyLabel {
+                                visible: panel.guiding && panel.step === 3
+                                text: ColorSchemes.translate("gettingStarted.tourTools")
+                            }
+                            BodyLabel {
+                                visible: panel.guiding && panel.step === 3
+                                text: ColorSchemes.translate("gettingStarted.notifications")
+                                font.weight: Font.DemiBold
+                                color: panel.theme.colors.accent
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                visible: panel.guiding && panel.step === 3
+                                spacing: 10
+
+                                BodyLabel { text: ColorSchemes.translate("gettingStarted.notificationsBody") }
+                                BodyLabel { text: ColorSchemes.translate("gettingStarted.notificationsEnable") }
+                                BodyLabel { text: ColorSchemes.translate("gettingStarted.notificationsDuplicates") }
+                                BodyLabel { text: ColorSchemes.translate("gettingStarted.notificationsAccess") }
+
+                                GuideButton {
+                                    Layout.fillWidth: true
+                                    text: ColorSchemes.translate("gettingStarted.openNotificationSettings")
+                                    onClicked: guide.notificationSettingsFailed = !Qt.openUrlExternally("ms-settings:notifications")
+                                }
+
+                                BodyLabel {
+                                    visible: guide.notificationSettingsFailed
+                                    color: panel.theme.colors.critical
+                                    text: ColorSchemes.translate("notifications.couldNotOpenWindowsSettings")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            BodyLabel {
+                Layout.row: 6
+                Layout.column: 0
+                Layout.columnSpan: 2
+                visible: panel.guiding && (panel.saveFailed || ColorSchemes.saveFailed)
+                text: ColorSchemes.translate(panel.saveFailed ? "gettingStarted.saveFailed" : "appearance.couldNotSavePreferences")
+                color: panel.theme.colors.critical
+                Accessible.role: Accessible.AlertMessage
+            }
+            GridLayout {
+                Layout.row: 7
+                Layout.minimumWidth: 1
+                Layout.column: 0
+                Layout.columnSpan: 2
+                Layout.fillWidth: true
+                visible: panel.guiding
+                enabled: !panel.finishing && !panel.shortcutEditor.applying
+                columns: 3
+                uniformCellWidths: true
+                columnSpacing: 8
+                GuideButton {
+                    Layout.fillWidth: true
+                    text: ColorSchemes.translate("gettingStarted.skip")
+                    onClicked: panel.finish("skipped")
+                }
+
+                GuideButton {
+                    Layout.fillWidth: true
+                    enabled: panel.step > 0
+                    text: ColorSchemes.translate("gettingStarted.back")
+                    onClicked: {
+                        panel.step--
+                        if (!enabled)
+                            advance.forceActiveFocus(Qt.TabFocusReason)
+                    }
+                }
+
+                GuideButton {
+                    id: advance
+
+                    Layout.fillWidth: true
+                    prominent: true
+                    text: ColorSchemes.translate(panel.guiding && panel.lastStep ? "gettingStarted.finish" : "gettingStarted.next")
+                    onClicked: {
+                        if (panel.guiding && panel.lastStep)
+                            panel.finish("completed")
+                        else
+                            panel.step++
+                    }
+                }
+            }
         }
     }
 }

@@ -14,6 +14,7 @@ QtObject {
         || (storage.state === "missing" && filePath !== "" && !FileStore.exists(filePath)))
     readonly property string resumePage: status === "pending" ? JSON.parse(storage.baseline).page ?? "" : ""
 
+    readonly property string resumeRoute: status === "pending" ? JSON.parse(storage.baseline).route ?? "" : ""
     readonly property string status: readStatus(storage.baseline)
     readonly property bool saving: storage.state === "saving"
     readonly property bool saveFailed: storage.failedState !== ""
@@ -56,9 +57,9 @@ QtObject {
         return false
     }
 
-    function save(result: string, page = ""): bool {
+    function save(result: string, page = "", route = ""): bool {
         if (result === "skipped" && status === "completed")
             return true
-        return storage.save(JSON.stringify({ version: 1, status: result, page }))
+        return storage.save(JSON.stringify({ version: 1, status: result, page, route }))
     }
 }
