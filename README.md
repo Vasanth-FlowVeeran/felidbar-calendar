@@ -51,8 +51,6 @@ New profiles start in English with Catppuccin Mocha, Lavender accents and a top 
 
 If you skip setup without making changes, Material You stays off and 18 widgets are enabled. QuickLaunch follows Control Center on the left. Enable Zoomies or Updates under **Widgets → Organize**. You can also hide Control Center and Power Menu independently.
 
-In Zoomies, click the animal to switch characters. The animation speeds up as CPU usage rises.
-
 **New in v2:** Open Control Center to manage Network, Bluetooth, Energy and Monitors. Choose up to ten quick tiles, plus audio controls and a mini player. Weather and Clock sit in the center. Right-click the clock to expand the weekday. Hardware Monitor shows CPU, GPU (when available) and RAM. Enable Drives or Network under **Widgets → Organize**.
 
 **Updates** checks Windows Update, Winget and Scoop automatically and appears only when updates are available. Installation is manual. Search Settings for **Winget** to change the check intervals.
