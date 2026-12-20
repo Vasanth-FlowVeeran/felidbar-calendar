@@ -71,6 +71,29 @@ Recovery applies automatically to an unchanged default configuration. Back up cu
 
 ## Gallery
 
+### Widget panels
+
+The v2 screenshots use sample data. Select an image to see it at full size.
+
+**Weather and hourly forecast**
+
+![Current conditions and the hourly temperature chart](.github/assets/forecast.png)
+
+**Notifications and clipboard history**
+
+![Grouped notifications and recently copied items](.github/assets/inbox.png)
+
+**Hardware monitor and volume mixer**
+
+![CPU, GPU, memory, network and disks alongside audio outputs and app volume levels](.github/assets/system.png)
+
+| Calendar | Quick Launch |
+| --- | --- |
+| ![Calendar with holidays and reminders](.github/assets/calendar.png) | ![Quick Launch with sample search results](.github/assets/launcher.png) |
+
+<details>
+<summary>Bar and widget settings</summary>
+
 | Colors | Widget editor |
 | --- | --- |
 | ![Palette and accent controls](.github/assets/colors.png) | ![Widget order and groups](.github/assets/widgets.png) |
@@ -78,6 +101,8 @@ Recovery applies automatically to an unchanged default configuration. Back up cu
 | ![Edge and floating margins](.github/assets/layout.png) | ![Horizontal and vertical labels](.github/assets/labels.png) |
 | **Widget groups** | **Weather** |
 | ![Link neighboring widgets](.github/assets/groups.png) | ![Location and units](.github/assets/weather.png) |
+
+</details>
 
 **Media** — open the lyrics view to follow the song without playback controls taking up space. Use the back arrow to return. Repeat and shuffle appear when the player supports them.
 
@@ -90,6 +115,15 @@ Recovery applies automatically to an unchanged default configuration. Back up cu
 **Control Center** — open Customize with the pencil, drag a handle on the left to reorder cards and use the switches on the right to show or hide them. The mini player is still available. Find the on-screen keyboard under Accessibility and open clipboard history with `Alt + Shift + V`.
 
 ![Control Center and its customization panel](.github/assets/control-center.png)
+
+<details>
+<summary>Accessibility, Focus and Power Menu</summary>
+
+![Accessibility controls and focus modes](.github/assets/controls.png)
+
+![Power Menu with a sample Windows account](.github/assets/power.png)
+
+</details>
 
 <details>
 <summary>All 24 palettes · cropped bar previews</summary>
@@ -137,8 +171,6 @@ If Felidbar and the Windows taskbar share the bottom edge, [Taskbar Hide (THide)
 
 ## 💜 Credits & inspiration
 
-**[markox92](https://github.com/markox92) is the sole author of the [Zoomies widget](https://github.com/amnweb/yasb-addons/tree/main/widgets/markox92/zoomies).** Felidbar bundles the widget with adjustments for its theme, bar layouts and settings.
-
 Created by [scartoni](https://github.com/scartoni), with inspiration from [Catppuccin](https://catppuccin.com/), Material You and [Material 3 Expressive](https://m3.material.io/).
 
 Special thanks to the creators who inspired Felidbar:
@@ -146,6 +178,6 @@ Special thanks to the creators who inspired Felidbar:
 - [MrDLingters](https://github.com/MrDLingters) — [Akira](https://github.com/MrDLingters/Akira_YASB), [Shibumi](https://github.com/MrDLingters/Shibumi_YASB), [Okinami](https://github.com/MrDLingters/Okinami_YASB) and [Kirakira](https://github.com/MrDLingters/Kirakira_YASB)
 - [SleepyCatHey](https://github.com/SleepyCatHey) — [Ultimate Win11 Setup](https://github.com/SleepyCatHey/Ultimate-Win11-Setup)
 - [AshbornXS](https://github.com/AshbornXS) — [Yasbelestia](https://github.com/AshbornXS/yasbelestia)
-- [markox92](https://github.com/markox92) — [Orrery](https://github.com/amnweb/yasb-addons/tree/main/configs/markox92/orrery)
+- [markox92](https://github.com/markox92) — [Orrery](https://github.com/amnweb/yasb-addons/tree/main/configs/markox92/orrery) and [Zoomies](https://github.com/amnweb/yasb-addons/tree/main/widgets/markox92/zoomies)
 
 Thanks to the [YASB](https://github.com/amnweb/yasb) developers and [addon authors](https://github.com/amnweb/yasb-addons) for sharing their work. See [third-party notices](THIRD_PARTY_NOTICES.md) and the [MIT license](LICENSE).

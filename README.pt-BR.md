@@ -71,6 +71,29 @@ A recuperação é automática sobre a configuração padrão intacta. Mantenha 
 
 ## Galeria
 
+### Painéis dos widgets
+
+As capturas da v2 usam dados de exemplo. Clique em uma imagem para vê-la em tamanho real.
+
+**Clima e previsão por hora**
+
+![Condições atuais e gráfico de temperatura por hora](.github/assets/forecast.png)
+
+**Notificações e histórico da área de transferência**
+
+![Notificações agrupadas e itens copiados recentemente](.github/assets/inbox.png)
+
+**Monitor de hardware e mixer de volume**
+
+![CPU, GPU, memória, rede e discos ao lado das saídas de áudio e do volume por aplicativo](.github/assets/system.png)
+
+| Calendário | Iniciador rápido |
+| --- | --- |
+| ![Calendário com feriados e lembretes](.github/assets/calendar.png) | ![Iniciador rápido com resultados de exemplo](.github/assets/launcher.png) |
+
+<details>
+<summary>Configurações da barra e dos widgets</summary>
+
 | Cores | Editor de widgets |
 | --- | --- |
 | ![Paletas e destaques](.github/assets/colors.png) | ![Ordem e grupos](.github/assets/widgets.png) |
@@ -78,6 +101,8 @@ A recuperação é automática sobre a configuração padrão intacta. Mantenha 
 | ![Posição e flutuação](.github/assets/layout.png) | ![Texto horizontal e vertical](.github/assets/labels.png) |
 | **Grupos de widgets** | **Clima** |
 | ![Agrupamento de widgets vizinhos](.github/assets/groups.png) | ![Localização e unidades](.github/assets/weather.png) |
+
+</details>
 
 **Mídia** — abra a letra para acompanhar a música sem os controles de reprodução ocupando espaço. Use a seta para voltar. As opções de repetir e embaralhar aparecem quando o player oferece esses recursos.
 
@@ -90,6 +115,15 @@ A recuperação é automática sobre a configuração padrão intacta. Mantenha 
 **Central de controle** — clique no lápis para abrir Personalizar. Arraste pela alça à esquerda para reordenar os cartões e use as chaves à direita para exibi-los ou ocultá-los. O mini player continua disponível. Encontre o teclado virtual em Acessibilidade e abra o histórico da área de transferência com `Alt + Shift + V`.
 
 ![Central de controle e painel de personalização](.github/assets/control-center.png)
+
+<details>
+<summary>Acessibilidade, Foco e Menu de energia</summary>
+
+![Controles de acessibilidade e modos de foco](.github/assets/controls.png)
+
+![Menu de energia com uma conta fictícia do Windows](.github/assets/power.png)
+
+</details>
 
 <details>
 <summary>As 24 paletas em recortes da barra</summary>
@@ -137,8 +171,6 @@ Se a Felidbar e a barra de tarefas do Windows ocuparem a borda inferior, o [Task
 
 ## 💜 Créditos e inspirações
 
-**O widget [Zoomies](https://github.com/amnweb/yasb-addons/tree/main/widgets/markox92/zoomies) é de autoria exclusiva de [markox92](https://github.com/markox92).** A Felidbar inclui o widget com ajustes de integração ao tema, às posições da barra e às configurações.
-
 Criada por [scartoni](https://github.com/scartoni), com inspiração em [Catppuccin](https://catppuccin.com/), Material You e [Material 3 Expressive](https://m3.material.io/).
 
 Um agradecimento especial aos criadores que inspiraram a Felidbar:
@@ -146,6 +178,6 @@ Um agradecimento especial aos criadores que inspiraram a Felidbar:
 - [MrDLingters](https://github.com/MrDLingters) — [Akira](https://github.com/MrDLingters/Akira_YASB), [Shibumi](https://github.com/MrDLingters/Shibumi_YASB), [Okinami](https://github.com/MrDLingters/Okinami_YASB) e [Kirakira](https://github.com/MrDLingters/Kirakira_YASB)
 - [SleepyCatHey](https://github.com/SleepyCatHey) — [Ultimate Win11 Setup](https://github.com/SleepyCatHey/Ultimate-Win11-Setup)
 - [AshbornXS](https://github.com/AshbornXS) — [Yasbelestia](https://github.com/AshbornXS/yasbelestia)
-- [markox92](https://github.com/markox92) — [Orrery](https://github.com/amnweb/yasb-addons/tree/main/configs/markox92/orrery)
+- [markox92](https://github.com/markox92) — [Orrery](https://github.com/amnweb/yasb-addons/tree/main/configs/markox92/orrery) e [Zoomies](https://github.com/amnweb/yasb-addons/tree/main/widgets/markox92/zoomies)
 
 Obrigado aos desenvolvedores do [YASB](https://github.com/amnweb/yasb) e aos [autores de addons](https://github.com/amnweb/yasb-addons) por compartilharem seu trabalho. Consulte os [créditos de terceiros](THIRD_PARTY_NOTICES.md) e a [licença MIT](LICENSE).
