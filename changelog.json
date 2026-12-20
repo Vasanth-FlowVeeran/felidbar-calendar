@@ -7,6 +7,7 @@
       "Apply bar placement, widget order and visibility directly to config.yaml. Check for external edits before writing and restore the saved layout on an unchanged default configuration after an update.",
       "Reuse the last valid Material You palette while Matugen refreshes wallpaper colors.",
       "Release graphics resources when bar and volume tooltips close. This reduces the number of graphics driver threads retained after hovering over different widgets.",
+      "Remove Restart Explorer and Terminal as administrator from the bar menu. The regular Terminal shortcut remains available.",
       "Manage network connections, Bluetooth, displays and energy settings from Control Center. Choose up to ten quick tiles, plus audio and media panels. Show or hide the Control Center and Power Menu buttons independently.",
       "Add calendar holidays, an hourly weather view and an option to keep the notification bell visible.",
       "Refresh Notes, Tasks and media controls. Release idle panels and reduce background work while preserving unsaved note and task text for ten minutes."

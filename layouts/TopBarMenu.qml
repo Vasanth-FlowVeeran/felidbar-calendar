@@ -24,8 +24,6 @@ PopupWindow {
     readonly property int panelPadding: 7
     readonly property color menuSurface: theme.colors.card
     readonly property color rowHighlight: Qt.tint(menuSurface, Qt.alpha(theme.colors.accent, 0.14))
-    property bool confirming: false
-    property bool restartFailed: false
     property point dragOffset: Qt.point(0, 0)
 
     width: Math.min(266, area.width - 2 * margin)
@@ -43,16 +41,6 @@ PopupWindow {
         taskAction.forceActiveFocus()
     }
 
-    function releaseIfDone() {
-        if (!visible && !explorer.running)
-            destroy()
-    }
-
-    function dismissConfirmation() {
-        confirming = false
-        explorerAction.forceActiveFocus()
-    }
-
     onActiveChanged: {
         if (!active)
             close()
@@ -60,7 +48,7 @@ PopupWindow {
 
     onVisibleChanged: {
         if (!visible)
-            releaseIfDone()
+            destroy()
     }
 
     Process {
@@ -71,34 +59,6 @@ PopupWindow {
     Process {
         id: terminal
         command: "wt.exe"
-    }
-
-    Process {
-        id: adminTerminal
-        command: ["powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden",
-            "-Command", "Start-Process -FilePath wt.exe -ArgumentList '-w new' -Verb RunAs"]
-    }
-
-    Process {
-        id: explorer
-        command: ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-            "-File", FileStore.resolve(Qt.resolvedUrl("../integrations/RestartExplorer.ps1").toString())]
-        timeout: 20000
-        onFinished: {
-            if (barMenu.visible)
-                barMenu.close()
-            else
-                barMenu.releaseIfDone()
-        }
-        onFailed: error => {
-            console.warn("Reiniciar Explorer:", error)
-            if (barMenu.visible) {
-                barMenu.restartFailed = true
-                cancelAction.forceActiveFocus()
-            } else {
-                barMenu.releaseIfDone()
-            }
-        }
     }
 
     component ActionButton: Templates.Button {
@@ -207,22 +167,16 @@ PopupWindow {
             anchors.fill: parent
             anchors.margins: barMenu.panelPadding
             contentWidth: width
-            contentHeight: barMenu.confirming ? confirmation.implicitHeight : actions.implicitHeight
+            contentHeight: actions.implicitHeight
             boundsBehavior: Flickable.StopAtBounds
             clip: true
             ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOff }
-            Keys.onEscapePressed: {
-                if (barMenu.confirming && !explorer.running)
-                    barMenu.dismissConfirmation()
-                else
-                    barMenu.close()
-            }
+            Keys.onEscapePressed: barMenu.close()
 
             Column {
                 id: actions
                 width: viewport.width
                 spacing: 2
-                visible: !barMenu.confirming
 
                 Label {
                     width: parent.width
@@ -254,14 +208,6 @@ PopupWindow {
                     text: ColorSchemes.translate("barMenu.terminal")
                     onClicked: {
                         terminal.start()
-                        barMenu.close()
-                    }
-                }
-                ActionButton {
-                    glyph: "\uef3d"
-                    text: ColorSchemes.translate("barMenu.terminalAsAdministrator")
-                    onClicked: {
-                        adminTerminal.start()
                         barMenu.close()
                     }
                 }
@@ -304,71 +250,10 @@ PopupWindow {
                     }
                 }
                 ActionButton {
-                    id: explorerAction
-                    glyph: "\uf053"
-                    text: ColorSchemes.translate("barMenu.restartExplorer")
-                    onClicked: {
-                        barMenu.restartFailed = false
-                        barMenu.confirming = true
-                        viewport.contentY = 0
-                        cancelAction.forceActiveFocus(Qt.TabFocusReason)
-                    }
-                }
-                ActionButton {
                     glyph: "\ue9ba"
                     text: ColorSchemes.translate("barMenu.exitYasb")
                     destructive: true
                     onClicked: barMenu.bar.context.exit()
-                }
-            }
-
-            Column {
-                id: confirmation
-                width: viewport.width
-                spacing: 6
-                visible: barMenu.confirming
-
-                Label {
-                    width: parent.width
-                    padding: 8
-                    text: ColorSchemes.translate("barMenu.restartExplorerConfirmation")
-                    font.family: barMenu.theme.menu.font.family
-                    font.pixelSize: 18
-                    font.weight: Font.DemiBold
-                    color: barMenu.theme.colors.critical
-                    Accessible.role: Accessible.Heading
-                    PopupDragArea {
-                        onMoved: (dx, dy) => barMenu.dragOffset = Qt.point(
-                            barMenu.dragOffset.x + dx, barMenu.dragOffset.y + dy)
-                    }
-                }
-                Label {
-                    width: parent.width
-                    leftPadding: 8
-                    rightPadding: 8
-                    bottomPadding: 8
-                    text: barMenu.restartFailed ? ColorSchemes.translate("barMenu.couldNotRestartExplorer")
-                        : ColorSchemes.translate("barMenu.theTaskbarAndDesktopWillDisappear")
-                    color: barMenu.restartFailed ? barMenu.theme.colors.critical : barMenu.theme.colors.textSecondary
-                    font: barMenu.theme.popup.font
-                    wrapMode: Text.WordWrap
-                }
-                ActionButton {
-                    id: cancelAction
-                    glyph: "\ue5c4"
-                    text: ColorSchemes.translate("barMenu.back")
-                    enabled: !explorer.running
-                    onClicked: barMenu.dismissConfirmation()
-                }
-                ActionButton {
-                    glyph: "\uf053"
-                    text: explorer.running ? ColorSchemes.translate("barMenu.restarting") : ColorSchemes.translate("barMenu.restartExplorer")
-                    destructive: true
-                    enabled: !explorer.running
-                    onClicked: {
-                        barMenu.restartFailed = false
-                        explorer.run()
-                    }
                 }
             }
         }
