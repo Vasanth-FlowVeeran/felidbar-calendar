@@ -6,9 +6,9 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Yasb
 import Yasb.Bar
-import Yasb.Common
 import Yasb.Themes
 import "../../components"
+import "../../components/Records"
 import "../../layouts" as Layouts
 import "../../themes" as Themes
 import "../../themes/ColorSchemes"
@@ -19,7 +19,6 @@ Item {
     component Icons: QtObject {
         property string note
         property string back
-        property string more
     }
 
     component Settings: QtObject {
@@ -50,7 +49,6 @@ Item {
         readonly property Icons icons: Icons {
             note: "\ue745"
             back: "\ue5c4"
-            more: "\ue5d3"
         }
         property int popupWidth: panelStyle.panelWidth
         property int editorHeight: 180
@@ -63,7 +61,6 @@ Item {
         property color popupSuccessColor: theme.colors.success
         property color accentColor: theme.colors.accent
         property color onAccentColor: theme.colors.textOnAccent
-        property color noteCardColor: theme.colors.controlHover
         property color tonalColor: Qt.tint(popupColor, Qt.alpha(accentColor, 0.20))
         property color cardColor: Qt.tint(popupColor, Qt.alpha(accentColor, 0.10))
         property color pinnedAccent: theme.colors.accent
@@ -198,66 +195,50 @@ Item {
         }
     }
 
+    component ViewTab: FelidButton {
+        id: tab
+        required property bool useList
+        Layout.fillWidth: true
+        Layout.preferredHeight: panelStyle.tabHeight
+        topPadding: 0
+        bottomPadding: 0
+        filled: root.listMode === useList
+        Accessible.role: Accessible.PageTab
+        Accessible.selected: filled
+        text: ColorSchemes.translate(useList ? "common.list" : "common.grid")
+        leadingGlyph: useList ? "\ue8ef" : "\ue9b0"
+        font.family: root.settings.popupFont.family
+        font.pixelSize: 13
+        font.weight: filled ? Font.DemiBold : Font.Medium
+        onClicked: {
+            root.closeNoteMenus()
+            if (!filled)
+                NotesStore.setListMode(useList)
+        }
+        background: Rectangle {
+            radius: tab.down ? 10 : height / 2
+            color: tab.filled ? root.settings.accentColor : tab.hovered ? root.settings.tonalColor : "transparent"
+            border.width: tab.visualFocus ? 1 : 0
+            border.color: tab.filled ? root.settings.onAccentColor : root.settings.accentColor
+            Behavior on color { ColorAnimation { duration: 140 } }
+        }
+    }
+
     component WidgetMenu: RecordMenu {
         settings: root.settings
         outlineColor: root.settings.menuOutlineColor
     }
 
-    component FelidMenuItem: MenuItem {
-        id: menuAction
-        property bool destructive: false
-        property bool viewChoice: false
-        property bool selectedView: false
-
-        implicitHeight: 34
-        leftPadding: 12
-        rightPadding: viewChoice || subMenu ? 32 : 12
-        font: root.settings.popupFont
-        Accessible.checkable: viewChoice
-        Accessible.checked: selectedView
-
-        arrow: Text {
-            anchors.right: parent.right
-            anchors.rightMargin: 12
-            anchors.verticalCenter: parent.verticalCenter
-            visible: !!menuAction.subMenu
-            text: "\ue5cc"
-            font.family: root.theme.popup.iconFont.family
-            font.pixelSize: 20
-            color: root.settings.accentColor
-        }
-
-        indicator: Text {
-            anchors.right: parent.right
-            anchors.rightMargin: 12
-            anchors.verticalCenter: parent.verticalCenter
-            visible: menuAction.selectedView
-            text: "\ue668"
-            font.family: root.theme.popup.iconFont.family
-            font.pixelSize: 14
-            color: root.settings.accentColor
-        }
-
-        contentItem: Text {
-            text: menuAction.text
-            font: menuAction.font
-            color: !menuAction.enabled ? root.settings.popupTertiaryTextColor
-                : menuAction.destructive ? root.settings.popupCriticalColor : root.settings.popupTextColor
-            verticalAlignment: Text.AlignVCenter
-            elide: Text.ElideRight
-        }
-        background: Rectangle {
-            radius: 10
-            color: menuAction.highlighted || menuAction.selectedView ? root.settings.tonalColor : "transparent"
-        }
+    component FelidMenuItem: RecordMenu.Entry {
+        settings: root.settings
     }
 
     component NoteColorChoice: FelidMenuItem {
         id: choice
 
         required property string colorKey
-        viewChoice: true
-        selectedView: noteMenu.colorKey === colorKey
+        showsSelection: true
+        selected: noteMenu.colorKey === colorKey
         onTriggered: {
             const uid = noteMenu.uid
             colorMenu.dismiss()
@@ -285,12 +266,8 @@ Item {
         }
     }
 
-    component FelidMenuDivider: MenuSeparator {
-        padding: 5
-        contentItem: Rectangle {
-            implicitHeight: 1
-            color: Qt.alpha(root.settings.accentColor, 0.20)
-        }
+    component FelidMenuDivider: RecordMenu.Divider {
+        accentColor: root.settings.accentColor
     }
 
     component TextMenuHandlers: SelectionMenuHandler {
@@ -339,12 +316,7 @@ Item {
     property bool showCount: configuredCount
     onConfiguredCountChanged: showCount = configuredCount
     readonly property bool listMode: NotesStore.listMode
-    onListModeChanged: {
-        if (listMode)
-            popup.view?.listView.positionViewAtBeginning()
-        else
-            popup.view?.gridView.positionViewAtBeginning()
-    }
+    onListModeChanged: popup.view?.listView.positionViewAtBeginning()
     // The note open in this bar's editor, or "" while the list shows
     property string editingUid: ""
     readonly property bool editing: editingUid !== ""
@@ -355,8 +327,13 @@ Item {
     readonly property int readingBreak: readingText.indexOf("\n")
     // The open note's last change, read again from the store whenever the notes change.
     property real editingUpdated: 0
+    property string editingColor: ""
+    property bool editingPinned: false
+    readonly property color paperTone: noteColor(editingColor).a > 0 ? noteColor(editingColor) : settings.accentColor
+    readonly property color paperInk: popupAppearance?.adjustContrast(paperTone,
+        Qt.tint(settings.popupColor, Qt.alpha(paperTone, 0.21)), settings.popupTextColor) ?? settings.popupTextColor
     property string pendingDeleteUid: ""
-    NotesAndTasksPanelMetrics { id: panelStyle }
+    NotesAndTasksPanelMetrics { id: panelStyle; panelHeight: 520 }
 
     TextEdit {
         id: copyBuffer
@@ -376,6 +353,8 @@ Item {
         if (reading)
             readingText = n?.text ?? ""
         editingUpdated = n?.updated ?? 0
+        editingColor = n?.colorKey ?? ""
+        editingPinned = n?.pinned ?? false
     }
 
     function noteLines(text: string): list<string> {
@@ -393,6 +372,20 @@ Item {
 
     function formatDate(ms: real): string {
         return Qt.locale(settings.dateLocale).toString(new Date(ms), settings.dateFormat)
+    }
+
+    property date boardDate: new Date()
+    function cardDate(ms: real): string {
+        if (settings.dateFormat !== "d MMM, HH:mm")
+            return formatDate(ms)
+        const date = new Date(ms)
+        const locale = Qt.locale(settings.dateLocale)
+        const yesterday = new Date(boardDate.getFullYear(), boardDate.getMonth(), boardDate.getDate() - 1)
+        const day = date.toDateString()
+        if (day === boardDate.toDateString() || day === yesterday.toDateString())
+            return ColorSchemes.translate(day === boardDate.toDateString() ? "common.today" : "notes.yesterday")
+                + ", " + locale.toString(date, "HH:mm")
+        return locale.toString(date, "d MMM")
     }
 
     function noteColor(key: string): color {
@@ -452,6 +445,9 @@ Item {
         textMenu.close()
         readTextMenu.close()
         submittedNote = null
+        pendingDeleteUid = ""
+        editingColor = ""
+        editingPinned = false
         editingUid = ""
         creatingNote = false
         reading = false
@@ -516,7 +512,7 @@ Item {
             pendingDeleteUid = uid
     }
 
-    function openNoteMenu(uid: string, anchor: Item) {
+    function openNoteMenu(uid: string, anchor: Item, x: real, y: real) {
         const toggled = (noteMenu.visible || colorMenu.visible) && noteMenu.uid === uid
         closeNoteMenus()
         if (toggled)
@@ -527,13 +523,7 @@ Item {
         noteMenu.uid = uid
         noteMenu.pinned = note.pinned
         noteMenu.colorKey = noteColor(note.colorKey).a > 0 ? note.colorKey : ""
-        const inset = 8
-        const corner = anchor.mapToItem(surface, anchor.width - noteMenu.implicitWidth, anchor.height + 4)
-        const panelX = Math.max(inset, Math.min(corner.x, surface.width - noteMenu.implicitWidth - inset))
-        const bottom = surface.height - noteMenu.implicitHeight - inset
-        const above = anchor.mapToItem(surface, 0, -4).y - noteMenu.implicitHeight
-        const panelY = Math.max(inset, Math.min(corner.y <= bottom ? corner.y : above, bottom))
-        noteMenu.popup(anchor, anchor.mapFromItem(surface, panelX, panelY))
+        noteMenu.openInPanel(surface, anchor, x, y + 4, y - 4)
     }
 
     function closeNoteMenus() {
@@ -544,12 +534,7 @@ Item {
     function openTextMenu(menu: WidgetMenu, field: Item, at: point) {
         field.forceActiveFocus()
         const p = field.mapToItem(surface, at.x, at.y)
-        const inset = 8
-        const right = surface.width - menu.implicitWidth - inset
-        const bottom = surface.height - menu.implicitHeight - inset
-        const x = Math.max(inset, Math.min(p.x + 4, right))
-        const y = Math.max(inset, Math.min(p.y + 8 <= bottom ? p.y + 8 : p.y - menu.implicitHeight - 6, bottom))
-        menu.popup(surface, x, y)
+        menu.openInPanel(surface, surface, p.x + 4, p.y + 8, p.y - 6)
     }
 
     function placePopup() {
@@ -638,6 +623,12 @@ Item {
         id: draftExpiry
         interval: 10 * 60 * 1000
         onTriggered: if (!popup.visible) root.closeEditor()
+    }
+
+    Timer {
+        interval: 10000
+        running: contentLoader.active && !popup.visible && !draftExpiry.running && !root.editing
+        onTriggered: contentLoader.active = false
     }
 
     Row {
@@ -740,6 +731,7 @@ Item {
         onHeightChanged: { if (visible) root.placePopup() }
         onVisibleChanged: {
             if (visible) {
+                root.boardDate = new Date()
                 draftExpiry.stop()
             } else {
                 if (root.hasDraft())
@@ -749,7 +741,6 @@ Item {
                 reveal = 0
                 root.pendingDeleteUid = ""
                 root.closeNoteMenus()
-                viewMenu.close()
                 textMenu.close()
                 readTextMenu.close()
             }
@@ -779,7 +770,6 @@ Item {
             component NotesView: ColumnLayout {
                 readonly property alias heading: headerTitle
                 readonly property alias listView: notesList
-                readonly property alias gridView: notesGrid
                 readonly property alias titleField: titleEditor
                 readonly property alias bodyField: editor
                 spacing: panelStyle.gap
@@ -800,56 +790,30 @@ Item {
                         onActivated: root.closeEditor()
                     }
 
-                    Text {
+                    Rectangle {
                         visible: !root.editing
-                        text: "\uea19"
-                        font.family: root.theme.popup.iconFont.family
-                        font.pixelSize: panelStyle.titleSize
-                        color: root.settings.accentColor
-                    }
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 0
-
+                        implicitWidth: 32
+                        implicitHeight: 32
+                        radius: 11
+                        color: root.settings.cardColor
                         Text {
-                            text: root.editing ? ColorSchemes.translate("notes.notebook") : ColorSchemes.translate("notes.myNotebook")
+                            anchors.centerIn: parent
+                            text: "\ue873"
+                            font.family: root.theme.popup.iconFont.family
+                            font.pixelSize: 20
                             color: root.settings.accentColor
-                            font.family: root.settings.smallFont.family
-                            font.pixelSize: 11
-                            font.weight: 600
-                            font.letterSpacing: 1.5
                         }
-
-                        Text {
-                            id: headerTitle
-                            Layout.fillWidth: true
-                            elide: Text.ElideRight
-                            text: !root.editing ? ColorSchemes.translate("notes.title") : root.creatingNote ? ColorSchemes.translate("notes.newNote")
-                                : root.reading ? ColorSchemes.translate("notes.preview") : ColorSchemes.translate("notes.editNote")
-                            textFormat: Text.PlainText
-                            color: root.settings.popupTextColor
-                            font: root.settings.popupTitleFont
-                        }
-
                     }
 
-                    IconButton {
-                        id: viewButton
-                        visible: !root.editing
-                        glyph: root.settings.icons.more
-                        glyphFont: root.theme.popup.iconFont
-                        glyphSize: 17
-                        name: ColorSchemes.translate("common.viewOptions")
-                        glyphColor: root.settings.accentColor
-                        idleColor: viewMenu.visible ? root.settings.tonalColor : root.settings.cardColor
-                        hoverColor: root.settings.tonalColor
-                        onActivated: {
-                            if (viewMenu.visible)
-                                viewMenu.close()
-                            else
-                                viewMenu.popup(viewButton, viewButton.width - viewMenu.implicitWidth, viewButton.height + 4)
-                        }
+                    Text {
+                        id: headerTitle
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
+                        text: !root.editing ? ColorSchemes.translate("notes.title") : root.creatingNote ? ColorSchemes.translate("notes.newNote")
+                            : root.reading ? ColorSchemes.translate("notes.preview") : ColorSchemes.translate("notes.editNote")
+                        textFormat: Text.PlainText
+                        color: root.settings.popupTextColor
+                        font: root.settings.popupTitleFont
                     }
 
                     PopupPinButton {
@@ -859,48 +823,19 @@ Item {
                     }
                 }
 
-                RowLayout {
+                Rectangle {
                     Layout.fillWidth: true
                     visible: !root.editing
-                    Layout.fillHeight: false
-                    Layout.minimumHeight: panelStyle.controlHeight
-                    Layout.preferredHeight: panelStyle.controlHeight
-                    Layout.maximumHeight: panelStyle.controlHeight
-                    spacing: panelStyle.gap
-
-                    Rectangle {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        radius: height / 2
-                        color: root.settings.cardColor
-
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: panelStyle.cardPadding
-                            anchors.rightMargin: panelStyle.cardPadding
-                            spacing: panelStyle.gap
-                            Text {
-                                text: "\ue745"
-                                font.family: root.theme.popup.iconFont.family
-                                font.pixelSize: 18
-                                color: root.settings.accentColor
-                            }
-                            Text {
-                                Layout.fillWidth: true
-                                text: ColorSchemes.translate("notes.everyIdeaDeservesAPlace")
-                                font: root.settings.popupFont
-                                color: root.settings.popupSecondaryTextColor
-                                elide: Text.ElideRight
-                            }
-                        }
-                    }
-
-                    FelidButton {
-                        text: ColorSchemes.translate("notes.newNote")
-                        leadingGlyph: "\ue145"
-                        filled: true
-                        Layout.fillHeight: true
-                        onClicked: root.newNote()
+                    Layout.preferredHeight: panelStyle.tabHeight + 6
+                    radius: height / 2
+                    color: Qt.tint(root.settings.popupColor, Qt.alpha(root.settings.accentColor, 0.065))
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.margins: 3
+                        uniformCellSizes: true
+                        spacing: 2
+                        ViewTab { useList: true }
+                        ViewTab { useList: false }
                     }
                 }
 
@@ -920,33 +855,6 @@ Item {
                     Keys.onReturnPressed: NotesStore.retry()
                     Keys.onSpacePressed: NotesStore.retry()
                     TapHandler { enabled: NotesStore.error !== ""; onTapped: NotesStore.retry() }
-                }
-
-                RowLayout {
-                    visible: !root.editing
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: panelStyle.tabHeight
-                    spacing: panelStyle.gap
-
-                    MetadataBadge {
-                        glyph: "\ue865"
-                        label: root.count === 1 ? ColorSchemes.translate("notes.value1Note") : ColorSchemes.translate("notes.count").arg(root.count)
-                        foreground: root.settings.popupSecondaryTextColor
-                        labelFont: root.settings.smallFont
-                        iconFont: root.theme.popup.iconFont
-                        tinted: true
-                    }
-
-                    Item { Layout.fillWidth: true }
-
-                    MetadataBadge {
-                        glyph: root.listMode ? "\ue8ef" : "\ue9b0"
-                        label: ColorSchemes.translate(root.listMode ? "common.list" : "common.grid")
-                        foreground: root.settings.accentColor
-                        labelFont: root.settings.smallFont
-                        iconFont: root.theme.popup.iconFont
-                        tinted: true
-                    }
                 }
 
                 // The notes board
@@ -971,66 +879,57 @@ Item {
                     }
                 }
 
-                GridView {
-                    id: notesGrid
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.minimumHeight: 0
-                    visible: !root.editing && !root.listMode && root.count > 0
-                    clip: true
-                    cellWidth: Math.floor((width - panelStyle.scrollGutter) / 2)
-                    cellHeight: panelStyle.gridCellHeight
-                    bottomMargin: panelStyle.gap
-                    boundsBehavior: Flickable.StopAtBounds
-                    model: !root.listMode ? NotesStore.notes : null
-                    delegate: noteDelegate
-                    onMovementStarted: root.closeNoteMenus()
-                    ScrollBar.vertical: ThemedScrollBar { ink: root.settings.popupSecondaryTextColor }
-                }
-
                 ListView {
                     id: notesList
 
+                    // Start a fresh row at the section boundary, even for an odd pinned count.
+                    readonly property int columns: root.listMode ? 1 : 2
+                    readonly property int pins: NotesStore.pinnedCount
+                    readonly property int pinnedRows: Math.ceil(pins / columns)
+                    // A pin move changes the item at an index without changing the row count.
+                    property int orderRevision: 0
+                    Connections {
+                        target: NotesStore.notes
+                        function onRowsMoved() { notesList.orderRevision++ }
+                    }
+                    function recordAt(index: int, revision: int): var {
+                        return index < root.count ? NotesStore.notes.get(index) : null
+                    }
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.minimumHeight: 0
-                    visible: !root.editing && root.listMode && root.count > 0
+                    visible: !root.editing && root.count > 0
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
-                    bottomMargin: panelStyle.gap
-                    model: root.listMode ? NotesStore.notes : null
-                    delegate: noteDelegate
+                    model: pinnedRows + Math.ceil((root.count - pins) / columns)
                     onMovementStarted: root.closeNoteMenus()
-                    section.property: "pinned"
-                    ScrollBar.vertical: ThemedScrollBar { ink: root.settings.popupSecondaryTextColor }
-                    section.delegate: Item {
-                        id: noteSection
-
-                        required property string section
+                    delegate: Column {
+                        id: boardRow
+                        required property int index
+                        readonly property bool pinned: index < notesList.pinnedRows
+                        readonly property int first: pinned ? index * notesList.columns
+                            : notesList.pins + (index - notesList.pinnedRows) * notesList.columns
                         width: ListView.view.width
-                        implicitHeight: 24
 
                         RowLayout {
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.bottom: parent.bottom
-                            anchors.leftMargin: 24
-                            anchors.rightMargin: 24
-                            anchors.bottomMargin: 5
+                            visible: boardRow.index === 0 || boardRow.index === notesList.pinnedRows
+                            x: 3
+                            width: parent.width - 6
+                            height: 22
                             spacing: 7
 
                             Rectangle {
                                 implicitWidth: 5
                                 implicitHeight: 5
                                 radius: 2.5
-                                color: root.settings.popupSecondaryTextColor
+                                color: sectionTitle.color
                             }
                             Text {
-                                text: noteSection.section === "true" ? ColorSchemes.translate("common.pinnedGroup") : ColorSchemes.translate("common.recent")
-                                color: root.settings.popupSecondaryTextColor
+                                id: sectionTitle
+                                text: ColorSchemes.translate(boardRow.pinned ? "common.pinnedGroup" : "common.recent")
+                                color: boardRow.pinned ? root.settings.pinnedAccent : root.settings.popupSecondaryTextColor
                                 font.family: root.settings.smallFont.family
-                                font.pixelSize: root.settings.smallFont.pixelSize
+                                font.pixelSize: 13
                                 font.weight: Font.DemiBold
                             }
                             Rectangle {
@@ -1039,46 +938,51 @@ Item {
                                 color: Qt.alpha(root.settings.popupSecondaryTextColor, 0.22)
                             }
                         }
+                        Row {
+                            spacing: panelStyle.gap
+                            Repeater {
+                                model: {
+                                    const start = boardRow.first
+                                    const end = Math.min(root.count, boardRow.pinned ? notesList.pins : root.count)
+                                    if (start < 0 || start >= end)
+                                        return []
+                                    return notesList.columns === 2 && start + 1 < end ? [start, start + 1] : [start]
+                                }
+                                delegate: noteDelegate
+                            }
+                        }
                     }
                 }
 
                 Component {
                     id: noteDelegate
-
                     Item {
                         id: entry
 
-                        required property string uid
-                        required property string text
-                        required property real updated
-                        required property bool pinned
-                        required property string colorKey
-                        readonly property list<string> lines: root.noteLines(text)
+                        required property int modelData
+                        readonly property var record: notesList.recordAt(modelData, notesList.orderRevision)
+                        readonly property string uid: record?.uid ?? ""
+                        readonly property bool pinned: record?.pinned ?? false
+                        readonly property list<string> lines: root.noteLines(record?.text ?? "")
                         readonly property string titleText: lines[0] ?? ColorSchemes.translate("notes.emptyNote")
                         readonly property string rest: lines.slice(1).join("\n")
-                        readonly property color customColor: root.noteColor(colorKey)
-                        readonly property bool gridCard: !!GridView.view
+                        readonly property color customColor: root.noteColor(record?.colorKey ?? "")
+                        readonly property bool gridCard: !root.listMode
                         readonly property bool hasColor: customColor.a > 0
                         readonly property bool hasPreview: rest !== "" && root.settings.previewLines > 0
-                        width: gridCard ? GridView.view.cellWidth : (ListView.view?.width ?? 0)
-                        height: gridCard ? GridView.view.cellHeight : panelStyle.listRowHeight
+                        width: !gridCard || (pinned && notesList.pins === 1) ? notesList.width : Math.floor((notesList.width - panelStyle.gap) / 2)
+                        height: gridCard ? 104 : panelStyle.listRowHeight
 
                         Rectangle {
                             id: card
 
                             anchors.fill: parent
-                            anchors.leftMargin: 0
-                            anchors.rightMargin: entry.gridCard ? panelStyle.gap : panelStyle.scrollGutter + panelStyle.gap
                             anchors.topMargin: entry.gridCard ? 3 : 2
                             anchors.bottomMargin: anchors.topMargin
                             radius: root.settings.cardRadius
-                            color: entry.gridCard
-                                ? (entry.hasColor
-                                    ? Qt.tint(root.settings.cardColor, Qt.alpha(entry.customColor, cardHover.hovered ? 0.29 : 0.21))
-                                    : Qt.tint(root.settings.noteCardColor, Qt.alpha(root.settings.accentColor, cardHover.hovered ? 0.06 : 0)))
-                                : Qt.tint(root.settings.popupColor, Qt.alpha(
-                                    entry.hasColor ? entry.customColor : root.settings.accentColor,
-                                    cardHover.hovered ? (entry.hasColor ? 0.20 : 0.13) : entry.hasColor ? 0.13 : 0.07))
+                            color: Qt.tint(root.settings.popupColor,
+                                Qt.alpha(entry.hasColor ? entry.customColor : root.settings.accentColor,
+                                    (entry.hasColor || entry.pinned ? 0.14 : 0.065) + (cardHover.hovered ? 0.07 : 0)))
                             Behavior on color { ColorAnimation { duration: 130 } }
 
                             HoverHandler {
@@ -1093,7 +997,20 @@ Item {
                                 activeFocusOnTab: true
                                 Accessible.role: Accessible.Button
                                 Accessible.name: entry.pinned ? ColorSchemes.translate("notes.pinnedNote").arg(entry.titleText) : entry.titleText
-                                onClicked: root.openReader(entry.uid)
+                                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                onClicked: mouse => {
+                                    if (mouse.button === Qt.RightButton)
+                                        root.openNoteMenu(entry.uid, card, mouse.x, mouse.y)
+                                    else
+                                        root.openReader(entry.uid)
+                                }
+                                onPressAndHold: mouse => root.openNoteMenu(entry.uid, card, mouse.x, mouse.y)
+                                Keys.onPressed: event => {
+                                    if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && event.modifiers === Qt.ShiftModifier)) {
+                                        event.accepted = true
+                                        root.openNoteMenu(entry.uid, card, panelStyle.cardPadding, height / 2)
+                                    }
+                                }
                                 Accessible.onPressAction: root.openReader(entry.uid)
                                 Keys.onReturnPressed: root.openReader(entry.uid)
                                 Keys.onSpacePressed: root.openReader(entry.uid)
@@ -1101,50 +1018,32 @@ Item {
                             border.width: noteArea.activeFocus ? 2 : 0
                             border.color: root.settings.accentColor
 
-                            IconButton {
-                                id: noteMoreButton
-
-                                implicitWidth: 28
-                                implicitHeight: 28
-                                z: 1
-                                anchors.right: parent.right
-                                anchors.rightMargin: 6
-                                anchors.top: entry.gridCard ? parent.top : undefined
-                                anchors.topMargin: 6
-                                anchors.verticalCenter: entry.gridCard ? undefined : parent.verticalCenter
-                                glyph: root.settings.icons.more
-                                name: ColorSchemes.translate("notes.noteMenu")
-                                glyphColor: root.settings.popupSecondaryTextColor
-                                hoverColor: root.settings.popupHoverColor
-                                glyphFont: root.theme.popup.iconFont
-                                onActivated: root.openNoteMenu(entry.uid, noteMoreButton)
-                            }
-
-                            ColumnLayout {
-                                visible: entry.gridCard
-                                anchors.top: parent.top
+                            RowLayout {
+                                id: titleRow
                                 anchors.left: parent.left
                                 anchors.right: parent.right
-                                anchors.bottom: cardFooter.top
+                                anchors.top: parent.top
                                 anchors.margins: panelStyle.cardPadding
-                                anchors.bottomMargin: 3
-                                clip: true
-                                spacing: 3
-
-                                MetadataBadge {
+                                anchors.topMargin: entry.gridCard ? 9 : entry.hasPreview ? 4 : (card.height - height) / 2
+                                anchors.rightMargin: !entry.gridCard && !entry.hasPreview ? stamp.width + 18 : panelStyle.cardPadding
+                                spacing: 6
+                                Rectangle {
                                     visible: entry.pinned
-                                    Layout.preferredHeight: 19
-                                    glyph: "\uf10d"
-                                    label: ColorSchemes.translate("common.pinned")
-                                    foreground: root.settings.pinnedAccent
-                                    labelFont: root.settings.smallFont
-                                    iconFont: root.theme.popup.iconFont
-                                    tinted: true
+                                    implicitWidth: 20
+                                    implicitHeight: 20
+                                    radius: 7
+                                    color: Qt.alpha(root.settings.pinnedAccent, 0.14)
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: "\uf10d"
+                                        font.family: root.theme.popup.iconFont.family
+                                        font.pixelSize: 15
+                                        color: root.settings.pinnedAccent
+                                    }
                                 }
-
                                 Text {
                                     Layout.fillWidth: true
-                                    Layout.rightMargin: entry.pinned ? 0 : noteMoreButton.width + 6 - panelStyle.cardPadding
+                                    Layout.minimumWidth: 0
                                     text: entry.titleText
                                     textFormat: Text.PlainText
                                     elide: Text.ElideRight
@@ -1152,124 +1051,64 @@ Item {
                                     font: root.settings.noteTitleFont
                                 }
 
-                                Text {
-                                    Layout.fillWidth: true
-                                    visible: entry.hasPreview
-                                    text: entry.rest
-                                    textFormat: Text.PlainText
-                                    wrapMode: Text.Wrap
-                                    elide: Text.ElideRight
-                                    maximumLineCount: Math.min(entry.pinned ? 2 : 3, root.settings.previewLines)
-                                    color: root.settings.popupSecondaryTextColor
-                                    font: root.settings.popupFont
-                                }
-
-                                Item { Layout.fillHeight: true }
                             }
 
-                            MetadataBadge {
-                                id: cardFooter
-                                visible: entry.gridCard
+                            Text {
+                                visible: entry.hasPreview
                                 anchors.left: parent.left
                                 anchors.right: parent.right
-                                anchors.bottom: parent.bottom
-                                anchors.leftMargin: panelStyle.cardPadding
-                                anchors.rightMargin: panelStyle.cardPadding
-                                anchors.bottomMargin: 7
-                                height: implicitHeight
-                                glyph: "\ue935"
-                                label: root.formatDate(entry.updated)
-                                foreground: root.settings.popupSecondaryTextColor
-                                labelFont: root.settings.smallFont
-                                iconFont: root.theme.popup.iconFont
+                                anchors.top: titleRow.bottom
+                                anchors.margins: panelStyle.cardPadding
+                                anchors.topMargin: entry.gridCard ? 5 : 1
+                                anchors.rightMargin: entry.gridCard ? panelStyle.cardPadding : stamp.width + 18
+                                text: entry.rest.replace(/\s+/g, " ")
+                                textFormat: Text.PlainText
+                                wrapMode: entry.gridCard ? Text.Wrap : Text.NoWrap
+                                elide: Text.ElideRight
+                                maximumLineCount: entry.gridCard ? Math.min(2, root.settings.previewLines) : 1
+                                color: root.settings.popupSecondaryTextColor
+                                font: entry.gridCard ? root.settings.popupFont : root.settings.smallFont
                             }
 
-                            RowLayout {
-                                visible: !entry.gridCard
-                                anchors.left: parent.left
-                                anchors.right: noteMoreButton.left
-                                anchors.verticalCenter: parent.verticalCenter
-                                anchors.leftMargin: panelStyle.cardPadding
-                                anchors.rightMargin: 4
-                                spacing: panelStyle.gap
-
-                                MetadataBadge {
-                                    visible: entry.pinned
-                                    Layout.preferredHeight: 20
-                                    glyph: "\uf10d"
-                                    Accessible.name: ColorSchemes.translate("common.pinned")
-                                    foreground: root.settings.pinnedAccent
-                                    labelFont: root.settings.smallFont
-                                    iconFont: root.theme.popup.iconFont
-                                }
-
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    Layout.minimumWidth: 0
-                                    spacing: 1
-
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: entry.titleText
-                                        textFormat: Text.PlainText
-                                        elide: Text.ElideRight
-                                        color: root.settings.popupTextColor
-                                        font: root.settings.noteTitleFont
-                                    }
-                                    Text {
-                                        Layout.fillWidth: true
-                                        visible: entry.hasPreview
-                                        text: entry.rest.replace(/\s+/g, " ")
-                                        textFormat: Text.PlainText
-                                        elide: Text.ElideRight
-                                        color: root.settings.popupSecondaryTextColor
-                                        font: root.settings.smallFont
-                                    }
-                                }
-
-                                MetadataBadge {
-                                    Layout.maximumWidth: Math.floor(card.width * 0.32)
-                                    glyph: "\ue935"
-                                    label: root.formatDate(entry.updated)
-                                    foreground: root.settings.popupSecondaryTextColor
-                                    labelFont: root.settings.smallFont
-                                    iconFont: root.theme.popup.iconFont
-                                }
+                            Text {
+                                id: stamp
+                                anchors.left: entry.gridCard ? parent.left : undefined
+                                anchors.right: entry.gridCard ? undefined : parent.right
+                                anchors.bottom: parent.bottom
+                                anchors.margins: panelStyle.cardPadding
+                                anchors.bottomMargin: entry.gridCard ? 7 : entry.hasPreview ? 6 : (card.height - height) / 2
+                                text: root.cardDate(entry.record?.updated ?? 0)
+                                color: root.settings.popupSecondaryTextColor
+                                font: root.settings.smallFont
                             }
                         }
                     }
                 }
 
-                RowLayout {
-
-                    visible: !root.editing && root.pendingDeleteUid !== ""
+                Rectangle {
+                    visible: !root.editing
                     Layout.fillWidth: true
-                    spacing: 6
+                    implicitHeight: 1
+                    color: Qt.alpha(root.settings.popupSecondaryTextColor, 0.18)
+                }
 
+                RowLayout {
+                    visible: !root.editing && !root.pendingDeleteUid
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: panelStyle.controlHeight
                     Text {
                         Layout.fillWidth: true
-                        text: ColorSchemes.translate("common.deleteConfirmation").arg(root.noteLines(NotesStore.note(root.pendingDeleteUid)?.text ?? "")[0]
-                            ?? ColorSchemes.translate("notes.emptyNote"))
-                        textFormat: Text.PlainText
-                        color: root.settings.popupCriticalColor
+                        Layout.leftMargin: 3
+                        text: root.count === 1 ? ColorSchemes.translate("notes.value1Note") : ColorSchemes.translate("notes.count").arg(root.count)
+                        color: root.settings.popupSecondaryTextColor
                         font: root.settings.popupFont
-                        wrapMode: Text.Wrap
-                        maximumLineCount: 2
-                        elide: Text.ElideRight
                     }
                     FelidButton {
-                        text: ColorSchemes.translate("common.cancel")
-                        onClicked: root.pendingDeleteUid = ""
-                    }
-                    FelidButton {
+                        text: ColorSchemes.translate("notes.newNote")
+                        leadingGlyph: "\ue145"
                         filled: true
-                        fillColor: root.settings.popupCriticalColor
-                        text: ColorSchemes.translate("common.delete")
-                        onClicked: {
-                            const uid = root.pendingDeleteUid
-                            root.pendingDeleteUid = ""
-                            root.removeNote(uid)
-                        }
+                        Layout.preferredHeight: panelStyle.controlHeight
+                        onClicked: root.newNote()
                     }
                 }
 
@@ -1292,8 +1131,8 @@ Item {
                     }
 
                     background: Rectangle {
-                        radius: root.settings.cardRadius
-                        color: root.settings.noteCardColor
+                        radius: Math.min(20, root.settings.popupRadius)
+                        color: Qt.tint(root.settings.popupColor, Qt.alpha(root.paperTone, 0.065))
                     }
 
                     Column {
@@ -1302,14 +1141,42 @@ Item {
                         width: readerScroll.availableWidth
                         padding: 16
                         rightPadding: padding + panelStyle.scrollGutter
-                        spacing: 10
+                        spacing: 14
 
-                        ReadingText {
+                        RowLayout {
                             width: readerColumn.width - readerColumn.leftPadding - readerColumn.rightPadding
-                            text: root.readingBreak < 0 ? root.readingText : root.readingText.slice(0, root.readingBreak)
-                            font: root.settings.noteTitleFont
+                            spacing: 9
+                            Rectangle {
+                                Layout.alignment: Qt.AlignTop
+                                implicitWidth: 30
+                                implicitHeight: 30
+                                radius: 10
+                                color: Qt.alpha(root.paperTone, 0.15)
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: root.editingPinned ? "\uf10d" : "\ue873"
+                                    font.family: root.theme.popup.iconFont.family
+                                    font.pixelSize: 18
+                                    color: root.paperInk
+                                    Accessible.name: root.editingPinned ? ColorSchemes.translate("common.pinned") : ""
+                                }
+                            }
+                            ReadingText {
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                text: root.readingBreak < 0 ? root.readingText : root.readingText.slice(0, root.readingBreak)
+                                font.family: root.settings.noteTitleFont.family
+                                font.pixelSize: 19
+                                font.weight: Font.DemiBold
+                            }
                         }
 
+                        Rectangle {
+                            width: readerColumn.width - readerColumn.leftPadding - readerColumn.rightPadding
+                            visible: root.readingBreak >= 0
+                            height: 1
+                            color: Qt.alpha(root.paperTone, 0.24)
+                        }
                         ReadingText {
                             width: readerColumn.width - readerColumn.leftPadding - readerColumn.rightPadding
                             visible: text !== ""
@@ -1318,27 +1185,25 @@ Item {
                     }
                 }
 
-                Text {
-                    Layout.fillWidth: true
-                    visible: root.editingForm
-                    text: ColorSchemes.translate("common.title")
-                    color: root.settings.popupSecondaryTextColor
-                    font: root.settings.smallFont
-                }
-
                 TextField {
                     id: titleEditor
 
                     Layout.fillWidth: true
-                    Layout.preferredHeight: panelStyle.controlHeight
+                    Layout.preferredHeight: 56
                     visible: root.editingForm
                     placeholderText: ColorSchemes.translate("notes.giveYourNoteATitle")
                     color: root.settings.popupTextColor
                     placeholderTextColor: root.settings.popupSecondaryTextColor
-                    font: root.settings.noteTitleFont
+                    font.family: root.settings.noteTitleFont.family
+                    font.pixelSize: 18
+                    font.weight: Font.DemiBold
                     renderType: TextInput.NativeRendering
-                    leftPadding: 16
+                    leftPadding: 46
                     rightPadding: 16
+                    topPadding: 0
+                    bottomPadding: 0
+                    verticalAlignment: TextInput.AlignVCenter
+                    onAccepted: editor.forceActiveFocus()
                     selectByMouse: true
                     persistentSelection: textMenu.input === titleEditor
                     selectionColor: root.settings.accentColor
@@ -1349,19 +1214,21 @@ Item {
                     TextMenuHandlers { input: titleEditor }
 
                     background: Rectangle {
-                        radius: panelStyle.cardRadius
-                        color: root.settings.noteCardColor
-                        border.width: titleEditor.activeFocus ? 1 : 0
-                        border.color: root.settings.accentColor
+                        radius: Math.min(20, root.settings.popupRadius)
+                        bottomLeftRadius: 6
+                        bottomRightRadius: 6
+                        color: Qt.tint(root.settings.popupColor, Qt.alpha(root.paperTone, titleEditor.activeFocus ? 0.18 : 0.105))
+                        Behavior on color { ColorAnimation { duration: 140 } }
+                        Text {
+                            anchors.left: parent.left
+                            anchors.leftMargin: 15
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "\ue3c9"
+                            font.family: root.theme.popup.iconFont.family
+                            font.pixelSize: 20
+                            color: root.paperInk
+                        }
                     }
-                }
-
-                Text {
-                    Layout.fillWidth: true
-                    visible: root.editingForm
-                    text: ColorSchemes.translate("notes.content")
-                    color: root.settings.popupSecondaryTextColor
-                    font: root.settings.smallFont
                 }
 
                 ScrollView {
@@ -1371,16 +1238,18 @@ Item {
                     Layout.fillHeight: true
                     Layout.minimumHeight: 0
                     Layout.preferredHeight: root.settings.editorHeight
+                    Layout.topMargin: -3
                     visible: root.editingForm
                     clip: true
                     contentWidth: availableWidth
                     ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
                     ScrollBar.vertical: ThemedScrollBar { ink: root.settings.popupSecondaryTextColor }
                     background: Rectangle {
-                        radius: root.settings.cardRadius
-                        color: root.settings.noteCardColor
-                        border.width: editor.activeFocus ? 1 : 0
-                        border.color: root.settings.accentColor
+                        radius: Math.min(20, root.settings.popupRadius)
+                        topLeftRadius: 6
+                        topRightRadius: 6
+                        color: Qt.tint(root.settings.popupColor, Qt.alpha(root.paperTone, editor.activeFocus ? 0.105 : 0.065))
+                        Behavior on color { ColorAnimation { duration: 140 } }
                     }
 
                     TextArea {
@@ -1389,7 +1258,7 @@ Item {
                         ContextMenu.menu: null
                         TextMenuHandlers { edit: editor }
 
-                        leftPadding: 12
+                        leftPadding: 16
                         rightPadding: leftPadding + panelStyle.scrollGutter
                         topPadding: 12
                         bottomPadding: 12
@@ -1403,7 +1272,7 @@ Item {
                         selectedTextColor: root.settings.onAccentColor
                         placeholderText: ColorSchemes.translate("notes.writeYourNote")
                         color: root.settings.popupTextColor
-                        placeholderTextColor: root.settings.popupTertiaryTextColor
+                        placeholderTextColor: root.settings.popupSecondaryTextColor
                         font: root.settings.popupFont
                         background: Item {}
                         Accessible.name: ColorSchemes.translate("notes.noteContent")
@@ -1412,36 +1281,97 @@ Item {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    visible: root.editingForm
-                    spacing: panelStyle.gap
-
-                    Item { Layout.fillWidth: true }
-
-                    FelidButton {
-                        Layout.preferredHeight: panelStyle.controlHeight
-                        text: ColorSchemes.translate("common.cancel")
-                        onClicked: root.closeEditor()
+                    Layout.leftMargin: 5
+                    Layout.preferredHeight: 26
+                    visible: root.editing && !root.pendingDeleteUid
+                    spacing: 5
+                    Text {
+                        text: root.creatingNote ? "\ue745" : "\ue8b5"
+                        font.family: root.theme.popup.iconFont.family
+                        font.pixelSize: 15
+                        color: root.paperInk
                     }
-
-                    FelidButton {
-                        Layout.preferredHeight: panelStyle.controlHeight
-                        filled: true
-                        text: ColorSchemes.translate("common.save")
-                        enabled: titleEditor.text.trim() !== ""
-                        onClicked: root.saveEditor()
+                    Text {
+                        Layout.fillWidth: true
+                        readonly property int totalCharacters: root.reading ? root.readingText.length
+                            : titleEditor.length + (editor.length > 0 ? editor.length + 1 : 0)
+                        text: root.creatingNote ? ColorSchemes.translate("notes.draftCharacters").arg(totalCharacters)
+                            : ColorSchemes.translate("notes.editedCharacters").arg(root.formatDate(root.editingUpdated)).arg(totalCharacters)
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
+                        color: root.settings.popupSecondaryTextColor
+                        font: root.settings.smallFont
                     }
                 }
 
-                Text {
+                Rectangle {
                     Layout.fillWidth: true
-                    visible: root.editing
-                    readonly property int totalCharacters: root.reading ? root.readingText.length
-                        : titleEditor.length + (editor.length > 0 ? editor.length + 1 : 0)
-                    text: root.creatingNote ? ColorSchemes.translate("notes.draftCharacters").arg(totalCharacters)
-                        : ColorSchemes.translate("notes.editedCharacters").arg(root.formatDate(root.editingUpdated)).arg(totalCharacters)
-                    textFormat: Text.PlainText
-                    color: root.settings.popupTertiaryTextColor
-                    font: root.settings.smallFont
+                    visible: root.pendingDeleteUid !== ""
+                    implicitHeight: confirmation.implicitHeight + 18
+                    radius: root.settings.cardRadius
+                    color: Qt.alpha(root.settings.popupCriticalColor, 0.12)
+                    Text {
+                        id: confirmation
+                        anchors.centerIn: parent
+                        width: parent.width - 24
+                        text: visible ? ColorSchemes.translate("common.deleteConfirmation").arg(root.noteLines(NotesStore.note(root.pendingDeleteUid)?.text ?? "")[0]
+                            ?? ColorSchemes.translate("notes.emptyNote")) : ""
+                        textFormat: Text.PlainText
+                        color: root.settings.popupTextColor
+                        font: root.settings.popupFont
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                    }
+                }
+
+                RowLayout {
+                    id: actions
+                    readonly property bool deleting: root.pendingDeleteUid !== ""
+                    readonly property bool viewing: root.reading && !deleting
+                    visible: root.editing || deleting
+                    Layout.fillWidth: true
+                    uniformCellSizes: true
+                    spacing: 8
+                    FelidButton {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 40
+                        text: ColorSchemes.translate(actions.viewing ? "common.delete" : "common.cancel")
+                        leadingGlyph: actions.viewing ? "\ue872" : "\ue5cd"
+                        filled: actions.viewing
+                        fillColor: Qt.tint(root.settings.popupColor, Qt.alpha(root.settings.popupCriticalColor, 0.13))
+                        inkColor: root.popupAppearance?.adjustContrast(root.settings.popupCriticalColor,
+                            fillColor, root.settings.popupTextColor) ?? root.settings.popupTextColor
+                        onClicked: {
+                            if (actions.deleting)
+                                root.pendingDeleteUid = ""
+                            else if (root.reading)
+                                root.confirmRemove(root.editingUid)
+                            else
+                                root.closeEditor()
+                        }
+                    }
+                    FelidButton {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 40
+                        filled: true
+                        fillColor: actions.deleting ? root.settings.popupCriticalColor : root.settings.accentColor
+                        inkColor: actions.deleting ? (root.popupAppearance?.contrastingText(fillColor) ?? root.settings.onAccentColor)
+                            : root.settings.onAccentColor
+                        text: ColorSchemes.translate(actions.deleting ? "common.delete" : actions.viewing ? "common.edit" : "common.save")
+                        leadingGlyph: actions.deleting ? "\ue872" : actions.viewing ? "\ue3c9" : "\ue5ca"
+                        enabled: actions.deleting || actions.viewing || titleEditor.text.trim() !== ""
+                        onClicked: {
+                            if (actions.deleting) {
+                                const uid = root.pendingDeleteUid
+                                root.pendingDeleteUid = ""
+                                root.removeNote(uid)
+                            } else if (root.reading)
+                                root.openEditor(root.editingUid)
+                            else
+                                root.saveEditor()
+                        }
+                    }
                 }
             }
 
@@ -1509,25 +1439,6 @@ Item {
                     text: ColorSchemes.translate("common.selectAll")
                     enabled: (readTextMenu.field?.length ?? 0) > 0
                     onTriggered: readTextMenu.field?.selectAll()
-                }
-            }
-
-            WidgetMenu {
-                id: viewMenu
-                closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
-
-                FelidMenuItem {
-                    text: ColorSchemes.translate("common.grid")
-                    viewChoice: true
-                    selectedView: !root.listMode
-                    onTriggered: NotesStore.setListMode(false)
-                }
-
-                FelidMenuItem {
-                    text: ColorSchemes.translate("common.list")
-                    viewChoice: true
-                    selectedView: root.listMode
-                    onTriggered: NotesStore.setListMode(true)
                 }
             }
 
@@ -1619,7 +1530,7 @@ Item {
                 }
                 FelidMenuDivider {}
                 FelidMenuItem {
-                    destructive: true
+                    labelColor: root.settings.popupCriticalColor
                     text: ColorSchemes.translate("common.delete")
                     onTriggered: {
                         const uid = noteMenu.uid

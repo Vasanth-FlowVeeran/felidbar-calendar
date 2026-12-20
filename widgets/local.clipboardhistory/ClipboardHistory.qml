@@ -249,8 +249,10 @@ Item {
         readingCursor = atCursor
         status = ""
         response = null
+        clipboardTip.validUntil = 0
         const args = ["powershell.exe", "-NoProfile", "-NonInteractive", "-Sta", "-ExecutionPolicy", "Bypass",
-            "-File", FileStore.resolve(Qt.resolvedUrl("ClipboardHistory.ps1").toString()), "-Action", action]
+            "-File", FileStore.resolve(Qt.resolvedUrl("ClipboardHistory.ps1").toString()), "-Action", action,
+            "-PanelWidthPx", String(Math.min(192, Math.ceil(96 * root.Screen.devicePixelRatio)))]
         if (favoritesPath !== "")
             args.push("-FavoritesPath", favoritesPath)
         if (itemId)
@@ -268,6 +270,9 @@ Item {
     }
 
     function finishRequest(result: var) {
+        response = null
+        if (result?.historyStatus === "Success" && Number.isInteger(result.historyCount))
+            clipboardTip.remember({ status: "Success", count: result.historyCount })
         if (result?.orphaned > 0)
             console.warn("Orphaned store temporaries retained: clipboard", result.orphaned)
         const currentOperation = operation
@@ -427,13 +432,19 @@ Item {
         id: clipboardTip
 
         property var summary: null
+        property double validUntil: 0
+
+        function remember(value: var) {
+            summary = value
+            validUntil = value.status === "Success" ? Date.now() + 3000 : 0
+        }
 
         bar: root.bar
         anchorItem: barIcon
         hoverRequested: clipboardButton.hovered && !clipboardButton.pressed && !popup.visible
         tonalDetail: true
         onAboutToShow: {
-            if (!historyCount.running) {
+            if (!historyCount.running && !history.running && Date.now() >= validUntil) {
                 summary = null
                 historyCount.run()
             }
@@ -458,7 +469,10 @@ Item {
         format: "jsonLines"
         encoding: "utf-8"
         timeout: 10000
-        onReceived: value => clipboardTip.summary = value
+        onReceived: value => {
+            if (historyCount.lastRun >= history.lastRun)
+                clipboardTip.remember(value)
+        }
         onFinished: {
             if (!clipboardTip.summary)
                 clipboardTip.summary = { status: "Error" }
@@ -941,7 +955,9 @@ Item {
                                     width: Math.min(implicitWidth, parent.width - 6)
                                     height: Math.min(implicitHeight, parent.height - 6)
                                     visible: status === Image.Ready
-                                    source: card.modelData.thumbnail
+                                    source: popup.visible && card.imageCard ? card.modelData.thumbnail : ""
+                                    asynchronous: true
+                                    cache: false
                                     fillMode: Image.PreserveAspectFit
                                     Accessible.role: Accessible.Graphic
                                     Accessible.name: ColorSchemes.translate("clipboard.copiedImageThumbnail")

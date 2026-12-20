@@ -31,8 +31,6 @@ bars:
         - Todo
         - local.clipboardhistory
         - Wallpapers
-        # yasb-disabled: - Bluetooth
-        # yasb-disabled: - Displays
         - KomorebiLayout
         - KomorebiWorkspaces
         - ActiveWindow

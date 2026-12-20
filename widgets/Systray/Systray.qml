@@ -7,7 +7,6 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Yasb
 import Yasb.Bar
-import Yasb.Common
 import Yasb.Themes
 import "../../components"
 import "../../themes/ColorSchemes"
@@ -32,11 +31,12 @@ Item {
         readonly property int pinnedIconSize: Math.max(1, Math.round(iconSize * 0.8))
         // Modifier used to pin or unpin an icon: ctrl, alt, or shift.
         property string pinModifier: "alt"
-        property int popupWidth: 268
-        property int rowHeight: 38
-        property int maxVisibleRows: 11
-        property int blockHeight: 44
-        property int blockMinWidth: 56
+        property int popupWidth: 280
+        property int rowHeight: 39
+        property int maxVisibleRows: 6
+        property int blockHeight: 53
+        property int blockRows: 2
+        property int blockColumns: 4
         // Popup alignment relative to the button: left, right, or center.
         property string popupAlignment: "center"
         // Windows' own battery, volume and network icons
@@ -59,6 +59,8 @@ Item {
         property color popupCardColor: theme.colors.card
         property color popupHoverColor: theme.colors.controlHover
         property color popupAccent: theme.colors.accent
+        property color rowColor: Qt.tint(popupColor, Qt.alpha(popupAccent, 0.09))
+        property color highlightColor: Qt.tint(popupColor, Qt.alpha(popupAccent, 0.24))
         property real popupRadius: 24
         property real popupGap: theme.popup.gap
         property font popupFont
@@ -69,8 +71,8 @@ Item {
         popupSmallFont.pixelSize: 12
         property font popupTitleFont
         popupTitleFont.family: theme.popup.font.family
-        popupTitleFont.pixelSize: 17
-        popupTitleFont.weight: Font.DemiBold
+        popupTitleFont.pixelSize: 19
+        popupTitleFont.weight: Font.Bold
         property int popupOpenDuration: theme.popup.openDuration
         property int popupCloseDuration: theme.popup.closeDuration
         property color menuColor: theme.colors.card
@@ -222,7 +224,6 @@ Item {
         }
     }
 
-    // Icons that come or go while the popup is open change its size, which moves it away from the button
     Connections {
         target: popup
 
@@ -281,6 +282,7 @@ Item {
         property bool listRow: false
         property bool blockTile: false
         readonly property bool inPopup: listRow || blockTile
+        readonly property bool highlighted: dragOver || (!systray.dragging && (hover.hovered || activeFocus))
         readonly property string appName: tip.split(/\r?\n/).map(line => line.trim()).find(line => line.length > 0)
             ?? ColorSchemes.translate("systray.trayIcon")
         // Open the popup on drag start so it can receive the icon.
@@ -310,8 +312,7 @@ Item {
         Drag.keys: [systray.mimeType]
         Drag.mimeData: ({ [systray.mimeType]: String(button.iconId) })
         Drag.imageSource: button.source
-        Drag.imageSourceSize: inPopup ? Qt.size(systray.settings.iconSize, systray.settings.iconSize)
-            : Qt.size(trayImage.width, trayImage.height)
+        Drag.imageSourceSize: Qt.size(trayImage.width, trayImage.height)
         Drag.hotSpot: Qt.point(trayImage.width / 2, trayImage.height / 2)
         Drag.onDragStarted: {
             systray.dragging = true
@@ -322,34 +323,41 @@ Item {
 
         Rectangle {
             anchors.fill: parent
-            radius: button.inPopup ? 13 : 4
-            color: {
-                if (button.dragOver)
-                    return Qt.alpha(systray.settings.popupAccent, 0.22)
-                if ((hover.hovered || button.activeFocus) && !systray.dragging)
-                    return button.inPopup ? systray.settings.popupHoverColor : systray.settings.hoveredColor
-                return button.blockTile ? systray.settings.popupColor : "transparent"
-            }
+            anchors.leftMargin: button.blockTile ? 2 : 0
+            anchors.rightMargin: anchors.leftMargin
+            radius: button.blockTile ? 13 : button.listRow ? 5 : 4
+            topLeftRadius: button.listRow && (button.index === 0 || button.y === iconList.contentY) ? 16 : radius
+            topRightRadius: topLeftRadius
+            bottomLeftRadius: button.listRow && (button.index === popup.iconCount - 1
+                || button.y + popup.rowPitch === iconList.contentY + iconList.height) ? 16 : radius
+            bottomRightRadius: bottomLeftRadius
+            color: button.inPopup
+                ? button.highlighted ? systray.settings.highlightColor
+                    : button.blockTile ? systray.settings.popupCardColor : systray.settings.rowColor
+                : button.dragOver ? Qt.alpha(systray.settings.popupAccent, 0.22)
+                : button.highlighted ? systray.settings.hoveredColor : "transparent"
+            border.width: button.blockTile && button.highlighted ? 1 : 0
+            border.color: systray.settings.popupAccent
             Behavior on color { ColorAnimation { duration: 110 } }
         }
 
         Rectangle {
-            visible: button.inPopup
-            x: button.blockTile ? Math.round((parent.width - width) / 2) : 7
+            visible: button.listRow && button.highlighted
+            x: 4
             anchors.verticalCenter: parent.verticalCenter
-            width: button.blockTile ? 24 : 28
-            height: width
-            radius: button.blockTile ? 8 : 9
-            color: button.blockTile ? Qt.alpha(systray.settings.popupAccent, 0.12) : systray.settings.popupColor
+            width: 3
+            height: 19
+            radius: 1.5
+            color: systray.settings.popupAccent
         }
 
         Image {
             id: trayImage
 
-            x: button.listRow ? 7 + (28 - width) / 2 : (parent.width - width) / 2
+            x: button.listRow ? 15 : (parent.width - width) / 2
             anchors.verticalCenter: parent.verticalCenter
             width: !button.inPopup ? systray.settings.pinnedIconSize
-                : button.blockTile ? 17 : systray.settings.iconSize
+                : button.blockTile ? 24 : 22
             height: width
             sourceSize: Qt.size(width, height)
             source: button.source
@@ -359,7 +367,7 @@ Item {
         Text {
             id: nameLabel
             visible: button.listRow
-            x: 45
+            x: 47
             anchors.verticalCenter: parent.verticalCenter
             width: Math.max(0, parent.width - x - 10)
             text: button.appName
@@ -368,7 +376,9 @@ Item {
             wrapMode: Text.NoWrap
             maximumLineCount: 1
             color: systray.settings.popupTextColor
-            font: systray.settings.popupFont
+            font.family: systray.settings.popupFont.family
+            font.pixelSize: systray.settings.popupFont.pixelSize
+            font.weight: button.highlighted ? Font.DemiBold : Font.Normal
         }
 
         HoverHandler {
@@ -647,19 +657,20 @@ Item {
 
         property real reveal: 0
         readonly property int iconCount: tray.unpinnedIcons.count
-        readonly property int columns: systray.showBlocks
-            ? Math.max(1, Math.min(3, Math.floor(iconList.width / systray.settings.blockMinWidth))) : 1
+        readonly property int columns: systray.showBlocks ? systray.settings.blockColumns : 1
         readonly property int rowPitch: systray.showBlocks ? systray.settings.blockHeight + 4 : systray.settings.rowHeight + 2
         readonly property int rowCount: Math.ceil(iconCount / columns)
-        readonly property int shownRows: Math.max(1, Math.min(rowCount, systray.settings.maxVisibleRows,
-            Math.floor((systray.Screen.desktopAvailableHeight - 112) / rowPitch)))
+        readonly property int chromeHeight: systray.showBlocks ? 106 : 94
+        readonly property int shownRows: Math.max(1, Math.min(systray.showBlocks ? systray.settings.blockRows : systray.settings.maxVisibleRows,
+            Math.floor((systray.Screen.desktopAvailableHeight - (systray.vertical ? 0 : systray.height)
+                - systray.settings.popupGap - 16 - chromeHeight) / rowPitch)))
         readonly property int listHeight: shownRows * rowPitch
         readonly property bool scrollable: rowCount > shownRows
 
         objectName: "menu"
         title: ColorSchemes.translate("systray.systemTray")
         width: Math.min(systray.settings.popupWidth, systray.Screen.width - 16)
-        height: trayContent.implicitHeight + 20
+        height: listHeight + chromeHeight
         anchor: toggle
         font: systray.settings.popupFont
         theme: systray.theme
@@ -687,27 +698,48 @@ Item {
             transformOrigin: systray.edge === "bottom" ? Item.Bottom : Item.Top
 
             ColumnLayout {
-                id: trayContent
-
-                x: 10
-                y: 10
-                width: parent.width - 20
-                spacing: 8
+                x: 12
+                y: 11
+                width: parent.width - 24
+                spacing: 12
 
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.leftMargin: 5
-                    Layout.rightMargin: 2
-                    Layout.topMargin: 2
+                    Layout.leftMargin: 2
+                    Layout.rightMargin: 1
+                    Layout.preferredHeight: 29
+                    spacing: 8
 
                     Text {
                         id: panelHeading
-                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         text: ColorSchemes.translate("systray.tray")
                         color: systray.settings.popupTextColor
                         font: systray.settings.popupTitleFont
                         elide: Text.ElideRight
                     }
+
+                    Rectangle {
+                        id: countBadge
+                        implicitWidth: countLabel.implicitWidth + 16
+                        implicitHeight: 23
+                        radius: height / 2
+                        color: Qt.alpha(systray.settings.popupAccent, 0.18)
+                        Text {
+                            id: countLabel
+                            anchors.centerIn: parent
+                            text: popup.iconCount.toString()
+                            Accessible.name: ColorSchemes.translate(popup.iconCount === 1 ? "systray.oneTrayIcon" : "systray.trayIcons").arg(popup.iconCount)
+                            color: (systray.theme as Themes.FelidbarTheme)?.adjustContrast(systray.settings.popupAccent,
+                                Qt.tint(systray.settings.popupColor, countBadge.color), systray.settings.popupTextColor)
+                                ?? systray.settings.popupTextColor
+                            font.family: systray.settings.popupSmallFont.family
+                            font.pixelSize: systray.settings.popupSmallFont.pixelSize
+                            font.weight: Font.Bold
+                        }
+                    }
+
+                    Item { Layout.fillWidth: true }
 
                     Rectangle {
                         implicitWidth: viewButtons.implicitWidth + 4
@@ -733,33 +765,18 @@ Item {
                         }
                     }
 
-                    Rectangle {
-                        implicitWidth: countLabel.implicitWidth + 16
-                        implicitHeight: 27
-                        radius: height / 2
-                        color: Qt.alpha(systray.settings.popupAccent, 0.15)
-
-                        Text {
-                            id: countLabel
-                            anchors.centerIn: parent
-                            text: popup.iconCount.toString()
-                            Accessible.name: ColorSchemes.translate("systray.trayIcons").arg(popup.iconCount)
-                            color: systray.settings.popupAccent
-                            font: systray.settings.popupSmallFont
-                        }
-                    }
                 }
 
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: popup.listHeight + 12
+                    Layout.preferredHeight: popup.listHeight + (systray.showBlocks ? 8 : 0)
                     radius: 18
-                    color: systray.settings.popupCardColor
+                    color: systray.showBlocks || !popup.iconCount ? Qt.alpha(systray.settings.popupAccent, 0.045) : "transparent"
 
                     DropArea {
                         id: unpinnedDrop
                         anchors.fill: parent
-                        anchors.margins: 6
+                        anchors.margins: systray.showBlocks ? 4 : 0
                         keys: [systray.mimeType]
                         onDropped: drop => {
                             const y = drop.y + iconList.contentY - iconList.originY
@@ -798,20 +815,34 @@ Item {
 
                             anchors.fill: parent
                             clip: true
-                            cellWidth: Math.max(1, Math.floor((width - (popup.scrollable ? 9 : 0)) / popup.columns))
+                            cellWidth: Math.max(1, Math.floor(width / popup.columns))
                             cellHeight: popup.rowPitch
                             boundsBehavior: Flickable.StopAtBounds
                             model: tray.unpinnedIcons
-                            ScrollBar.vertical: ScrollBar {}
+                            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOff }
 
                             delegate: TrayButton {
-                                width: iconList.cellWidth - (systray.showBlocks ? 4 : 0)
+                                width: iconList.cellWidth
                                 height: systray.showBlocks ? systray.settings.blockHeight : systray.settings.rowHeight
                                 listRow: !systray.showBlocks
                                 blockTile: systray.showBlocks
                                 dropArea: unpinnedDrop
                             }
                         }
+                    }
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.topMargin: systray.showBlocks ? 0 : -4
+                    implicitHeight: 24
+                    radius: height / 2
+                    color: Qt.alpha(systray.settings.popupAccent, 0.07)
+                    Text {
+                        anchors.centerIn: parent
+                        text: ColorSchemes.translate("systray.dragToPin")
+                        color: systray.theme.colors.textSecondary
+                        font: systray.settings.popupSmallFont
                     }
                 }
             }

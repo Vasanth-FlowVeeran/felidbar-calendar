@@ -11,10 +11,11 @@ import Yasb.Bar
 import Yasb.Common
 import Yasb.Themes
 import "../../components"
+import "../../components/Audio"
 import "../../themes/ColorSchemes"
-import "../Bluetooth"
-import "../Displays" as Displays
-import "../Displays/displays-logic.js" as DisplayLogic
+import "Bluetooth"
+import "Displays" as Displays
+import "Displays/displays-logic.js" as DisplayLogic
 
 Item {
     id: center
@@ -129,66 +130,8 @@ Item {
         verticalAlignment: Text.AlignVCenter
     }
 
-    component ToneButton: Button {
-        id: control
-
-        property string glyph: ""
-        property string hint: ""
-        property bool selected: false
-        property color tone: center.settings.accentColor
-        property real restRadius: height / 2
-        property int glyphSize: 16
-
-        readonly property color ink: selected ? center.settings.onAccentColor : center.settings.popupTextColor
-
-        implicitWidth: Math.max(36, implicitContentWidth + leftPadding + rightPadding)
-        implicitHeight: 36
-        leftPadding: text ? 10 : 0
-        rightPadding: leftPadding
-        topPadding: 0
-        bottomPadding: 0
-        opacity: enabled ? 1 : 0.42
-        Accessible.name: hint || text
-
-        background: Rectangle {
-            radius: control.down ? 11 : control.restRadius
-            color: control.selected ? control.tone : control.hovered || control.down
-                ? center.settings.controlHoverColor : center.settings.popupCardColor
-            border.width: control.visualFocus ? 1 : 0
-            border.color: control.ink
-            Behavior on radius { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
-            Behavior on color { ColorAnimation { duration: 140 } }
-        }
-
-        contentItem: Item {
-            implicitWidth: buttonContent.implicitWidth
-            implicitHeight: buttonContent.implicitHeight
-            RowLayout {
-                id: buttonContent
-
-                anchors.centerIn: parent
-                width: Math.min(implicitWidth, parent.width)
-                spacing: 6
-                Glyph {
-                    visible: control.glyph !== ""
-                    text: control.glyph
-                    color: control.ink
-                    font.pixelSize: control.glyphSize
-                    Accessible.ignored: true
-                }
-                PanelText {
-                    Layout.minimumWidth: 0
-                    Layout.fillWidth: true
-                    visible: control.text !== ""
-                    text: control.text
-                    color: control.ink
-                    font: control.selected ? center.settings.popupTitleFont : center.settings.popupFont
-                    elide: Text.ElideRight
-                }
-            }
-        }
-
-        HoverHandler { cursorShape: Qt.PointingHandCursor }
+    component ToneButton: CenterButton {
+        settings: center.settings
     }
 
     component QuickTile: Rectangle {
@@ -438,6 +381,8 @@ Item {
         property bool selected: false
         property string actionLabel: ""
         property bool externalAction: false
+        property bool drillDown: false
+        property Component accessory: null
 
         Layout.fillWidth: true
         implicitHeight: detail ? 46 : 39
@@ -482,9 +427,14 @@ Item {
                     elide: Text.ElideRight
                 }
             }
+            Loader {
+                active: detailRow.accessory !== null
+                visible: active
+                sourceComponent: detailRow.accessory
+            }
             Glyph {
-                visible: detailRow.externalAction || (detailRow.selected && !detailRow.actionLabel)
-                text: detailRow.externalAction ? "\ue89e" : "\ue5ca"
+                visible: detailRow.drillDown || detailRow.externalAction || (detailRow.selected && !detailRow.actionLabel)
+                text: detailRow.drillDown ? "\ue5cc" : detailRow.externalAction ? "\ue89e" : "\ue5ca"
                 color: center.settings.accentColor
                 Accessible.ignored: true
             }
@@ -513,18 +463,36 @@ Item {
         readonly property bool pending: center.bluetooth.pending === address
         readonly property string actionKey: BluetoothState.actionKey(connected, known, canConnect)
         text: name
-        detail: known && !canConnect ? `${statusText} · ${ColorSchemes.translate("bluetooth.connectionUnavailable")}`
-            : device.battery >= 0 ? `${statusText} · ${ColorSchemes.translate("format.percent").arg(device.battery)}` : statusText
+        detail: known && !canConnect ? `${statusText} · ${ColorSchemes.translate("bluetooth.connectionUnavailable")}` : statusText
+        readonly property string charge: device.battery >= 0 && device.battery <= 100 ? ColorSchemes.translate("format.percent").arg(device.battery) : ""
+        accessory: charge ? batteryIndicator : null
+        Component {
+            id: batteryIndicator
+            RowLayout {
+                spacing: 2
+                Glyph {
+                    text: center.batteryIcon(device.battery, false)
+                    color: center.settings.accentColor
+                    Accessible.ignored: true
+                }
+                PanelText {
+                    text: device.charge
+                    font: center.settings.popupSmallFont
+                    color: center.settings.popupSecondaryTextColor
+                    Accessible.ignored: true
+                }
+            }
+        }
         glyph: BluetoothState.deviceIcons[kind] ?? BluetoothState.deviceIcons.generic
         selected: connected
         enabled: center.bluetooth.radioOn && !pending && (!known || canConnect) && !BluetoothState.working
         actionLabel: known && !canConnect ? "" : ColorSchemes.translate("bluetooth." + actionKey)
-        Accessible.name: actionLabel ? `${actionLabel}: ${text}, ${detail}` : `${text}, ${detail}`
+        Accessible.name: (actionLabel ? `${actionLabel}: ` : "") + `${text}, ${detail}` + (charge ? `, ${charge}` : "")
         onClicked: {
             if (!known)
                 center.pairing.start(address, name, center)
             else
-                BluetoothState.activateDevice(address, connected, known, canConnect, null)
+                BluetoothState.activateDevice(address, connected, known, canConnect)
         }
         onActiveFocusChanged: {
             if (activeFocus)
@@ -532,32 +500,8 @@ Item {
         }
     }
 
-    component PairingField: TextField {
-        id: field
-
-        Layout.fillWidth: true
-        implicitHeight: 38
-        leftPadding: 11
-        rightPadding: 11
-        maximumLength: 256
-        font: center.settings.popupFont
-        color: center.settings.popupTextColor
-        placeholderTextColor: center.settings.popupSecondaryTextColor
-        selectByMouse: true
-        Accessible.name: placeholderText
-        background: Rectangle {
-            radius: 11
-            color: center.settings.popupCardColor
-            border.width: field.activeFocus ? 1 : 0
-            border.color: center.settings.accentColor
-        }
-    }
-
-    component PageNote: PanelText {
-        Layout.fillWidth: true
-        wrapMode: Text.Wrap
-        color: center.settings.popupSecondaryTextColor
-        font: center.settings.popupSmallFont
+    component PageNote: CenterNote {
+        settings: center.settings
     }
 
     component PanelMenu: Menu {
@@ -584,10 +528,8 @@ Item {
     component MenuOption: MenuItem {
         id: option
         property bool current: false
-        property bool warning: false
         property string trailingGlyph: current ? "\ue668" : ""
-        readonly property color ink: warning ? center.settings.errorColor
-            : current ? center.settings.accentColor : center.settings.popupTextColor
+        readonly property color ink: current ? center.settings.accentColor : center.settings.popupTextColor
 
         implicitHeight: 36
         height: implicitHeight
@@ -680,6 +622,139 @@ Item {
         HoverHandler { cursorShape: Qt.PointingHandCursor }
     }
 
+    component MonitorControls: ColumnLayout {
+        id: controls
+
+        property string selectedMonitor: ""
+        readonly property var snapshot: Displays.DisplaysState.state
+        readonly property var target: DisplayLogic.find(snapshot, selectedMonitor)
+            ?? DisplayLogic.mainMonitor(snapshot) ?? center.monitors[0] ?? null
+        readonly property var mode: target?.display ?? null
+        readonly property var features: DisplayLogic.controlsFor(target)
+        readonly property var resolutions: DisplayLogic.modeTable(mode, ColorSchemes.translate)
+        readonly property var currentMode: resolutions.find(entry => entry.width === mode?.width && entry.height === mode?.height)
+        readonly property var rates: currentMode?.rates ?? []
+        readonly property bool multiple: center.monitors.length > 1
+        spacing: 6
+        enabled: Displays.DisplaysState.canChange
+
+        function changeMode(entry: var, rate: int) {
+            if (!entry || !mode || !entry.rates.includes(rate) || (entry === currentMode && rate === mode.rate))
+                return
+            Displays.DisplaysState.setMode(target.id, entry.width, entry.height, rate,
+                DisplayLogic.modeLabel(entry.width, entry.height, rate, entry.rates, ColorSchemes.translate))
+        }
+
+        PowerChoice {
+            heading: controls.target ? DisplayLogic.subtitle(controls.snapshot, controls.target, ColorSchemes.translate)
+                                     : center.tr("chooseMonitor")
+            options: center.monitors.map(m => ({ id: m.id, name: DisplayLogic.displayName(controls.snapshot, m) }))
+            selectedId: controls.target?.id ?? ""
+            enabled: controls.multiple
+            onSelected: id => controls.selectedMonitor = id
+        }
+        PowerChoice {
+            visible: controls.multiple
+            heading: ColorSchemes.translate("displays.layout")
+            options: DisplayLogic.tiles(controls.snapshot, ColorSchemes.translate).map(t => ({ id: t.value, name: t.label }))
+            selectedId: DisplayLogic.current(controls.snapshot)
+            placeholder: ColorSchemes.translate("displays.custom")
+            enabled: options.length > 0
+            onSelected: id => {
+                if (id !== selectedId && options.some(option => option.id === id))
+                    Displays.DisplaysState.apply(id)
+            }
+        }
+        ToneButton {
+            Layout.fillWidth: true
+            visible: center.monitors.length >= 3
+            text: ColorSchemes.translate("displays.use").arg(controls.target?.name ?? "")
+            selected: controls.target?.active ?? false
+            enabled: !selected || DisplayLogic.activeMonitors(controls.snapshot).length > 1
+            Accessible.role: Accessible.CheckBox
+            Accessible.checked: selected
+            onClicked: Displays.DisplaysState.apply(DisplayLogic.customLayout(controls.snapshot, controls.target.id, !selected))
+        }
+        PowerChoice {
+            visible: controls.features.settings
+            heading: ColorSchemes.translate("displays.refreshRate")
+            options: controls.rates.map(rate => ({ id: String(rate), name: DisplayLogic.rateLabel(rate, controls.rates) }))
+            selectedId: String(controls.mode?.rate ?? "")
+            placeholder: center.tr("displayHertz").arg(controls.mode?.hz ?? "")
+            enabled: options.length > 1
+            onSelected: id => controls.changeMode(controls.currentMode, Number(id))
+        }
+        PowerChoice {
+            visible: controls.features.settings
+            heading: ColorSchemes.translate("displays.resolution")
+            options: controls.resolutions.map(entry => ({ id: entry.value, name: entry.label }))
+            selectedId: controls.currentMode?.value ?? ""
+            placeholder: controls.mode ? DisplayLogic.resolutionLabel(controls.mode.width, controls.mode.height) : ""
+            enabled: options.length > 1
+            onSelected: id => {
+                const entry = controls.resolutions.find(item => item.value === id)
+                if (entry && controls.mode)
+                    controls.changeMode(entry, DisplayLogic.rateFor(entry, controls.mode.rate))
+            }
+        }
+        PowerChoice {
+            visible: controls.features.settings
+            heading: ColorSchemes.translate("displays.orientation")
+            options: DisplayLogic.orientations(ColorSchemes.translate).map(o => ({ id: String(o.value), name: o.label }))
+            selectedId: String(controls.mode?.rotation ?? 0)
+            enabled: controls.features.settings
+            onSelected: id => {
+                const orientation = options.find(option => option.id === id)
+                if (orientation && id !== selectedId)
+                    Displays.DisplaysState.setRotation(controls.target.id, Number(id), orientation.name)
+            }
+        }
+        Repeater {
+            model: center.screenBrightness?.displays ?? null
+            delegate: ColumnLayout {
+                id: levels
+                required property int monitor
+                required property int brightness
+                required property int contrast
+                readonly property var supported: DisplayLogic.levelControls(controls.target ?? {}, monitor, brightness, contrast)
+                visible: supported.brightness || supported.contrast
+                Layout.fillWidth: true
+                Layout.leftMargin: 10
+                Layout.rightMargin: 10
+                Layout.topMargin: 4
+                spacing: 4
+                LevelControl {
+                    visible: levels.supported.brightness
+                    heading: center.tr("brightness")
+                    tone: center.theme.colors.warning
+                    value: levels.brightness
+                    onLevelMoved: value => center.screenBrightness?.setDisplayBrightness(levels.monitor, value)
+                }
+                LevelControl {
+                    visible: levels.supported.contrast
+                    heading: ColorSchemes.translate("displays.contrast")
+                    value: levels.contrast
+                    onLevelMoved: value => center.screenBrightness?.setDisplayContrast(levels.monitor, value)
+                }
+            }
+        }
+        ToneButton {
+            Layout.fillWidth: true
+            visible: controls.features.hdr
+            text: ColorSchemes.translate("displays.hdrOn").arg(controls.target?.name ?? "")
+            selected: controls.mode?.hdrOn ?? false
+            Accessible.role: Accessible.CheckBox
+            Accessible.checked: selected
+            onClicked: Displays.DisplaysState.setHdr(controls.target.id, !selected, controls.target.name)
+        }
+        ToneButton {
+            Layout.fillWidth: true
+            visible: controls.features.makeMain
+            text: ColorSchemes.translate("displays.makeMain")
+            onClicked: Displays.DisplaysState.makeMain(controls.target.id, controls.target.name)
+        }
+    }
+
     required property BarBase bar
     readonly property Theme theme: bar.theme
     readonly property Settings settings: Settings {
@@ -699,15 +774,20 @@ Item {
     // The plan the power modes were read for; they belong to the active plan
     property string modesPlanId: ""
     property bool refreshModesPending: false
+    property double plansRequestedAt: 0
     property int brightnessMonitor: 0
     property var brightnessTargets: []
     readonly property var brightnessTarget: brightnessTargets.find(item => item.monitor === brightnessMonitor)
         ?? brightnessTargets[0] ?? null
     readonly property var monitors: DisplayLogic.monitorsOf(Displays.DisplaysState.state)
     readonly property var displayMonitors: monitors.filter(monitor => monitor.active && monitor.display)
-    readonly property var hdrMonitors: displayMonitors.filter(monitor => monitor.display.hdrSupported)
-    readonly property bool hdrActive: hdrMonitors.some(monitor => monitor.display.hdrOn)
-    readonly property var mainDisplay: DisplayLogic.mainMonitor(Displays.DisplaysState.state)?.display ?? null
+    readonly property string mainRate: {
+        const mode = DisplayLogic.mainMonitor(Displays.DisplaysState.state)?.display
+        if (!mode)
+            return windowsDetail
+        const current = mode.modes.find(entry => entry.width === mode.width && entry.height === mode.height)
+        return DisplayLogic.rateLabel(mode.rate, current?.rates)
+    }
     readonly property var projectionModes: [
         { id: "pc", label: tr("projectPc") }, { id: "clone", label: tr("projectClone") },
         { id: "extend", label: tr("projectExtend") }, { id: "second", label: tr("projectSecond") }
@@ -716,9 +796,8 @@ Item {
         { id: "disabled", label: ColorSchemes.translate("common.disabled") },
         { id: "priority", label: tr("priorityOnly") }, { id: "alarms", label: tr("alarmsOnly") }
     ]
-    readonly property string focusLabel: focusModes.find(mode => mode.id === dnd.status)?.label
+    readonly property string focusLabel: focusModes.find(mode => mode.id === dnd?.status)?.label
         ?? ColorSchemes.translate("common.unavailable")
-    readonly property var connectivityTiles: ["airplane", "hotspot", "vpn"]
     readonly property string windowsDetail: tr("openInWindows")
     readonly property string unavailableDetail: ColorSchemes.translate("common.unavailable")
     readonly property var hotspotState: quickTiles.state?.hotspot ?? null
@@ -734,25 +813,28 @@ Item {
     readonly property string vpnDetail: vpnConnectedCount > 0 ? tr("vpnConnected").arg(vpnConnectedCount)
         : vpnProfiles.length > 0 ? tr("vpnConfigured").arg(vpnProfiles.length)
         : !vpnState ? tr("checking") : vpnState.partial ? unavailableDetail : tr("vpnNone")
-    readonly property string batterySaverDetail: !battery.available ? tr("noBattery")
-        : quickTiles.state?.batterySaver === "On" ? ColorSchemes.translate("common.powerOn")
-        : quickTiles.state?.batterySaver === "Off" ? ColorSchemes.translate("common.powerOff") : windowsDetail
+    readonly property string batterySaverDetail: quickTiles.state?.batterySaver === "On"
+        ? ColorSchemes.translate("common.enabledFeminine") : quickTiles.state?.batterySaver === "Off"
+        ? ColorSchemes.translate("common.disabledFeminine") : windowsDetail
+    readonly property bool ethernetLinked: network.primary.kind === "ethernet"
+    readonly property bool wifiLinked: network.primary.kind === "wifi"
+    readonly property string networkName: ethernetLinked ? tr("ethernet")
+        : network.primary.ssid || network.primary.name || network.primary.adapter
+            || (wifiLinked ? tr("wiFi") : ColorSchemes.translate("common.connected"))
     readonly property var cards: ({
-        ethernet: { title: tr("ethernet"), glyph: settings.icons.ethernet,
-            detail: ethernetLinked ? ColorSchemes.translate("common.connected") : tr("ethernetSettings"),
-            active: ethernetLinked, action: () => openUrl("ms-settings:network-ethernet") },
-        wifi: { title: tr("wiFi"), glyph: settings.icons.wifi,
-            detail: wifi.available && wifi.enabled ? (network.primary.kind === "wifi" ? network.primary.ssid || tr("wifiOn") : tr("wifiOn"))
-                : wifi.available ? ColorSchemes.translate("common.powerOff") : ColorSchemes.translate("common.unavailable"),
-            active: wifi.available && wifi.enabled, action: keyboardFocus => popup.openPage("wifi", keyboardFocus) },
+        network: { title: tr("network"), glyph: ethernetLinked ? settings.icons.ethernet : settings.icons.wifi,
+            detail: network.primary.kind === "none" ? tr("disconnected")
+                : network.primary.connectivity === "internet" ? networkName : tr("noInternet"),
+            active: network.primary.connectivity === "internet", drillDown: true,
+            action: keyboardFocus => popup.openPage("network", keyboardFocus) },
         bluetooth: { title: ColorSchemes.translate("common.bluetooth"), glyph: settings.icons.bluetooth,
-            detail: bluetooth.connected[0] || ColorSchemes.translate(bluetooth.radioOn ? "common.powerOn" : "common.powerOff"),
-            active: bluetooth.radioOn, action: keyboardFocus => popup.openPage("bluetooth", keyboardFocus) },
+            detail: bluetooth?.connected[0] || powerState(bluetooth?.radioOn ?? false),
+            active: bluetooth?.radioOn ?? false, action: keyboardFocus => popup.openPage("bluetooth", keyboardFocus) },
         energy: { title: ColorSchemes.translate("common.power"), glyph: "\uea0b",
             detail: PowerPlans.plans.find(plan => plan.id === activePlanId)?.name ?? planPlaceholder,
             active: activePlanId !== "",
             action: keyboardFocus => popup.openPage("energy", keyboardFocus) },
-        focus: { title: tr("focus"), glyph: "\ue39e", detail: focusLabel, active: dnd.active,
+        focus: { title: tr("focus"), glyph: "\ue39e", detail: focusLabel, active: dnd?.active ?? false,
             action: keyboardFocus => popup.openPage("focus", keyboardFocus) },
         nightLight: { title: tr("nightLight"), glyph: "\uf03d",
             detail: nightLight.toggling ? tr("changing") : !nightLight.state ? tr("checking")
@@ -761,57 +843,28 @@ Item {
             active: nightLight.state?.enabled ?? false, toggle: true,
             enabled: (nightLight.state?.available ?? false) && !nightLight.toggling,
             action: () => nightLight.request(true) },
-        projection: { title: tr("projection"), glyph: "\ue307",
-            detail: !Displays.DisplaysState.state ? ColorSchemes.translate("displays.reading")
-                : monitors.length < 2 ? tr("singleDisplay") : DisplayLogic.layoutName(Displays.DisplaysState.state, ColorSchemes.translate),
-            action: keyboardFocus => popup.openPage("projection", keyboardFocus) },
         capture: { title: tr("screenshot"), glyph: "\ue3c2", detail: tr("screenSnip"),
             action: () => { popup.hide(); Qt.callLater(() => Qt.openUrlExternally("ms-screenclip:")) } },
         darkMode: { title: tr("darkMode"), glyph: "\ue51c",
-            detail: ColorSchemes.translate(windowsTheme.dark ? "common.enabled" : "common.disabled"),
-            active: windowsTheme.dark, toggle: true, action: () => windowsTheme.toggle() },
-        airplane: nativeTile("airplane", "\ue539", quickTiles.state?.airplane === false ? tr("noRadio") : windowsDetail,
-            "network-airplanemode", false),
-        hotspot: { title: tr("hotspot"), glyph: "\ue1e2", detail: hotspotDetail, active: hotspotOn,
-            toggle: hotspotReady, drillDown: !hotspotReady, enabled: !hotspotReady || !quickTiles.running,
-            action: keyboardFocus => {
-                if (hotspotReady)
-                    quickTiles.act("Hotspot", hotspotOn ? "Off" : "On", "")
-                else
-                    popup.openPage("hotspot", keyboardFocus)
-            } },
-        vpn: { title: tr("vpn"), glyph: "\ue0da", detail: vpnDetail, active: vpnConnectedCount > 0,
-            drillDown: true, action: keyboardFocus => popup.openPage("vpn", keyboardFocus) },
-        nearbySharing: Object.assign(nativeTile("nearbySharing", "\ue6b7", windowsDetail, "crossdevice", false),
-            { shortTitle: tr("nearbyShort") }),
-        batterySaver: Object.assign(nativeTile("batterySaver", "\uefde", batterySaverDetail, "batterysaver",
-            battery.available && quickTiles.state?.batterySaver === "On"),
-            { shortTitle: tr("batterySaverShort"), enabled: battery.available }),
-        hdr: { title: "HDR", glyph: hdrActive ? "\ue3ee" : "\ue3ed", active: hdrActive, drillDown: true,
-            detail: ColorSchemes.translate(hdrActive ? "common.powerOn" : "common.powerOff"),
-            action: keyboardFocus => popup.openPage("hdr", keyboardFocus) },
-        refreshRate: { title: ColorSchemes.translate("displays.refreshRate"), shortTitle: tr("refreshRateShort"),
-            glyph: "\ue9e4", drillDown: true, detail: mainDisplay ? tr("displayHertz").arg(mainDisplay.hz) : windowsDetail,
+            detail: ColorSchemes.translate(windowsTheme?.dark ? "common.enabled" : "common.disabled"),
+            active: windowsTheme?.dark ?? false, toggle: true, action: () => windowsTheme?.toggle() },
+        airplane: { title: tr("airplane"), glyph: "\ue539", drillDown: true,
+            detail: quickTiles.state?.airplane === false ? tr("noRadio") : windowsDetail,
+            action: () => openWindowsPage("network-airplanemode") },
+        refreshRate: { title: ColorSchemes.translate("displays.monitors"),
+            glyph: "\ue30a", drillDown: true, detail: mainRate,
             action: keyboardFocus => popup.openPage("refreshRate", keyboardFocus) },
-        location: nativeTile("location", "\ue55f", windowsDetail, "privacy-location", false),
-        gameMode: nativeTile("gameMode", "\ue338", windowsDetail, "gaming-gamemode", false),
         accessibility: { title: tr("accessibility"), glyph: "\ue92c", detail: tr("accessibilityTools"),
             drillDown: true, action: keyboardFocus => popup.openPage("accessibility", keyboardFocus) },
         audio: { title: tr("audioLevels") },
         media: { title: tr("mediaCard") }
     })
-    readonly property bool ethernetLinked: network.primary.kind === "ethernet"
     readonly property var visibleCards: CardPreferences.cards.filter(card => card.shown
         && (card.id !== "media" || player.available))
-    readonly property var quickCards: visibleCards.filter(card => !CardPreferences.panels.includes(card.id)
-        && (card.id !== "hdr" || hdrMonitors.length > 0))
+    readonly property var quickCards: visibleCards.filter(card => !CardPreferences.panels.includes(card.id))
     readonly property var panelCards: visibleCards.filter(card => CardPreferences.panels.includes(card.id))
-    readonly property bool wantsDisplayTiles: visibleCards.some(card => card.id === "hdr" || card.id === "refreshRate")
-
-    function nativeTile(key: string, glyph: string, detail: string, page: string, active: bool): var {
-        return { title: tr(key), glyph, detail, active, drillDown: true,
-            action: () => openWindowsPage(page) }
-    }
+    readonly property bool wantsDisplayTiles: visibleCards.some(card => card.id === "refreshRate")
+    readonly property bool wantsAudio: panelCards.some(card => card.id === "audio")
 
     function powerState(on: bool): string {
         return ColorSchemes.translate(on ? "common.powerOn" : "common.powerOff")
@@ -858,15 +911,17 @@ Item {
         brightnessTargets = supported
     }
 
-    function showProjectionConfirmation() {
+    function showDisplayConfirmation() {
         const pending = Displays.DisplaysState.pending
         const mainScreen = center.Screen.virtualX === 0 && center.Screen.virtualY === 0
-        if (pending?.id !== "projection" || pending.deadline === Displays.DisplaysState.shownDeadline
+        if (!pending || pending.deadline === Displays.DisplaysState.shownDeadline
                 || !mainScreen || !center.Window.window?.visible)
             return
         Displays.DisplaysState.shownDeadline = pending.deadline
         contentLoader.active = true
-        popup.openPage("projection", false)
+        popup.openPage(pending.id === "projection" ? "projection" : "refreshRate", false)
+        if (popup.visible)
+            return
         placePopup()
         popup.open()
     }
@@ -876,8 +931,16 @@ Item {
         return Array.from(PowerModes.modes, mode => ({ id: mode.id, name: labels[mode.id] ?? mode.name }))
     }
 
+    function refreshPlansForView() {
+        const age = Date.now() - plansRequestedAt
+        if (PowerPlans.loading || (age >= 0 && age < 3000 && activePlanId && !PowerPlans.error))
+            return
+        plansRequestedAt = Date.now()
+        PowerPlans.refresh()
+    }
+
     function syncPowerModes() {
-        if (!popup.visible || powerBusy || (!refreshModesPending && modesPlanId === activePlanId))
+        if (!popup.showEnergy || powerBusy || (!refreshModesPending && modesPlanId === activePlanId))
             return
         refreshModesPending = false
         modesPlanId = activePlanId
@@ -945,12 +1008,8 @@ Item {
         }
         contentLoader.active = true
         session.refresh()
-        refreshModesPending = true
-        if (!PowerPlans.loading)
-            PowerPlans.refresh()
         placePopup()
         popup.open()
-        Qt.callLater(syncPowerModes)
     }
 
     implicitWidth: Math.max(34, label.implicitWidth)
@@ -966,23 +1025,40 @@ Item {
     onPowerBusyChanged: Qt.callLater(syncPowerModes)
     onWantsDisplayTilesChanged: {
         if (wantsDisplayTiles && popup.visible)
-            Displays.DisplaysState.refresh()
+            Displays.DisplaysState.refreshForView()
     }
 
     // The popup is a window of its own, so it goes when the widget does
     Component.onDestruction: {
         if (pairing?.owner === center)
             pairing.cancel()
-        BluetoothState.watch?.(center, false)
+        if (bluetooth)
+            BluetoothState.watch?.(center, false)
         popup.hide()
     }
-    Component.onCompleted: Qt.callLater(showProjectionConfirmation)
+    Component.onCompleted: Qt.callLater(showDisplayConfirmation)
 
-    NetworkConnections { id: network }
+    NetworkConnections {
+        id: network
+        // Connection changes are event driven. Only the tooltip displays signal strength.
+        signalInterval: center.wifiLinked && centerTip.visible ? 1000 : 60000
+    }
     WifiNetworks {
         id: wifi
-        watching: popup.visible && (popup.page === "wifi"
-            || (popup.mainPage && center.quickCards.some(card => card.id === "wifi")))
+        // Keep the same WLAN session when returning from a network subpage.
+        watching: popup.visible && ["network", "wifi", "vpn", "hotspot"].includes(popup.page)
+
+        // YASB starts a scan when watching begins. Reuse it only within this live session.
+        property double scanStartedAt: 0
+        onScanningChanged: if (scanning) scanStartedAt = Date.now()
+
+        function scanForView() {
+            if (!watching || !enabled || scanning || connecting)
+                return
+            const age = Date.now() - scanStartedAt
+            if (!available || error !== "" || age < 0 || age >= 3000)
+                scan()
+        }
     }
 
     function openWindowsNetworks() {
@@ -999,24 +1075,64 @@ Item {
         const whole = Math.max(0, Math.floor(seconds))
         return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`
     }
-    readonly property BluetoothMonitor bluetooth: BluetoothState.monitor
-    readonly property BluetoothPairing pairing: BluetoothState.pairing
-    DoNotDisturb { id: dnd }
-    AudioInput { id: microphone }
-    AudioOutput { id: speakers }
+    readonly property bool needsBluetooth: popup.showBluetooth || centerTip.visible
+        || quickCards.some(card => card.id === "bluetooth")
+    readonly property BluetoothMonitor bluetooth: needsBluetooth ? BluetoothState.monitor : null
+    readonly property BluetoothPairing pairing: needsBluetooth ? BluetoothState.pairing : null
+    Loader {
+        id: focusService
+        active: center.quickCards.some(card => card.id === "focus") || popup.page === "focus"
+        sourceComponent: DoNotDisturb {}
+    }
+    readonly property DoNotDisturb dnd: focusService.item as DoNotDisturb
+    Loader {
+        id: inputService
+        active: center.wantsAudio
+        sourceComponent: AudioInput {}
+    }
+    Loader {
+        id: outputService
+        active: center.wantsAudio
+        sourceComponent: AudioOutput {}
+    }
+    readonly property AudioInput microphone: inputService.item as AudioInput
+    readonly property AudioOutput speakers: outputService.item as AudioOutput
     AudioWheelLevel {
         id: speakerWheel
-        actual: speakers.volume
-        deviceName: speakers.deviceName
-        onCommit: value => speakers.setVolume(value)
+        actual: center.speakers?.volume ?? 0
+        deviceName: center.speakers?.deviceName ?? ""
+        onCommit: value => center.speakers?.setVolume(value)
     }
     AudioWheelLevel {
         id: micWheel
-        actual: microphone.volume
-        deviceName: microphone.deviceName
-        onCommit: value => microphone.setVolume(value)
+        actual: center.microphone?.volume ?? 0
+        deviceName: center.microphone?.deviceName ?? ""
+        onCommit: value => center.microphone?.setVolume(value)
     }
-    DisplayBrightness { id: screenBrightness; window: center.Window.window }
+    // This is the bar's only DDC consumer. Poll only on pages that can show levels.
+    Loader {
+        id: levelService
+        active: center.wantsDisplayTiles || popup.monitorPage || (center.wantsAudio && center.settings.showBrightness)
+        // All operations target an explicit monitor, independent of the bar window.
+        sourceComponent: DisplayBrightness { pollInterval: 0 }
+    }
+    readonly property DisplayBrightness screenBrightness: levelService.item as DisplayBrightness
+    Timer {
+        id: levelPoll
+        interval: 60000
+        repeat: true
+        running: popup.monitorPage || popup.wantsBrightness
+        onTriggered: if (!Displays.DisplaysState.pending) center.refreshMonitorLevels(false)
+    }
+    property double levelsRequestedAt: 0
+    function refreshMonitorLevels(force: bool) {
+        const now = Date.now()
+        const age = now - levelsRequestedAt
+        if (screenBrightness && (force || age < 0 || age >= (popup.monitorPage ? 3000 : levelPoll.interval))) {
+            levelsRequestedAt = now
+            screenBrightness.refresh()
+        }
+    }
     component BrightnessDisplay: QtObject {
         required property int monitor
         required property string name
@@ -1030,24 +1146,40 @@ Item {
     }
     Instantiator {
         id: brightnessDisplays
-        model: center.settings.showBrightness ? screenBrightness.displays : null
+        model: center.wantsAudio && center.settings.showBrightness ? center.screenBrightness?.displays ?? null : null
         delegate: BrightnessDisplay {}
         onObjectAdded: Qt.callLater(center.syncBrightnessTargets)
         onObjectRemoved: Qt.callLater(center.syncBrightnessTargets)
     }
     Connections {
         target: Displays.DisplaysState
-        function onPendingChanged() { center.showProjectionConfirmation() }
+        function onStateChanged() {
+            center.levelsRequestedAt = 0
+            if (popup.monitorPage && !Displays.DisplaysState.pending)
+                center.refreshMonitorLevels(false)
+        }
+        function onPendingChanged() { Qt.callLater(center.showDisplayConfirmation) }
     }
     readonly property NowPlaying player: (bar as Layouts.TopBarServices)?.mediaPlayer ?? localPlayer.createObject(center)
     Component {
         id: localPlayer
         NowPlaying {}
     }
-    BatteryMonitor { id: battery }
+    Loader {
+        id: batteryService
+        active: popup.visible
+        sourceComponent: BatteryMonitor {}
+    }
+    readonly property BatteryMonitor battery: batteryService.item as BatteryMonitor
+    readonly property bool hasBattery: battery?.available ?? false
     PowerSession { id: session }
     User { id: userProfile }
-    WindowsTheme { id: windowsTheme }
+    Loader {
+        id: themeService
+        active: center.quickCards.some(card => card.id === "darkMode")
+        sourceComponent: WindowsTheme {}
+    }
+    readonly property WindowsTheme windowsTheme: themeService.item as WindowsTheme
     readonly property var quickTileCommand: [
         (Environment.value("SystemRoot") || "C:\\Windows") + "\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
         "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
@@ -1059,23 +1191,23 @@ Item {
         readArguments: {
             if (!popup.visible)
                 return []
+            if (popup.page === "network")
+                return ["Connectivity", "-Features", "hotspot,vpn"]
             if (popup.page === "hotspot" || popup.page === "vpn")
-                return ["Connectivity"]
+                return ["Connectivity", "-Features", popup.page]
+            if (popup.page === "energy" && center.hasBattery)
+                return ["Battery"]
             if (popup.page === "accessibility")
                 return ["Tools"]
-            if (!popup.mainPage)
-                return []
-            const useNetwork = center.quickCards.some(card => center.connectivityTiles.includes(card.id))
-            const useBattery = battery.available && center.quickCards.some(card => card.id === "batterySaver")
-            const group = useNetwork ? (useBattery ? "Both" : "Connectivity") : useBattery ? "Battery" : ""
-            return group ? [group] : []
+            return popup.mainPage && center.quickCards.some(card => card.id === "airplane")
+                ? ["Connectivity", "-Features", "airplane"] : []
         }
     }
     Timer {
         interval: 7000
         repeat: true
         running: quickTiles.readKey !== ""
-        onTriggered: quickTiles.read()
+        onTriggered: quickTiles.read(true)
     }
 
     NightLightService { id: nightLight }
@@ -1098,7 +1230,7 @@ Item {
             if (!center.Window.window?.visible)
                 popup.hide()
             else
-                Qt.callLater(center.showProjectionConfirmation)
+                Qt.callLater(center.showDisplayConfirmation)
         }
         function onXChanged() { if (popup.visible) center.placePopup() }
         function onYChanged() { if (popup.visible) center.placePopup() }
@@ -1177,14 +1309,7 @@ Item {
     BarInfoToolTip {
         id: centerTip
 
-        readonly property bool watchBattery: visible && center.bluetooth.connected.length > 0
-        readonly property string networkName: {
-            const connection = network.primary
-            if (connection.kind === "ethernet")
-                return center.tr("ethernet")
-            return connection.ssid || connection.name || connection.adapter
-                || (connection.kind === "wifi" ? center.tr("wiFi") : ColorSchemes.translate("common.connected"))
-        }
+        readonly property bool watchBattery: visible && !!center.bluetooth?.connected.length
         readonly property string networkStatus: {
             const connection = network.primary
             if (connection.kind === "none")
@@ -1193,7 +1318,7 @@ Item {
                 : connection.kind === "wifi" && connection.signal >= 0
                     ? ColorSchemes.translate("format.percent").arg(connection.signal)
                     : ColorSchemes.translate("common.connected")
-            return ColorSchemes.translate("format.dotSeparated").arg(networkName).arg(status)
+            return ColorSchemes.translate("format.dotSeparated").arg(center.networkName).arg(status)
         }
 
         bar: center.bar
@@ -1201,7 +1326,7 @@ Item {
         hoverRequested: triggerHover.hovered && !centerButton.pressed && !popup.visible
         text: ColorSchemes.translate("controlCenter.controlCenter")
         onWatchBatteryChanged: BluetoothState.watch(centerTip, watchBattery)
-        Component.onDestruction: BluetoothState.watch(centerTip, false)
+        Component.onDestruction: if (watchBattery) BluetoothState.watch(centerTip, false)
 
         extraContent: ColumnLayout {
             spacing: 4
@@ -1219,7 +1344,7 @@ Item {
                 glyph: center.settings.icons.bluetooth
                 text: {
                     const device = batteryRows.count > 0 ? batteryRows.itemAt(0) : null
-                    const name = device?.connected ? device.name : center.bluetooth.connected[0] ?? ""
+                    const name = device?.connected ? device.name : center.bluetooth?.connected[0] ?? ""
                     if (!device?.connected || device.battery < 0)
                         return name
                     return ColorSchemes.translate("format.dotSeparated").arg(name)
@@ -1229,7 +1354,7 @@ Item {
 
             Repeater {
                 id: batteryRows
-                model: centerTip.watchBattery ? center.bluetooth.devices : null
+                model: centerTip.watchBattery ? center.bluetooth?.devices ?? null : null
 
                 delegate: Item {
                     required property string name
@@ -1250,7 +1375,6 @@ Item {
         property real reveal: 0
         property string page: "controls"
         property real controlsHeight: 0
-        property bool tileLimitRejected: false
         property bool nativeLaunchFailed: false
         readonly property bool mainPage: page === "controls"
         readonly property real topBound: center.edge === "top" && bar
@@ -1260,11 +1384,33 @@ Item {
             + Math.min(center.Screen.height, center.Screen.desktopAvailableHeight) - 8
         readonly property real bottomBound: center.edge === "bottom" && bar
             ? Math.min(screenBottom, bar.y - center.settings.popupGap) : screenBottom
-        readonly property bool displayPage: page === "hdr" || page === "refreshRate"
+        readonly property bool displayPage: page === "refreshRate"
+        readonly property bool monitorPage: visible && displayPage
+        readonly property bool networkDetail: ["wifi", "vpn", "hotspot"].includes(page)
+        readonly property string parentPage: networkDetail ? "network" : page === "projection" ? "refreshRate" : "controls"
+        readonly property bool wantsBrightness: visible && mainPage && center.settings.showBrightness
+            && center.panelCards.some(card => card.id === "audio")
+            && center.monitors.some(display => DisplayLogic.canReadBrightness(display))
+        onWantsBrightnessChanged: {
+            if (wantsBrightness && !Displays.DisplaysState.pending)
+                center.refreshMonitorLevels(false)
+        }
+        readonly property bool displayLocked: (displayPage || page === "projection")
+            && (Displays.DisplaysState.switchRunning || Displays.DisplaysState.pending !== null)
         readonly property bool showBluetooth: visible && page === "bluetooth"
+        readonly property bool showEnergy: visible && page === "energy"
+        readonly property bool showPlan: visible && mainPage && center.quickCards.some(card => card.id === "energy")
+        onShowPlanChanged: if (showPlan) center.refreshPlansForView()
+        onShowEnergyChanged: {
+            if (showEnergy) {
+                center.refreshPlansForView()
+                center.refreshModesPending = true
+                Qt.callLater(center.syncPowerModes)
+            }
+        }
         property bool bluetoothSearched: false
         readonly property bool menusOpen: pinned || choiceMenu.visible || speakerMenu.visible || microphoneMenu.visible
-            || screenMenu.visible || settingsMenu.visible || powerMenu.visible
+            || screenMenu.visible || settingsMenu.visible
 
         Component.onCompleted: Qt.callLater(() => {
             hoverPreview = (center.bar as Layouts.PopupWatchingBar)?.watchPopup(popup, () => center.togglePopup(),
@@ -1277,7 +1423,6 @@ Item {
             microphoneMenu.close()
             screenMenu.close()
             settingsMenu.close()
-            powerMenu.close()
         }
 
         function openPage(next: string, keyboardFocus: bool) {
@@ -1286,12 +1431,12 @@ Item {
             page = next
             if (!mainPage)
                 view?.backButton.forceActiveFocus(keyboardFocus ? Qt.TabFocusReason : Qt.OtherFocusReason)
-            if (next === "projection" && Displays.DisplaysState.pending === null)
-                Displays.DisplaysState.refresh()
-            if (displayPage && !Displays.DisplaysState.busy)
-                Displays.DisplaysState.refresh()
-            if (next === "wifi" && wifi.enabled && !wifi.scanning)
-                wifi.scan()
+            if (next === "projection" || displayPage)
+                Displays.DisplaysState.refreshForView()
+            if (next === "refreshRate" && !Displays.DisplaysState.pending)
+                center.refreshMonitorLevels(false)
+            if (next === "wifi")
+                wifi.scanForView()
         }
 
         function revealControl(control: Item) {
@@ -1308,7 +1453,7 @@ Item {
 
         objectName: "popup"
         title: ColorSchemes.translate("controlCenter.controlCenter")
-        pinned: center.pairing.active && center.pairing.owner === center
+        pinned: displayLocked || (!!center.pairing?.active && center.pairing.owner === center)
         width: Math.min(center.settings.popupWidth, center.Screen.width - 16)
         height: Math.min(page === "customize" && controlsHeight > 0 ? controlsHeight : (view?.contentHeight ?? 0) + 28,
             Math.max(1, bottomBound - topBound))
@@ -1320,18 +1465,17 @@ Item {
         exit: NumberAnimation { target: popup; property: "reveal"; to: 0; duration: center.settings.popupCloseDuration; easing.type: Easing.InCubic }
         onPageChanged: {
             closeMenus()
-            tileLimitRejected = false
             nativeLaunchFailed = false
             if (view)
                 view.contentY = 0
         }
         onShowBluetoothChanged: {
-            if (!showBluetooth && center.pairing.owner === center)
+            if (!showBluetooth && center.pairing?.owner === center)
                 center.pairing.cancel()
             BluetoothState.watch(center, showBluetooth)
             if (!showBluetooth) {
                 bluetoothSearched = false
-                if (!center.pairing.active)
+                if (center.pairing && !center.pairing.active)
                     center.pairing.status = ""
             }
         }
@@ -1344,8 +1488,8 @@ Item {
         }
         onVisibleChanged: {
             if (visible) {
-                if (center.wantsDisplayTiles && !Displays.DisplaysState.busy)
-                    Displays.DisplaysState.refresh()
+                if (center.wantsDisplayTiles)
+                    Displays.DisplaysState.refreshForView()
             } else {
                 reveal = 0
                 closeMenus()
@@ -1379,7 +1523,7 @@ Item {
 
             // Keep the view through the exit animation and quick reopenings.
             Timer {
-                interval: 3000
+                interval: 10000
                 running: contentLoader.active && !popup.visible
                 onTriggered: contentLoader.active = false
             }
@@ -1397,8 +1541,6 @@ Item {
                 onContentYChanged: { if (popup.menusOpen) popup.closeMenus() }
                 ScrollBar.vertical: ThemedScrollBar {
                     ink: center.settings.popupSecondaryTextColor
-                    policy: popup.page === "customize" && scroll.contentHeight > scroll.height + 0.5
-                        ? ScrollBar.AlwaysOn : ScrollBar.AsNeeded
                 }
 
                 ColumnLayout {
@@ -1452,6 +1594,7 @@ Item {
                         ToneButton {
                             glyph: "\ue3c9"
                             hint: center.tr("customize")
+                            enabled: !popup.displayLocked
                             selected: popup.page === "customize"
                             onClicked: popup.openPage(selected ? "controls" : "customize", visualFocus)
                         }
@@ -1464,12 +1607,13 @@ Item {
                             onClicked: center.toggleMenu(settingsMenu, settingsButton)
                         }
                         ToneButton {
-                            id: powerButton
                             glyph: center.settings.icons.power
                             hint: ColorSchemes.translate("controlCenter.powerActions")
-                            selected: powerMenu.visible
-                            tone: powerMenu.visible ? center.settings.errorColor : center.settings.accentColor
-                            onClicked: center.toggleMenu(powerMenu, powerButton)
+                            onClicked: {
+                                const keyboard = visualFocus
+                                popup.hide()
+                                Qt.callLater(() => (center.bar as Layouts.TopBarServices)?.togglePowerMenu(center, keyboard))
+                            }
                         }
                     }
 
@@ -1486,11 +1630,6 @@ Item {
                             visible: popup.nativeLaunchFailed
                             text: center.tr("windowsLaunchFailed")
                             color: center.settings.errorColor
-                        }
-                        PageNote {
-                            visible: !!quickTiles.feedback && quickTiles.feedbackSource === "Hotspot"
-                            text: center.tileFeedback(quickTiles.feedback)
-                            color: quickTiles.feedback?.error ? center.settings.errorColor : center.settings.popupSecondaryTextColor
                         }
                         GridLayout {
                             visible: center.quickCards.length > 0
@@ -1513,13 +1652,12 @@ Item {
                                     Layout.column: index % 2
                                     Layout.minimumHeight: center.settings.tileHeight
                                     Layout.maximumHeight: center.settings.tileHeight
-                                    heading: card.shortTitle || card.title
+                                    heading: card.title
                                     accessibleHeading: card.title
                                     detail: card.detail
                                     glyph: card.glyph
                                     highlighted: card.active ?? false
-                                    drillDown: card.drillDown ?? ["wifi", "bluetooth", "energy", "focus", "projection",
-                                        "capture", "ethernet"].includes(modelData.id)
+                                    drillDown: card.drillDown ?? ["bluetooth", "energy", "focus", "capture"].includes(modelData.id)
                                     toggleable: card.toggle ?? false
                                     available: card.enabled ?? true
                                     onTriggered: keyboardFocus => card.action(keyboardFocus)
@@ -1538,6 +1676,7 @@ Item {
                             delegate: Loader {
                                 required property var modelData
                                 Layout.fillWidth: true
+                                active: modelData.id !== "audio" || (!!center.speakers && !!center.microphone)
                                 sourceComponent: modelData.id === "audio" ? audioCard : mediaCard
                             }
                         }
@@ -1566,50 +1705,50 @@ Item {
                                     onLevelMoved: value => {
                                         const target = center.brightnessTarget
                                         if (target?.supported)
-                                            screenBrightness.setDisplayBrightness(target.monitor, value)
+                                            center.screenBrightness?.setDisplayBrightness(target.monitor, value)
                                     }
                                     onSelectorClicked: button => center.toggleMenu(screenMenu, button)
                                 }
                                 LevelControl {
                                     heading: ColorSchemes.translate("common.volume")
-                                    detail: speakers.deviceName
-                                    selectorHint: speakers.devices.length > 0 ? ColorSchemes.translate("controlCenter.chooseAudioOutput") : ""
+                                    detail: center.speakers?.deviceName ?? ""
+                                    selectorHint: center.speakers?.devices.length > 0 ? ColorSchemes.translate("controlCenter.chooseAudioOutput") : ""
                                     value: speakerWheel.displayLevel
-                                    available: speakers.available
-                                    muted: speakers.muted
-                                    muteGlyph: speakers.muted ? center.settings.icons.volumeMuted : "\ue050"
-                                    muteHint: speakers.muted ? ColorSchemes.translate("common.unmute") : ColorSchemes.translate("controlCenter.mute")
+                                    available: !!center.speakers?.available
+                                    muted: !!center.speakers?.muted
+                                    muteGlyph: muted ? center.settings.icons.volumeMuted : "\ue050"
+                                    muteHint: muted ? ColorSchemes.translate("common.unmute") : ColorSchemes.translate("controlCenter.mute")
                                     onMuteClicked: {
                                         speakerWheel.reset()
-                                        speakers.toggleMute()
+                                        center.speakers?.toggleMute()
                                     }
                                     wheelAdjustable: true
                                     onWheelAdjusted: delta => speakerWheel.adjust(delta)
                                     onLevelMoved: value => {
                                         speakerWheel.reset()
-                                        speakers.setVolume(value)
+                                        center.speakers?.setVolume(value)
                                     }
                                     onSelectorClicked: button => center.toggleMenu(speakerMenu, button)
                                 }
                                 LevelControl {
-                                    visible: microphone.available
+                                    visible: available
                                     heading: ColorSchemes.translate("controlCenter.microphone")
-                                    detail: microphone.deviceName
-                                    selectorHint: microphone.devices.length > 0 ? ColorSchemes.translate("controlCenter.chooseAudioInput") : ""
+                                    detail: center.microphone?.deviceName ?? ""
+                                    selectorHint: center.microphone?.devices.length > 0 ? ColorSchemes.translate("controlCenter.chooseAudioInput") : ""
                                     value: micWheel.displayLevel
-                                    available: microphone.available
-                                    muted: microphone.muted
-                                    muteGlyph: microphone.muted ? center.settings.icons.microphoneOff : center.settings.icons.microphone
-                                    muteHint: microphone.muted ? ColorSchemes.translate("controlCenter.unmuteMicrophone") : ColorSchemes.translate("controlCenter.muteMicrophone")
+                                    available: !!center.microphone?.available
+                                    muted: !!center.microphone?.muted
+                                    muteGlyph: muted ? center.settings.icons.microphoneOff : center.settings.icons.microphone
+                                    muteHint: muted ? ColorSchemes.translate("controlCenter.unmuteMicrophone") : ColorSchemes.translate("controlCenter.muteMicrophone")
                                     onMuteClicked: {
                                         micWheel.reset()
-                                        microphone.toggleMute()
+                                        center.microphone?.toggleMute()
                                     }
                                     wheelAdjustable: true
                                     onWheelAdjusted: delta => micWheel.adjust(delta)
                                     onLevelMoved: value => {
                                         micWheel.reset()
-                                        microphone.setVolume(value)
+                                        center.microphone?.setVolume(value)
                                     }
                                     onSelectorClicked: button => center.toggleMenu(microphoneMenu, button)
                                 }
@@ -1700,12 +1839,12 @@ Item {
 
                                              Layout.fillWidth: true
                                              implicitHeight: 4
-                                             property real fraction: center.player.duration > 0
+                                             property real fraction: popup.visible && center.player.duration > 0
                                                  ? Math.max(0, Math.min(1, center.player.position / center.player.duration)) : 0
 
                                              Behavior on fraction {
                                                  id: progressMotion
-                                                 enabled: mediaProgress.visible && center.player.playing
+                                                 enabled: popup.visible && mediaProgress.visible && center.player.playing
                                                  NumberAnimation {
                                                      duration: Math.abs(progressMotion.targetValue - mediaProgress.fraction) < 0.035 ? 160 : 0
                                                      easing.type: Easing.OutCubic
@@ -1788,17 +1927,29 @@ Item {
                         visible: !popup.mainPage
                         ToneButton {
                             id: pageBack
+                            enabled: !popup.displayLocked
                             glyph: "\ue5c4"
                             hint: center.tr("back")
-                            onClicked: popup.openPage("controls", visualFocus)
+                            onClicked: popup.openPage(popup.parentPage, visualFocus)
                         }
                         PanelText {
                             Layout.fillWidth: true
-                            text: popup.page === "customize" ? center.tr("customize")
-                                : center.cards[popup.page]?.title ?? ""
+                            text: popup.mainPage ? "" : popup.page === "wifi" ? center.tr("wiFi")
+                                : center.cards[popup.page]?.title ?? center.tr(popup.page)
                             font: center.settings.headingFont
                             elide: Text.ElideRight
                             Accessible.role: Accessible.Heading
+                        }
+                        ToneButton {
+                            visible: popup.displayPage
+                            enabled: !Displays.DisplaysState.busy && !popup.displayLocked
+                            glyph: "\ue5d5"
+                            hint: center.tr("refreshDisplays")
+                            onClicked: {
+                                Displays.DisplaysState.refresh()
+                                if (popup.monitorPage)
+                                    center.refreshMonitorLevels(true)
+                            }
                         }
                         ToneButton {
                             visible: popup.page === "wifi" && wifi.available && wifi.enabled
@@ -1808,8 +1959,8 @@ Item {
                             onClicked: wifi.scan()
                         }
                         ToneButton {
-                            visible: popup.showBluetooth && center.bluetooth.radioOn
-                            enabled: !BluetoothState.working
+                            visible: popup.showBluetooth && !!center.bluetooth?.radioOn
+                            enabled: popup.showBluetooth && !BluetoothState.working
                             glyph: "\ue5d5"
                             text: ColorSchemes.translate("bluetooth.refresh")
                             hint: ColorSchemes.translate("bluetooth.scanForNearbyDevices")
@@ -1821,9 +1972,12 @@ Item {
                         }
                     }
 
-                    ColumnLayout {
+                    Loader {
                         Layout.fillWidth: true
-                        visible: popup.showBluetooth
+                        active: popup.showBluetooth && !!center.bluetooth && !!center.pairing
+                        visible: active
+                        focus: active
+                        sourceComponent: ColumnLayout {
                         spacing: 5
 
                         DetailRow {
@@ -1865,109 +2019,14 @@ Item {
                                 return ColorSchemes.translate("bluetooth.pairingFailed").arg(status)
                             }
                         }
-                        ColumnLayout {
-                            id: pairingPanel
-
+                        Loader {
                             Layout.fillWidth: true
-                            visible: center.pairing.active && center.pairing.owner === center
-                            spacing: 5
-                            readonly property string kind: center.pairing.prompt?.kind ?? ""
-                            readonly property bool answerNeeded: kind !== "" && !center.pairing.accepted
-                            readonly property bool enterPin: answerNeeded && kind === "ProvidePin"
-                            readonly property bool enterCredential: answerNeeded && kind === "ProvidePasswordCredential"
-
-                            function submit() {
-                                if (!confirmPairing.enabled)
-                                    return
-                                center.pairing.respond(true, pairingPin.text, pairingUser.text, pairingPassword.text)
-                                clearFields()
-                            }
-
-                            function clearFields() {
-                                pairingPin.clear()
-                                pairingUser.clear()
-                                pairingPassword.clear()
-                            }
-
-                            Connections {
-                                target: center.pairing
-                                function onPromptChanged() {
-                                    pairingPanel.clearFields()
-                                    if (!pairingPanel.visible)
-                                        return
-                                    if (pairingPanel.enterPin)
-                                        pairingPin.forceActiveFocus(Qt.OtherFocusReason)
-                                    else if (pairingPanel.enterCredential)
-                                        pairingUser.forceActiveFocus(Qt.OtherFocusReason)
-                                }
-                                function onActiveChanged() {
-                                    if (!center.pairing.active)
-                                        pairingPanel.clearFields()
-                                }
-                            }
-                            PanelText {
-                                Layout.fillWidth: true
-                                text: ColorSchemes.translate("bluetooth.pairingDevice").arg(center.pairing.deviceName)
-                                wrapMode: Text.Wrap
-                                font: center.settings.popupTitleFont
-                                Accessible.role: Accessible.Heading
-                            }
-                            PageNote {
-                                text: {
-                                    if (pairingPanel.kind === "DisplayPin")
-                                        return ColorSchemes.translate(center.pairing.accepted ? "bluetooth.pairingTypePinOnDevice" : "bluetooth.pairingDisplayPin")
-                                    if (!pairingPanel.answerNeeded)
-                                        return ColorSchemes.translate("bluetooth.pairingWaiting")
-                                    const messages = { ProvidePin: "pairingEnterPin", ConfirmPinMatch: "pairingComparePin",
-                                        ConfirmOnly: "pairingAuthorize", ProvidePasswordCredential: "pairingEnterCredentials" }
-                                    return ColorSchemes.translate("bluetooth." + (messages[pairingPanel.kind] ?? "pairingWaiting"))
-                                }
-                            }
-                            PanelText {
-                                visible: text !== "" && (pairingPanel.kind === "DisplayPin" || pairingPanel.kind === "ConfirmPinMatch")
-                                text: center.pairing.prompt?.pin ?? ""
-                                font: center.settings.headingFont
-                                Accessible.name: ColorSchemes.translate("bluetooth.pairingPin") + ": " + text
-                            }
-                            PairingField {
-                                id: pairingPin
-                                visible: pairingPanel.enterPin
-                                placeholderText: ColorSchemes.translate("bluetooth.pairingPin")
-                                echoMode: TextInput.Password
-                                inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
-                                onAccepted: pairingPanel.submit()
-                            }
-                            PairingField {
-                                id: pairingUser
-                                visible: pairingPanel.enterCredential
-                                placeholderText: ColorSchemes.translate("bluetooth.pairingUsername")
-                                inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
-                                onAccepted: pairingPassword.forceActiveFocus(Qt.TabFocusReason)
-                            }
-                            PairingField {
-                                id: pairingPassword
-                                visible: pairingPanel.enterCredential
-                                placeholderText: ColorSchemes.translate("bluetooth.pairingPassword")
-                                echoMode: TextInput.Password
-                                inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
-                                onAccepted: pairingPanel.submit()
-                            }
-                            RowLayout {
-                                Layout.alignment: Qt.AlignRight
-                                ToneButton {
-                                    text: ColorSchemes.translate("common.cancel")
-                                    onClicked: center.pairing.cancel()
-                                }
-                                ToneButton {
-                                    id: confirmPairing
-                                    visible: pairingPanel.answerNeeded
-                                    enabled: visible && !center.pairing.sending
-                                        && (!pairingPanel.enterPin || pairingPin.length > 0)
-                                        && (!pairingPanel.enterCredential || (pairingUser.length > 0 && pairingPassword.length > 0))
-                                    selected: true
-                                    text: ColorSchemes.translate(pairingPanel.kind === "DisplayPin" ? "bluetooth.pairingContinue" : "bluetooth.pairingConfirm")
-                                    onClicked: pairingPanel.submit()
-                                }
+                            active: popup.showBluetooth && center.pairing.active && center.pairing.owner === center
+                            visible: active
+                            focus: active
+                            sourceComponent: PairingForm {
+                                settings: center.settings
+                                pairing: center.pairing
                             }
                         }
                         PageNote {
@@ -2035,6 +2094,63 @@ Item {
                         }
                     }
 
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        visible: popup.page === "network"
+                        spacing: 6
+
+                        DetailRow {
+                            text: center.tr("ethernet")
+                            detail: !center.ethernetLinked ? center.tr("ethernetSettings")
+                                : network.primary.connectivity === "internet" ? ColorSchemes.translate("common.connected")
+                                : center.tr("noInternet")
+                            glyph: center.settings.icons.ethernet
+                            selected: center.ethernetLinked
+                            externalAction: true
+                            onClicked: center.openWindowsPage("network-ethernet")
+                        }
+                        DetailRow {
+                            text: center.tr("wiFi")
+                            glyph: center.settings.icons.wifi
+                            detail: center.wifiLinked ? center.networkName
+                                : !wifi.available ? (wifi.scanning ? center.tr("checking") : center.unavailableDetail)
+                                : !wifi.enabled ? center.powerState(false)
+                                : wifi.scanning ? center.tr("wifiScanning") : center.tr("wifiOn")
+                            selected: center.wifiLinked
+                            drillDown: true
+                            onClicked: popup.openPage("wifi", visualFocus)
+                        }
+                        DetailRow {
+                            text: center.tr("vpn")
+                            glyph: "\ue0da"
+                            detail: center.vpnDetail
+                            selected: center.vpnConnectedCount > 0
+                            drillDown: true
+                            onClicked: popup.openPage("vpn", visualFocus)
+                        }
+                        DetailRow {
+                            text: center.tr("hotspot")
+                            glyph: "\ue1e2"
+                            detail: center.hotspotDetail
+                            selected: center.hotspotOn
+                            drillDown: true
+                            onClicked: popup.openPage("hotspot", visualFocus)
+                        }
+                        DetailRow {
+                            text: center.tr("networkInternet")
+                            glyph: center.settings.icons.settings
+                            externalAction: true
+                            onClicked: center.openWindowsPage("network-status")
+                        }
+                        PageNote {
+                            visible: popup.nativeLaunchFailed
+                            text: center.tr("windowsLaunchFailed")
+                            color: center.settings.errorColor
+                        }
+                    }
+
                     ColumnLayout {
                         Layout.fillWidth: true
                         visible: popup.page === "wifi"
@@ -2067,7 +2183,7 @@ Item {
                             clip: true
                             spacing: 4
                             boundsBehavior: Flickable.StopAtBounds
-                            ScrollBar.vertical: ScrollBar {}
+                            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOff }
 
                             delegate: DetailRow {
                                 required property string ssid
@@ -2123,15 +2239,15 @@ Item {
                             delegate: DetailRow {
                                 required property var modelData
                                 text: modelData.label
-                                selected: dnd.status === modelData.id
-                                enabled: dnd.available
+                                selected: center.dnd?.status === modelData.id
+                                enabled: !!center.dnd?.available
                                 Accessible.role: Accessible.RadioButton
                                 Accessible.checked: selected
-                                onClicked: dnd.setStatus(modelData.id)
+                                onClicked: center.dnd?.setStatus(modelData.id)
                             }
                         }
                         PageNote {
-                            visible: !dnd.available
+                            visible: !center.dnd?.available
                             text: center.tr("focusUnavailable")
                         }
                         DetailRow {
@@ -2203,206 +2319,12 @@ Item {
                         Layout.fillWidth: true
                         active: popup.visible && popup.page === "customize"
                         visible: active
-                        sourceComponent: ColumnLayout {
-                            id: cardEditor
-                            spacing: 5
-
-                            readonly property int cardHeight: 44
-                            readonly property int stride: cardHeight + spacing
-                            property int sourceIndex: -1
-                            property int targetIndex: -1
-                            property real pressY: 0
-                            property real pointerY: 0
-                            property real startScrollY: 0
-                            onVisibleChanged: {
-                                if (!visible)
-                                    sourceIndex = -1
-                            }
-
-                            function updateDrag() {
-                                if (sourceIndex < 0)
-                                    return
-                                const delta = pointerY - pressY + scroll.contentY - startScrollY
-                                const step = Math.round(delta / stride)
-                                const end = Math.max(0, Math.min(cardEdits.count - 1, sourceIndex + step))
-                                let target = end
-                                while (target !== sourceIndex && !CardPreferences.canMove(sourceIndex, target - sourceIndex))
-                                    target -= Math.sign(target - sourceIndex)
-                                targetIndex = target
-                            }
-
-                            function moveCard(index: int, step: int) {
-                                if (!CardPreferences.canMove(index, step))
-                                    return
-                                const id = CardPreferences.cards[index].id
-                                CardPreferences.move(id, step)
-                                Qt.callLater(() => {
-                                    if (popup.visible && popup.page === "customize") {
-                                        const row = CardPreferences.cards.findIndex(card => card.id === id)
-                                        cardEdits.itemAt(row)?.reorderButton.forceActiveFocus()
-                                    }
-                                })
-                            }
-
-                            DragAutoScroll {
-                                target: scroll
-                                dragging: cardEditor.sourceIndex >= 0
-                                pointerY: cardEditor.pointerY
-                                onScrolled: cardEditor.updateDrag()
-                            }
-                            PageNote { text: center.tr("customizeHint") }
-                            PageNote {
-                                id: tileLimitNote
-                                text: popup.tileLimitRejected ? center.tr("tileLimitReached")
-                                    : center.tr("tileCount").arg(CardPreferences.enabledTileCount).arg(CardPreferences.tileLimit)
-                                color: popup.tileLimitRejected ? center.settings.errorColor : center.settings.popupSecondaryTextColor
-                                Accessible.role: Accessible.StaticText
-                                Accessible.name: text
-                            }
-                            Repeater {
-                                id: cardEdits
-                                model: CardPreferences.cards
-                                delegate: Rectangle {
-                                    id: editRow
-                                    required property var modelData
-                                    required property int index
-                                    readonly property string cardTitle: center.cards[modelData.id].title
-                                    readonly property bool shown: modelData.shown
-                                    property alias visibilityButton: visibilityToggle
-                                    property alias reorderButton: reorder
-                                    Layout.fillWidth: true
-                                    implicitHeight: cardEditor.cardHeight
-                                    z: cardEditor.sourceIndex === index ? 1 : 0
-                                    radius: 14
-                                    color: shown ? center.tonal(center.settings.popupCardColor, center.settings.accentColor, 0.09)
-                                        : center.settings.popupCardColor
-                                    transform: Translate {
-                                        y: {
-                                            const source = cardEditor.sourceIndex
-                                            const target = cardEditor.targetIndex
-                                            if (source < 0)
-                                                return 0
-                                            if (source === editRow.index)
-                                                return (target - source) * cardEditor.stride
-                                            if (source < editRow.index && editRow.index <= target)
-                                                return -cardEditor.stride
-                                            if (target <= editRow.index && editRow.index < source)
-                                                return cardEditor.stride
-                                            return 0
-                                        }
-                                    }
-
-                                    RowLayout {
-                                        anchors.fill: parent
-                                        anchors.leftMargin: 6
-                                        anchors.rightMargin: 10
-                                        spacing: 4
-                                        ToneButton {
-                                            id: reorder
-                                            glyph: "\ue945"
-                                            glyphSize: 20
-                                            hint: center.tr("reorderCard").arg(editRow.cardTitle)
-                                            Accessible.description: center.tr("reorderCardKeys")
-                                            selected: cardEditor.sourceIndex === editRow.index
-                                            enabled: CardPreferences.canMove(editRow.index, -1) || CardPreferences.canMove(editRow.index, 1)
-                                            onActiveFocusChanged: {
-                                                if (activeFocus && cardEditor.sourceIndex < 0)
-                                                    popup.revealControl(reorder)
-                                            }
-                                            Keys.onUpPressed: cardEditor.moveCard(editRow.index, -1)
-                                            Keys.onDownPressed: cardEditor.moveCard(editRow.index, 1)
-
-                                            MouseArea {
-                                                anchors.fill: parent
-                                                preventStealing: true
-                                                cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                                                onPressed: mouse => {
-                                                    scroll.cancelFlick()
-                                                    cardEditor.pressY = mapToItem(scroll, mouse.x, mouse.y).y
-                                                    cardEditor.pointerY = cardEditor.pressY
-                                                    cardEditor.startScrollY = scroll.contentY
-                                                }
-                                                onPositionChanged: mouse => {
-                                                    if (!pressed)
-                                                        return
-                                                    cardEditor.pointerY = mapToItem(scroll, mouse.x, mouse.y).y
-                                                    if (cardEditor.sourceIndex < 0) {
-                                                        if (Math.abs(cardEditor.pointerY - cardEditor.pressY) < Qt.styleHints.startDragDistance)
-                                                            return
-                                                        cardEditor.sourceIndex = editRow.index
-                                                    }
-                                                    cardEditor.updateDrag()
-                                                }
-                                                onReleased: {
-                                                    const source = cardEditor.sourceIndex
-                                                    const step = cardEditor.targetIndex - source
-                                                    cardEditor.sourceIndex = -1
-                                                    if (source >= 0)
-                                                        cardEditor.moveCard(source, step)
-                                                }
-                                                onCanceled: cardEditor.sourceIndex = -1
-                                            }
-                                        }
-                                        ColumnLayout {
-                                            Layout.fillWidth: true
-                                            Layout.minimumWidth: 0
-                                            Layout.leftMargin: 4
-                                            spacing: 1
-                                            PanelText {
-                                                Layout.fillWidth: true
-                                                text: editRow.cardTitle
-                                                font: center.settings.popupTitleFont
-                                                elide: Text.ElideRight
-                                            }
-                                            PanelText {
-                                                Layout.fillWidth: true
-                                                text: editRow.modelData.id === "hdr" && center.wantsDisplayTiles
-                                                        && Displays.DisplaysState.state && center.hdrMonitors.length === 0
-                                                    ? center.tr("hdrUnavailable") : center.tr(editRow.shown ? "cardVisible" : "cardHidden")
-                                                font: center.settings.popupSmallFont
-                                                color: center.settings.popupSecondaryTextColor
-                                                elide: Text.ElideRight
-                                            }
-                                        }
-                                        PanelSwitch {
-                                            id: visibilityToggle
-                                            theme: center.theme
-                                            checked: editRow.shown
-                                            Accessible.name: center.tr("showCard").arg(editRow.cardTitle)
-                                            onActiveFocusChanged: { if (activeFocus) popup.revealControl(visibilityToggle) }
-                                            onToggled: {
-                                                const row = editRow.index
-                                                popup.tileLimitRejected = !CardPreferences.setShown(editRow.modelData.id, checked)
-                                                if (popup.tileLimitRejected || CardPreferences.saveFailed) {
-                                                    checked = Qt.binding(() => editRow.shown)
-                                                    if (popup.tileLimitRejected)
-                                                        popup.revealControl(tileLimitNote)
-                                                    return
-                                                }
-                                                Qt.callLater(() => {
-                                                    const target = cardEdits.itemAt(row)
-                                                    target?.visibilityButton.forceActiveFocus()
-                                                })
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            PageNote {
-                                visible: CardPreferences.saveFailed
-                                text: center.tr("saveCardsFailed")
-                                color: center.settings.errorColor
-                            }
-                            ToneButton {
-                                id: restoreCards
-                                Layout.alignment: Qt.AlignRight
-                                text: center.tr("restoreCards")
-                                onActiveFocusChanged: { if (activeFocus) popup.revealControl(restoreCards) }
-                                onClicked: {
-                                    popup.tileLimitRejected = false
-                                    CardPreferences.restore()
-                                }
-                            }
+                        sourceComponent: CardEditor {
+                            settings: center.settings
+                            cards: center.cards
+                            viewport: scroll
+                            activeColor: center.tonal(center.settings.popupCardColor, center.settings.accentColor, 0.09)
+                            onReveal: control => popup.revealControl(control)
                         }
                     }
 
@@ -2544,74 +2466,56 @@ Item {
                         visible: popup.displayPage
                         spacing: 6
 
+                        PageNote {
+                            id: modePrompt
+                            visible: popup.monitorPage && Displays.DisplaysState.pending !== null
+                                && Displays.DisplaysState.pending.id !== "projection"
+                            text: ColorSchemes.translate("displays.keepPrompt") + " " + (Displays.DisplaysState.pending?.label ?? "")
+                            onVisibleChanged: if (visible) scroll.contentY = 0
+                        }
                         RowLayout {
                             Layout.fillWidth: true
-                            visible: popup.page === "refreshRate" && Displays.DisplaysState.pending !== null
-                                && Displays.DisplaysState.pending.id !== "projection"
-                            PageNote {
-                                text: ColorSchemes.translate("displays.keepPrompt")
-                            }
+                            visible: modePrompt.visible
                             ToneButton {
+                                Layout.fillWidth: true
+                                selected: true
                                 text: ColorSchemes.translate("displays.keep")
                                 enabled: Displays.DisplaysState.answered !== Displays.DisplaysState.pending?.deadline
                                 onClicked: Displays.DisplaysState.keep()
                             }
                             ToneButton {
+                                Layout.fillWidth: true
                                 text: ColorSchemes.translate("displays.revert").arg(Displays.DisplaysState.countdown.seconds)
                                 enabled: Displays.DisplaysState.answered !== Displays.DisplaysState.pending?.deadline
                                 onClicked: Displays.DisplaysState.revert()
                             }
                         }
-                        Repeater {
-                            model: popup.displayPage ? (popup.page === "hdr" ? center.hdrMonitors : center.displayMonitors) : []
-                            delegate: ColumnLayout {
-                                required property var modelData
-                                readonly property var displayMode: modelData.display
-                                readonly property var rates: displayMode.modes.find(mode => mode.width === displayMode.width
-                                    && mode.height === displayMode.height)?.rates ?? []
-                                Layout.fillWidth: true
-                                spacing: 4
-
-                                ToneButton {
-                                    Layout.fillWidth: true
-                                    visible: popup.page === "hdr"
-                                    text: ColorSchemes.translate("displays.hdrOn").arg(modelData.name)
-                                    selected: displayMode.hdrOn
-                                    enabled: Displays.DisplaysState.canChange
-                                    Accessible.role: Accessible.CheckBox
-                                    Accessible.checked: selected
-                                    onClicked: Displays.DisplaysState.setHdr(modelData.id, !displayMode.hdrOn, modelData.name)
-                                }
-                                PowerChoice {
-                                    visible: popup.page === "refreshRate"
-                                    heading: ColorSchemes.translate("displays.refreshRateOf").arg(modelData.name)
-                                    options: rates.map(rate => ({ id: String(rate), name: DisplayLogic.rateLabel(rate, rates) }))
-                                    selectedId: String(displayMode.rate)
-                                    placeholder: center.tr("displayHertz").arg(displayMode.hz)
-                                    enabled: rates.length > 1 && Displays.DisplaysState.canChange
-                                    onSelected: id => {
-                                        const rate = Number(id)
-                                        if (rate !== displayMode.rate) {
-                                            Displays.DisplaysState.setMode(modelData.id, displayMode.width, displayMode.height,
-                                                rate, DisplayLogic.modeLabel(displayMode.width, displayMode.height,
-                                                    rate, rates, ColorSchemes.translate))
-                                        }
-                                    }
-                                }
-                            }
+                        DetailRow {
+                            text: center.tr("projection")
+                            glyph: "\ue307"
+                            detail: !Displays.DisplaysState.state ? ColorSchemes.translate("displays.reading")
+                                : center.monitors.length < 2 ? center.tr("singleDisplay")
+                                : DisplayLogic.layoutName(Displays.DisplaysState.state, ColorSchemes.translate)
+                            enabled: !popup.displayLocked
+                            drillDown: true
+                            onClicked: popup.openPage("projection", visualFocus)
+                        }
+                        Loader {
+                            active: popup.monitorPage && center.monitors.length > 0
+                            visible: active
+                            Layout.fillWidth: true
+                            sourceComponent: MonitorControls {}
                         }
                         PageNote {
                             text: Displays.DisplaysState.error || (!Displays.DisplaysState.state
-                                ? center.tr("checking") : popup.page === "hdr" && center.hdrMonitors.length === 0
-                                ? center.tr("hdrUnavailable") : popup.page === "refreshRate" && center.displayMonitors.length === 0
-                                ? center.unavailableDetail : "")
+                                ? center.tr("checking") : center.displayMonitors.length === 0 ? center.unavailableDetail : "")
                             visible: text !== ""
                         }
                         DetailRow {
                             text: ColorSchemes.translate("common.windowsSettings")
                             glyph: "\ue89e"
                             enabled: Displays.DisplaysState.canChange
-                            onClicked: center.openWindowsPage(popup.page === "hdr" ? "display" : "display-advanced")
+                            onClicked: center.openWindowsPage("display-advanced")
                         }
                         PageNote {
                             visible: popup.nativeLaunchFailed
@@ -2625,6 +2529,21 @@ Item {
                         visible: popup.page === "energy"
                         spacing: 6
 
+                        DetailRow {
+                            visible: center.hasBattery
+                            text: center.tr("batterySaver")
+                            glyph: "\uefde"
+                            detail: center.hasBattery ? ColorSchemes.translate("format.dotSeparated")
+                                .arg(center.batterySaverDetail).arg(center.tr("batteryLevel").arg(center.battery.data.percent)) : ""
+                            selected: quickTiles.state?.batterySaver === "On"
+                            externalAction: true
+                            onClicked: center.openWindowsPage("batterysaver")
+                        }
+                        PageNote {
+                            visible: popup.nativeLaunchFailed
+                            text: center.tr("windowsLaunchFailed")
+                            color: center.settings.errorColor
+                        }
                         PowerChoice {
                             heading: center.tr("powerPlan")
                             options: PowerPlans.plans
@@ -2633,14 +2552,14 @@ Item {
                             onSelected: id => PowerPlans.selectPlan(id)
                         }
                         PowerChoice {
-                            heading: center.tr(battery.available ? "powerModePluggedIn" : "powerMode")
+                            heading: center.tr(center.hasBattery ? "powerModePluggedIn" : "powerMode")
                             options: center.modesReady ? center.localizedModes : []
                             selectedId: PowerModes.acModeId
                             placeholder: center.tr(center.powerBusy ? "loading" : "unavailableForThisPlan")
                             onSelected: id => PowerModes.setMode(id, "ac")
                         }
                         PowerChoice {
-                            visible: battery.available && center.modesReady
+                            visible: center.hasBattery && center.modesReady
                             heading: center.tr("powerModeOnBattery")
                             options: center.localizedModes
                             selectedId: PowerModes.dcModeId
@@ -2682,15 +2601,16 @@ Item {
                                 color: center.settings.popupSecondaryTextColor
                             }
                             Glyph {
-                                visible: battery.available
-                                text: center.batteryIcon(battery.data.percent, battery.data.charging)
+                                visible: center.hasBattery
+                                text: center.hasBattery ? center.batteryIcon(center.battery.data.percent, center.battery.data.charging) : ""
                                 color: center.theme.colors.success
                                 Accessible.ignored: true
                             }
                             PanelText {
-                                visible: battery.available
-                                text: battery.data.charging ? ColorSchemes.translate("controlCenter.charging").arg(battery.data.percent)
-                                    : ColorSchemes.translate("format.percent").arg(battery.data.percent)
+                                visible: center.hasBattery
+                                text: !center.hasBattery ? "" : center.battery.data.charging
+                                    ? ColorSchemes.translate("controlCenter.charging").arg(center.battery.data.percent)
+                                    : ColorSchemes.translate("format.percent").arg(center.battery.data.percent)
                                 font: center.settings.popupSmallFont
                                 color: center.settings.popupSecondaryTextColor
                             }
@@ -2733,7 +2653,7 @@ Item {
             PanelMenu {
                 id: speakerMenu
                 Instantiator {
-                    model: popup.visible ? speakers.devices : []
+                    model: popup.visible ? center.speakers?.devices ?? [] : []
                     delegate: MenuOption {
                         required property var modelData
                         text: modelData.name
@@ -2741,7 +2661,7 @@ Item {
                         onTriggered: {
                             if (!modelData.current) {
                                 speakerWheel.reset()
-                                speakers.setDevice(modelData.id)
+                                center.speakers?.setDevice(modelData.id)
                             }
                         }
                     }
@@ -2758,7 +2678,7 @@ Item {
             PanelMenu {
                 id: microphoneMenu
                 Instantiator {
-                    model: popup.visible ? microphone.devices : []
+                    model: popup.visible ? center.microphone?.devices ?? [] : []
                     delegate: MenuOption {
                         required property var modelData
                         text: modelData.name
@@ -2766,7 +2686,7 @@ Item {
                         onTriggered: {
                             if (!modelData.current) {
                                 micWheel.reset()
-                                microphone.setDevice(modelData.id)
+                                center.microphone?.setDevice(modelData.id)
                             }
                         }
                     }
@@ -2796,18 +2716,6 @@ Item {
                 MenuOption { text: ColorSchemes.translate("controlCenter.privacySecurity"); onTriggered: center.openUrl("ms-settings:privacy") }
                 MenuSeparator { implicitHeight: 8 }
                 MenuOption { text: ColorSchemes.translate("controlCenter.allSettings"); onTriggered: center.openUrl("ms-settings:") }
-            }
-
-            PanelMenu {
-                id: powerMenu
-                separators: 1
-                width: Math.min(190, surface.width - 16)
-                MenuOption { text: ColorSchemes.translate("common.lock"); onTriggered: { popup.close(); session.run("lock") } }
-                MenuOption { text: ColorSchemes.translate("common.sleep"); onTriggered: { popup.close(); session.run("sleep") } }
-                MenuOption { text: ColorSchemes.translate("common.signOut"); onTriggered: { popup.close(); session.run("signout") } }
-                MenuSeparator { implicitHeight: 8 }
-                MenuOption { text: ColorSchemes.translate("common.restart"); warning: true; onTriggered: { popup.close(); session.run("restart") } }
-                MenuOption { text: ColorSchemes.translate("common.shutDown"); warning: true; onTriggered: { popup.close(); session.run("shutdown") } }
             }
         }
     }

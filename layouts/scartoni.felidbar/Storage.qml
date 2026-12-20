@@ -8,7 +8,7 @@ import "../TopBarConfig.js" as BarConfig
 // DataFolder derives its namespace from the directory declaring it.
 QtObject {
     readonly property DataFolder folder: DataFolder {}
-    readonly property string configOutput: folder.file("config.yaml")
+    readonly property string configOutput: "config.yaml"
     readonly property bool exportOnly: configOutput !== "config.yaml"
     property bool recoveryReady: false
 
@@ -64,8 +64,10 @@ QtObject {
             console.warn("Felidbar: could not save the layout profile")
     }
 
-    function saveConfig(text: string): bool {
-        return configOutput !== "" && text !== "" && FileStore.write(configOutput, text)
+    function saveConfig(text: string, original: string): bool {
+        if (!original || !text || FileStore.read(configOutput) !== original)
+            return false
+        return text === original || FileStore.write(configOutput, text)
     }
 
     function file(relative: string): string {

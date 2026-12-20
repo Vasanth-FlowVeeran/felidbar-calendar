@@ -1,7 +1,7 @@
 import QtQuick
 import Yasb
-import "../layouts/scartoni.felidbar" as Addon
-import "../themes/ColorSchemes"
+import "../../layouts/scartoni.felidbar" as Addon
+import "../../themes/ColorSchemes"
 
 QtObject {
     id: store
@@ -74,7 +74,7 @@ QtObject {
     function commandFor(file: string): var {
         return [FileStore.resolve("%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"),
             "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
-            FileStore.resolve(Qt.resolvedUrl("../integrations/CommitStore.ps1").toString()), "-Request", file]
+            FileStore.resolve(Qt.resolvedUrl("../../integrations/CommitStore.ps1").toString()), "-Request", file]
     }
 
     function flushOnQuit() {
@@ -164,12 +164,19 @@ QtObject {
     }
 
     function setView(next: bool) {
-        if (pending) {
-            queuedView = next
+        // Keep the latest selection visible until its write settles.
+        queuedView = next
+        Qt.callLater(commitView)
+    }
+
+    function commitView() {
+        if (pending || queuedView === null)
+            return
+        const next = queuedView
+        if (next === listMode && failedView === null) {
+            queuedView = null
             return
         }
-        if (next === listMode)
-            return
         start({ operation: "view", path: viewPath, text: next ? "list" : "blocks" })
     }
 
@@ -183,8 +190,12 @@ QtObject {
                 .arg(job.path).arg(detail) + "\n"
                 + (path ? ColorSchemes.translate("storage.activeFile").arg(path) : ColorSchemes.translate("storage.noActiveFile"))
         else if (job.operation === "view" || job.operation === "read-view" || job.operation === "adopt-view") {
-            if (job.operation === "view")
+            if (job.operation === "view") {
                 failedView = job.text === "list"
+                // Roll back only the failed selection, never a newer click.
+                if (queuedView === failedView)
+                    queuedView = null
+            }
             viewError = ColorSchemes.translate("storage.viewFailed").arg(detail)
         } else
             writeError = ColorSchemes.translate("storage.writeFailed").arg(job.path).arg(detail)
@@ -215,11 +226,8 @@ QtObject {
                 const sourceRevision = viewRevision
                 viewRevision = ""
                 start({ operation: "adopt-view", path: viewPath, sourceRevision: sourceRevision })
-            } else if (!pending && queuedView !== null) {
-                const next = queuedView
-                queuedView = null
-                setView(next)
-            }
+            } else
+                commitView()
         })
     }
 

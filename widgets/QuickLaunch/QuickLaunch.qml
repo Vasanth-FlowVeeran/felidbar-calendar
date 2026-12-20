@@ -722,7 +722,7 @@ Item {
                 LoadingLine {
                     Layout.fillWidth: true
                     visible: !quickLaunch.collapsed
-                    running: search.loading
+                    running: popup.visible && search.loading
                     trackColor: quickLaunch.settings.popupDividerColor
                 }
 
@@ -743,7 +743,7 @@ Item {
                         boundsBehavior: Flickable.StopAtBounds
                         spacing: 2
                         highlightMoveDuration: 0
-                        ScrollBar.vertical: ScrollBar {}
+                        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOff }
 
                         Connections {
                             target: search.results

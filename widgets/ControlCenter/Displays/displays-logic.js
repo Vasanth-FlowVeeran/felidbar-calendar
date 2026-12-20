@@ -371,14 +371,18 @@ function controlsFor(monitor) {
     return { settings: on, hdr: on && display.hdrSupported === true, makeMain: on && monitor.main !== true }
 }
 
+function canReadBrightness(monitor) {
+    // This model reports a DDC/CI brightness range and accepts writes without changing the panel brightness.
+    const isOdysseyG40B = /^SAM727E(?:-|$)/i.test(monitor.id) || /^Odyssey G40B$/i.test(monitor.name)
+    return monitor.active && !!monitor.hmonitor && !isOdysseyG40B
+}
+
 // DisplayBrightness reports -1 for an unreadable control. Zero is a valid reading.
 function levelControls(monitor, handle, brightness, contrast) {
     const matches = monitor.active && handle !== 0 && handle === monitor.hmonitor
     const validLevel = value => Number.isInteger(value) && value >= 0 && value <= 100
-    // This model reports a DDC/CI brightness range and accepts writes without changing the panel brightness.
-    const ignoresBrightness = /^SAM727E(?:-|$)/i.test(monitor.id)
     return {
-        brightness: matches && !ignoresBrightness && validLevel(brightness),
+        brightness: matches && canReadBrightness(monitor) && validLevel(brightness),
         contrast: matches && validLevel(contrast)
     }
 }

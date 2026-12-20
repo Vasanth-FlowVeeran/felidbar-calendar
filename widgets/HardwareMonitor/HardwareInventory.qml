@@ -2,8 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Yasb
-import Yasb.Common
-import "../Drives/drives-logic.js" as DriveLogic
+import "Drives/drives-logic.js" as DriveLogic
 import "../../themes/ColorSchemes"
 
 QtObject {
@@ -33,6 +32,8 @@ QtObject {
     readonly property var windowsDisks: DriveLogic.parseWindows(diskSnapshot)
     readonly property bool readingDisks: diskReader.running
     readonly property bool diskReadFailed: Boolean(diskReader.error)
+    property double disksUpdatedAt: 0
+    property double adaptersUpdatedAt: 0
 
     function attach(monitor: Item): void {
         monitors = [...monitors, monitor]
@@ -52,14 +53,17 @@ QtObject {
         return duplicates.length > 1 ? `${model}:${disk.number}` : model
     }
 
-    function refreshDisks(): void {
-        if (!diskReader.running)
+    function refreshDisks(maxAge = 0): void {
+        const age = Date.now() - disksUpdatedAt
+        if (!diskReader.running && (age < 0 || age >= maxAge))
             diskReader.run()
     }
 
     function refreshChoices(): void {
-        refreshDisks()
-        if (!adapterReader.running)
+        const now = Date.now()
+        const maxAge = 10000
+        refreshDisks(maxAge)
+        if (!adapterReader.running && (now < adaptersUpdatedAt || now - adaptersUpdatedAt >= maxAge))
             adapterReader.run()
     }
 
@@ -68,26 +72,48 @@ QtObject {
             cpuReader.run()
     }
 
+    // Process starts immediately on interval changes. Preserve the remaining delay instead.
+    readonly property Timer diskTimer: Timer {
+        id: diskSchedule
+        property double completedAt: 0
+        readonly property int period: inventory.diskMonitors.length
+            ? Math.min(...inventory.diskMonitors.map(monitor => monitor.diskPollInterval)) : 0
+        running: period > 0 && !inventory.readingDisks
+        interval: {
+            const age = Date.now() - completedAt
+            return age < 0 ? 1 : Math.max(1, period - age)
+        }
+        onTriggered: inventory.refreshDisks()
+    }
+
     readonly property Process diskReader: Process {
         command: [inventory.powershell,
             "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
-            FileStore.resolve(Qt.resolvedUrl("../Drives/drives.ps1").toString())]
+            FileStore.resolve(Qt.resolvedUrl("Drives/drives.ps1").toString())]
         format: "json"
         encoding: "utf-8"
         timeout: 30000
-        interval: inventory.diskMonitors.length > 0
-            ? Math.min(...inventory.diskMonitors.map(monitor => monitor.diskPollInterval)) : 60000
-        active: inventory.diskMonitors.length > 0
+        onFailed: {
+            inventory.disksUpdatedAt = 0
+            diskSchedule.completedAt = Date.now()
+        }
         onFinished: {
+            diskSchedule.completedAt = Date.now()
             const text = String(output)
             if (text !== inventory.diskSnapshotText) {
+                inventory.disksUpdatedAt = 0
                 try {
-                    inventory.diskSnapshot = JSON.parse(text)
+                    const snapshot = JSON.parse(text)
+                    if (!Array.isArray(snapshot?.disks) || !Array.isArray(snapshot?.volumes))
+                        return
+                    inventory.diskSnapshot = snapshot
                     inventory.diskSnapshotText = text
                 } catch (error) {
                     console.warn("HardwareMonitor: unreadable output from drives.ps1")
+                    return
                 }
             }
+            inventory.disksUpdatedAt = Date.now()
         }
     }
 
@@ -97,11 +123,15 @@ QtObject {
         format: "json"
         encoding: "utf-8"
         timeout: 10000
+        onFailed: inventory.adaptersUpdatedAt = 0
         onFinished: {
+            inventory.adaptersUpdatedAt = 0
             try {
                 const names = JSON.parse(String(output))
-                if (Array.isArray(names))
+                if (Array.isArray(names) && names.every(name => typeof name === "string")) {
                     inventory.detectedAdapters = names
+                    inventory.adaptersUpdatedAt = Date.now()
+                }
             } catch (error) {
                 // The traffic monitor and saved choice are still available.
             }

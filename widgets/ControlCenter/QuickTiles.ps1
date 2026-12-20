@@ -2,7 +2,8 @@ param(
     [ValidateSet('Connectivity', 'Battery', 'Both', 'Tools', 'Hotspot', 'Vpn')] [string]$Group = 'Connectivity',
     [ValidateSet('On', 'Off', 'Connect', 'Disconnect')] [string]$Action,
     [guid]$ProfileId,
-    [ValidateSet('Keyboard', 'Magnifier', 'Narrator')] [string]$Tool
+    [ValidateSet('Keyboard', 'Magnifier', 'Narrator')] [string]$Tool,
+    [string]$Features = 'airplane,hotspot,vpn'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -266,7 +267,7 @@ if ($Group -eq 'Tools' -and $Action) {
     return
 }
 
-function Read-Connectivity($Result) {
+function Read-Airplane($Result) {
     $Result.airplane = $null
     # Radio presence is independent of whether that radio is currently on.
     try {
@@ -275,12 +276,15 @@ function Read-Connectivity($Result) {
         $kinds = @($radios | ForEach-Object { [string]$_.Kind })
         $Result.airplane = 'WiFi' -in $kinds -or 'Bluetooth' -in $kinds -or 'MobileBroadband' -in $kinds
     } catch {}
-    $Result.hotspot = Read-Hotspot
-    $Result.vpn = Read-Vpn
 }
 
 $result = @{}
-if ($Group -in 'Connectivity','Both') { Read-Connectivity $result }
+if ($Group -in 'Connectivity','Both') {
+    $requested = $Features -split ','
+    if ('airplane' -in $requested) { Read-Airplane $result }
+    if ('hotspot' -in $requested) { $result.hotspot = Read-Hotspot }
+    if ('vpn' -in $requested) { $result.vpn = Read-Vpn }
+}
 if ($Group -in 'Battery','Both') {
     try {
         $power = [Windows.System.Power.PowerManager,Windows.System.Power,ContentType=WindowsRuntime]

@@ -113,6 +113,8 @@ PopupWindow {
                 guide.afterPending = null
                 action()
             }
+            if (result === "pending")
+                guide.rememberPage()
         }
         function onSaveFailedChanged() {
             if (GettingStartedState.saveFailed) {
@@ -123,7 +125,14 @@ PopupWindow {
         }
     }
 
+    function rememberPage() {
+        if (visible && GettingStartedState.status === "pending" && !GettingStartedState.saving
+                && GettingStartedState.resumePage !== steps[step] && !(step === 0 && !GettingStartedState.resumePage))
+            saveFailed = !GettingStartedState.save("pending", steps[step])
+    }
+
     onStepChanged: {
+        rememberPage()
         scroll.ScrollBar.vertical.position = 0
         if (step === 1) {
             if (checks === null)
@@ -144,6 +153,7 @@ PopupWindow {
 
     onVisibleChanged: {
         if (visible) {
+            step = Math.max(0, steps.indexOf(GettingStartedState.resumePage))
             const ready = GettingStartedState.ensurePending()
             saveFailed = !ready && !GettingStartedState.saving
             advance.forceActiveFocus(Qt.TabFocusReason)

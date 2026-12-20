@@ -21,10 +21,10 @@ A Felidbar é uma **barra para Windows feita com o [YASB 3](https://github.com/a
 Execute o YASB como usuário comum do Windows. Confira se **Segoe UI Variable**, **Material Symbols Rounded** e o Windows PowerShell estão disponíveis. No terminal, execute:
 
 ```powershell
-yasbc addons install https://github.com/scartoni/felidbar
+yasbc addons install scartoni.felidbar
 ```
 
-Confira o aviso de origem no YASB. O comando instala a configuração diretamente deste repositório, independentemente do catálogo da comunidade.
+O comando instala a última versão aprovada no catálogo do YASB. Se o catálogo ainda mostrar a v1, siga as instruções de instalação manual abaixo para obter a v2.
 
 **Atualizações futuras:** faça uma cópia do `config.yaml` ativo, execute `yasbc addons update scartoni.felidbar` e reinicie o YASB. Se personalizou a barra, confira [como recuperar o layout](#recuperar-o-layout-após-uma-atualização).
 
@@ -41,8 +41,6 @@ Se instalou pelo YASB, procure uma versão mais recente com `yasbc addons update
 
 ## Personalização
 
-**[Zoomies](https://github.com/amnweb/yasb-addons/tree/main/widgets/markox92/zoomies), de [markox92](https://github.com/markox92).** Ative em **Configurações → Widgets**. Clique no animal para alternar entre gato, cachorro, cavalo e papagaio. O Zoomies memoriza sua escolha e acelera conforme o uso da CPU aumenta.
-
 Novos perfis começam em inglês, com Catppuccin Mocha, destaque Lavender e barra no topo em Pílulas. Selecione **Português (Brasil)** no guia inicial. **Pular** mantém as escolhas já feitas. Para reabrir o guia, clique com o botão direito em uma área vazia da barra e escolha **Configurações → Primeiros passos**.
 
 1. **Aparência** — escolha as cores, ajuste os popups ou adicione pastas à Galeria. A pasta inicial é `~/Pictures`.
@@ -51,9 +49,11 @@ Novos perfis começam em inglês, com Catppuccin Mocha, destaque Lavender e barr
 4. **Atalhos** — personalize as teclas e a tela de abertura do Iniciador rápido e da Galeria.
 5. **Geral e sistema** — escolha o idioma, as telas e os avisos de atualização do YASB.
 
-Se você pular o guia sem fazer alterações, o Material You ficará desligado e 18 widgets estarão ativos. O Iniciador rápido fica logo após a Central de controle, à esquerda. Bluetooth, Monitores, Zoomies e Atualizações são opcionais em **Widgets → Organizar**.
+Se você pular o guia sem fazer alterações, o Material You ficará desligado e 18 widgets estarão ativos. O Iniciador rápido fica logo após a Central de controle, à esquerda. Ative Zoomies ou Atualizações em **Widgets → Organizar**. Você também pode ocultar a Central e o Menu de energia separadamente.
 
-A Central de controle começa com Ethernet, Bluetooth, Modo escuro, Energia, Captura de tela e Acessibilidade, além dos controles de áudio e do player quando há mídia disponível. Clima e Relógio ficam no centro. Clique com o botão direito no relógio para ver o dia da semana por extenso. O Monitor de hardware exibe CPU, GPU (quando disponível) e RAM. Ative Discos ou Rede em **Widgets → Organizar**.
+No Zoomies, clique no animal para trocar de personagem. A animação acelera conforme o uso da CPU aumenta.
+
+**Novidade da v2:** abra a Central de controle para gerenciar Rede, Bluetooth, Energia e Monitores. Escolha até dez cartões rápidos, além dos controles de áudio e do mini player. Clima e Relógio ficam no centro. Clique com o botão direito no relógio para ver o dia da semana por extenso. O Monitor de hardware exibe CPU, GPU (quando disponível) e RAM. Ative Discos ou Rede em **Widgets → Organizar**.
 
 **Atualizações** verifica Windows Update, Winget e Scoop automaticamente e só aparece quando há atualizações disponíveis. A instalação é manual. Busque **Winget** nas Configurações para ajustar os intervalos de verificação.
 
@@ -61,21 +61,15 @@ A Central de controle começa com Ethernet, Bluetooth, Modo escuro, Energia, Cap
 
 ### Como aplicar mudanças de layout
 
-Cores, idioma, formato e elos das pílulas são salvos diretamente. Alterações de **posição, margens, ordem ou visibilidade de widgets, telas e verificação de atualizações** geram um arquivo YAML completo:
-
-```text
-%LOCALAPPDATA%\YASB\data\scartoni.felidbar\config.yaml
-```
-
-Confira o arquivo, copie-o sobre o `config.yaml` ativo e reinicie o YASB **antes de outra alteração no YAML**. Cada exportação parte do arquivo ativo e substitui a exportação anterior. Se editar manualmente, preserve as listas em blocos e a indentação.
+Alterações de **posição, margens, ordem ou visibilidade de widgets, telas e verificação de atualizações** editam diretamente o `config.yaml` ativo. Com o monitoramento de arquivos ligado, o YASB recarrega as barras automaticamente. Se desativou o monitoramento, recarregue o YASB após salvar. Se editar manualmente, preserve as listas em blocos e a indentação.
 
 ### Recuperar o layout após uma atualização
 
-Já instalou a v1 de 18 de dezembro? Esta revisão mantém o mesmo número. Use as instruções de instalação manual pelo ZIP acima para receber as correções. A recuperação de layout também funciona para a v1 anterior.
+**Atualização da v1:** Bluetooth e Monitores agora ficam na Central de controle. Se mantém um YAML próprio, remova as entradas avulsas `Bluetooth` e `Displays`. Para discos, use o Monitor de hardware. Aplique eventuais exportações pendentes da v1 antes de atualizar. O guia retoma a etapa anterior e respeita as opções Pular e Concluir.
 
 A Felidbar salva o layout **aplicado** em `layout.json` na pasta de dados. Quando uma versão mais recente inicia com o YAML padrão intacto, ela combina as preferências da barra principal com os novos padrões: posição, margens, telas (todas ou principal), verificação de atualizações, ordem, setores e visibilidade dos widgets. Widgets novos mantêm os padrões da nova versão.
 
-Se houver um layout para recuperar, **Configurações → Layout da barra** indica o arquivo `%LOCALAPPDATA%\YASB\data\scartoni.felidbar\restored\config.yaml`. Confira o arquivo, copie-o sobre o `config.yaml` ativo e reinicie o YASB. A recuperação fica separada da exportação comum. Mantenha um backup de alterações manuais, como barras extras, IDs de widgets repetidos e listas personalizadas de monitores.
+A recuperação é automática sobre a configuração padrão intacta. Mantenha um backup de alterações manuais, como barras extras, IDs de widgets repetidos e listas personalizadas de monitores.
 
 ## Galeria
 
@@ -91,11 +85,13 @@ Se houver um layout para recuperar, **Configurações → Layout da barra** indi
 
 ![Player compacto e letra em modo imersivo com uma faixa de exemplo](.github/assets/media.png)
 
-**Notas, Tarefas e Área de transferência** — cada painel agora mede 360 × 420 px. Clima e Calendário têm a mesma largura e ajustam a altura ao conteúdo. Os exemplos usam dados fictícios.
+**Notas e Tarefas** — reabra o painel em até dez minutos para continuar digitando. Os rascunhos ficam na memória, então salve-os antes de reiniciar o YASB. Os exemplos usam dados fictícios.
 
-![Notas, Tarefas e Área de transferência com exemplos](.github/assets/organizer.png)
+![Notas e Tarefas com exemplos](.github/assets/organizer.png)
 
 **Central de controle** — clique no lápis para abrir Personalizar. Arraste pela alça à esquerda para reordenar os cartões e use as chaves à direita para exibi-los ou ocultá-los. O mini player continua disponível. Encontre o teclado virtual em Acessibilidade e abra o histórico da área de transferência com `Alt + Shift + V`.
+
+![Central de controle e painel de personalização](.github/assets/control-center.png)
 
 <details>
 <summary>As 24 paletas em recortes da barra</summary>
@@ -128,7 +124,7 @@ Resolva conflitos em **Configurações → Atalhos**. A barra também oferece Ce
 | [Komorebi](https://github.com/LGUG2Z/komorebi) | Layout de janelas e espaços de trabalho |
 | [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) | Sensores adicionais pelo servidor HTTP local em `localhost:8085` |
 
-A previsão usa a localização escolhida. A qualidade do ar vem do Open-Meteo. Ao abrir as letras, o player consulta o LRCLIB com dados da faixa. Alguns controles do Windows e operações de gravação usam PowerShell. O pareamento Bluetooth usa um componente local em C#.
+A previsão usa a localização escolhida. A qualidade do ar vem do Open-Meteo. O calendário usa regras locais para feriados brasileiros e consulta o [Nager.Date](https://date.nager.at/) por código do país e ano para os demais países compatíveis. Você pode desativar os feriados nas opções do Calendário. Ao abrir as letras, o player consulta o LRCLIB com dados da faixa. Alguns controles do Windows e operações de gravação usam PowerShell. O pareamento Bluetooth usa um componente local em C#.
 
 ## Ferramenta complementar
 
@@ -137,7 +133,7 @@ Se a Felidbar e a barra de tarefas do Windows ocuparem a borda inferior, o [Task
 ## Solução de problemas
 
 - **Ícones ausentes:** instale Material Symbols Rounded e reinicie o YASB. Se a barra ficar cortada em escala alta, reduza os ícones fixados na bandeja ou os indicadores de hardware.
-- **O layout não mudou:** confira a [etapa de exportação](#como-aplicar-mudanças-de-layout). A barra de tarefas do Windows pode interceptar cliques na mesma borda.
+- **O layout não mudou:** confira o [monitoramento de arquivos](#como-aplicar-mudanças-de-layout). A barra de tarefas do Windows pode interceptar cliques na mesma borda.
 - **Dados e atualizações:** preserve `%LOCALAPPDATA%\YASB\data\scartoni.felidbar\` e a pasta `local.clipboardhistory` do widget da área de transferência. Faça backup antes de reparar arquivos ilegíveis.
 - **Fechamento ao iniciar:** houve falhas nativas intermitentes nos testes, ainda sem causa confirmada. [Relate](https://github.com/scartoni/felidbar/issues/new/choose) a versão do YASB, os passos e apenas os trechos do log sem dados pessoais. A validação com vários monitores físicos ainda está pendente.
 

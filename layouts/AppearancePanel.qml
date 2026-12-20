@@ -33,12 +33,9 @@ PopupWindow {
     property string route: "colors"
     readonly property bool searching: search.text.trim() !== ""
     readonly property bool editingWidgets: ["order", "links", "text"].includes(route)
-    property Item shortcutCapture: null
-    property var shortcutDraft: null
-    property bool shortcutApplying: false
-    readonly property var editedShortcuts: shortcutDraft ?? ColorSchemes.savedShortcuts
-    readonly property bool shortcutsChanged: Object.keys(ColorSchemes.shortcutDefaults)
-        .some(key => editedShortcuts[key] !== ColorSchemes.savedShortcuts[key])
+    readonly property ShortcutEditor shortcutEditor: ShortcutEditor {
+        onReloadRequested: panel.anchor.context.reload()
+    }
     readonly property bool sideNavigation: width >= 660 && height >= 520
     SettingsNavigation {
         id: navModel
@@ -50,7 +47,7 @@ PopupWindow {
         ControlCenter: "\ue429", Notes: "\ue745", Todo: "\ue065", "local.clipboardhistory": "\ue14f",
         Wallpapers: "\ue413", KomorebiLayout: "\ue871", KomorebiWorkspaces: "\ue3a6", ActiveWindow: "\ue051",
         QuickLaunch: "\ue5c3", Weather: "\ue81a", Clock: "\ue935", AudioVisualizer: "\ue01d", Media: "\ue405",
-        Systray: "\ue5ce", "local.zoomies": "\ue91d", Bluetooth: "\ue1a7", Displays: "\ue30a", Drives: "\ue1db", HardwareMonitor: "\ue322",
+        Systray: "\ue5ce", "local.zoomies": "\ue91d", HardwareMonitor: "\ue322",
         SystemUpdates: "\uf090", Volume: "\ue050", Notifications: "\ue7f4", PowerMenu: "\ue8ac",
         cpu: "\ue30d", ram: "\uf7a3", gpu: "\ue30a", disk: "\ue1db", network: "\ue9e4"
     })
@@ -91,12 +88,10 @@ PopupWindow {
         route = key
     }
 
-    property var savedSystem: null
-    property string screenMode: ""
-    property bool updateCheck: false
-    property string systemMessageKey: ""
-    readonly property bool screensChanged: savedSystem?.screens != null && screenMode !== savedSystem.screens.value
-    readonly property bool updatesChanged: savedSystem?.updates != null && updateCheck !== savedSystem.updates.value
+    readonly property SystemOptionsEditor systemEditor: SystemOptionsEditor {
+        barName: panel.anchor.name
+        onReloadRequested: panel.anchor.context.reload()
+    }
     property var savedMargins: null
     property string marginMessage: ""
     readonly property int floatingSideMargin: 12
@@ -133,41 +128,13 @@ PopupWindow {
 
     onSearchingChanged: if (viewport) viewport.contentY = 0
     onRouteChanged: {
-        endShortcutCapture()
+        shortcutEditor.endCapture()
         languagePicker?.popup?.close()
         viewport?.cancelFlick()
         if (viewport)
             viewport.contentY = 0
-        if (route === "general" && !screensChanged && !updatesChanged)
-            loadSystem()
-    }
-
-    function endShortcutCapture() {
-        if (shortcutCapture && ColorSchemes.shortcutCapture === shortcutCapture)
-            ColorSchemes.shortcutCapture = null
-        shortcutCapture = null
-    }
-
-    Connections {
-        target: ColorSchemes
-
-        function onDiskOptionsChanged() {
-            if (panel.shortcutApplying)
-                Qt.callLater(panel.finishShortcutApply)
-        }
-
-        function onSaveFailedChanged() {
-            if (ColorSchemes.saveFailed)
-                panel.shortcutApplying = false
-        }
-    }
-
-    function finishShortcutApply() {
-        if (!shortcutApplying || shortcutsChanged)
-            return
-        shortcutApplying = false
-        shortcutDraft = null
-        anchor.context.reload()
+        if (route === "general" && !systemEditor.modified)
+            systemEditor.load()
     }
 
     function loadMargins() {
@@ -189,7 +156,7 @@ PopupWindow {
         let updated = BarConfig.withMargins(current, edge, values)
         if (moving)
             updated = BarConfig.withEdge(updated, anchor.name, anchor.edge, edge)
-        if (!updated || !Addon.Storage.saveConfig(updated)) {
+        if (!updated || !Addon.Storage.saveConfig(updated, current.text)) {
             marginMessage = ColorSchemes.translate("appearance.marginsSaveFailed")
             return
         }
@@ -199,41 +166,6 @@ PopupWindow {
             dismiss()
         else
             loadMargins()
-    }
-
-    function loadSystem() {
-        savedSystem = BarConfig.systemOptions(FileStore.read("config.yaml"), anchor.name)
-        screenMode = savedSystem.screens?.value ?? ""
-        updateCheck = savedSystem.updates?.value ?? false
-        systemMessageKey = ""
-    }
-
-    function applySystem() {
-        const text = FileStore.read("config.yaml")
-        const current = BarConfig.systemOptions(text, anchor.name)
-        if ((screensChanged && current.screens?.token !== savedSystem.screens.token)
-                || (updatesChanged && current.updates?.token !== savedSystem.updates.token)) {
-            loadSystem()
-            systemMessageKey = "appearance.systemConfigChanged"
-            return
-        }
-
-        const restartYasb = updatesChanged
-        const updated = BarConfig.withSystemOptions(text, current,
-            screensChanged ? screenMode : current.screens?.value,
-            updatesChanged ? updateCheck : current.updates?.value)
-        if (updated !== text && !Addon.Storage.saveConfig(updated)) {
-            systemMessageKey = "appearance.systemSaveFailed"
-            return
-        }
-        loadSystem()
-        if (Addon.Storage.exportOnly) {
-            systemMessageKey = "appearance.configExported"
-            return
-        }
-        // The updater starts with the application; rebuilding just the bars does not restart it.
-        if (restartYasb && updated !== text)
-            anchor.context.reload()
     }
 
     palette.active.accent: theme.colors.accent
@@ -277,7 +209,7 @@ PopupWindow {
             loadMargins()
             widgetEditor.loadWidgets()
             if (route === "general")
-                loadSystem()
+                systemEditor.load()
         }
         keepInReach()
         hideAnimation.stop()
@@ -294,16 +226,14 @@ PopupWindow {
     onClosing: event => { event.accepted = false }
     onActiveChanged: {
         if (!active) {
-            endShortcutCapture()
+            shortcutEditor.endCapture()
             languagePicker?.popup?.close()
             accentPicker?.close()
         }
     }
     onVisibleChanged: {
         if (!visible) {
-            endShortcutCapture()
-            if (!shortcutApplying)
-                shortcutDraft = null
+            shortcutEditor.dismiss()
             reveal = 0
             search.clear()
             languagePicker.popup.close()
@@ -435,38 +365,22 @@ PopupWindow {
         required property string option
         required property string actionName
         property string problem: ""
-        readonly property bool recording: panel.shortcutCapture === recorder
-        readonly property string combination: panel.editedShortcuts[option]
-        readonly property var namedKeys: ({
-            [Qt.Key_Space]: "space", [Qt.Key_Return]: "enter", [Qt.Key_Enter]: "enter",
-            [Qt.Key_Backspace]: "backspace", [Qt.Key_Delete]: "delete", [Qt.Key_Insert]: "insert",
-            [Qt.Key_Home]: "home", [Qt.Key_End]: "end", [Qt.Key_PageUp]: "pageup", [Qt.Key_PageDown]: "pagedown",
-            [Qt.Key_Left]: "left", [Qt.Key_Up]: "up", [Qt.Key_Right]: "right", [Qt.Key_Down]: "down"
-        })
+        readonly property bool recording: panel.shortcutEditor.capture === recorder
+        readonly property string combination: panel.shortcutEditor.values[option]
 
         Layout.fillWidth: true
-        enabled: !panel.shortcutApplying
+        enabled: !panel.shortcutEditor.applying
         glyph: "\ue312"
         handlesReturn: !recording
         text: recording ? ColorSchemes.translate("appearance.shortcutRecording") : ColorSchemes.shortcutText(combination)
         selected: recording
         Accessible.name: ColorSchemes.translate("appearance.shortcutEdit").arg(actionName)
         Accessible.description: text
-        onClicked: {
-            forceActiveFocus()
-            panel.shortcutCapture = recorder
-            ColorSchemes.shortcutCapture = recorder
-        }
+        onClicked: panel.shortcutEditor.beginCapture(recorder)
         onRecordingChanged: problem = ""
         onActiveFocusChanged: {
             if (!activeFocus && recording)
-                panel.endShortcutCapture()
-        }
-
-        function setCombination(keys: string) {
-            if (keys !== combination)
-                panel.shortcutDraft = Object.assign({}, panel.editedShortcuts, { [option]: keys })
-            panel.endShortcutCapture()
+                panel.shortcutEditor.endCapture()
         }
 
         Keys.onPressed: event => {
@@ -475,38 +389,7 @@ PopupWindow {
             event.accepted = true
             if (event.isAutoRepeat || [Qt.Key_Alt, Qt.Key_Control, Qt.Key_Shift, Qt.Key_Meta, Qt.Key_AltGr].includes(event.key))
                 return
-            if (event.key === Qt.Key_Escape) {
-                panel.endShortcutCapture()
-                return
-            }
-            if (event.key === Qt.Key_Backspace && event.modifiers === Qt.NoModifier) {
-                setCombination("")
-                return
-            }
-
-            const isFunction = event.key >= Qt.Key_F1 && event.key <= Qt.Key_F24
-            const isLetterOrDigit = (event.key >= Qt.Key_A && event.key <= Qt.Key_Z)
-                || (event.key >= Qt.Key_0 && event.key <= Qt.Key_9)
-            const key = isFunction ? "f" + (event.key - Qt.Key_F1 + 1)
-                : isLetterOrDigit ? String.fromCharCode(event.key).toLowerCase() : namedKeys[event.key]
-            if (!key || (event.modifiers & Qt.KeypadModifier)) {
-                problem = "appearance.shortcutUnsupported"
-                return
-            }
-            const modifiers = [[Qt.MetaModifier, "win"], [Qt.ControlModifier, "ctrl"],
-                [Qt.AltModifier, "alt"], [Qt.ShiftModifier, "shift"]]
-                .filter(pair => event.modifiers & pair[0]).map(pair => pair[1])
-            if (!modifiers.length && !isFunction) {
-                problem = "appearance.shortcutNeedsModifier"
-                return
-            }
-            const keys = [...modifiers, key].join("+")
-            if (keys === "ctrl+alt+shift+b" || Object.keys(ColorSchemes.shortcutDefaults)
-                    .some(other => other !== option && other !== "panelScreen" && panel.editedShortcuts[other] === keys)) {
-                problem = "appearance.shortcutTaken"
-                return
-            }
-            setCombination(keys)
+            problem = panel.shortcutEditor.record(option, event.key, event.modifiers)
         }
     }
 
@@ -517,29 +400,6 @@ PopupWindow {
         font.family: panel.font.family
         font.pixelSize: 11
         wrapMode: Text.WordWrap
-    }
-
-    component PixelSetting: SettingRow {
-        id: setting
-
-        required property int maximum
-        required property int amount
-        signal adjusted(int nextValue)
-
-        SettingSlider {
-            Accessible.name: setting.label
-            from: 0
-            to: setting.maximum
-            value: setting.amount
-            onAdjusted: nextValue => setting.adjusted(Math.round(nextValue))
-        }
-        Text {
-            Layout.preferredWidth: 39
-            horizontalAlignment: Text.AlignRight
-            text: ColorSchemes.translate("format.pixels").arg(setting.amount)
-            color: panel.theme.colors.textSecondary
-            font: panel.font
-        }
     }
 
     component SettingSwitch: Shared.PanelSwitch {
@@ -1134,7 +994,7 @@ PopupWindow {
                 contentHeight: page.implicitHeight
                 boundsBehavior: Flickable.StopAtBounds
                 clip: true
-                ScrollBar.vertical: ScrollBar {}
+                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOff }
 
                 ColumnLayout {
                     id: page
@@ -1419,20 +1279,9 @@ PopupWindow {
                                                 SettingSwitch {
                                                     Layout.row: 0
                                                     Layout.column: 4
-                                                    visible: !widgetRow.fixed
                                                     Accessible.name: widgetRow.label
-                                                    checked: panel.widgetEditor.widgetSelection[widgetRow.modelData.index] ?? widgetRow.modelData.enabled
+                                                    checked: widgetRow.shown
                                                     onToggled: panel.widgetEditor.selectWidget(widgetRow.modelData, checked)
-                                                }
-                                                Text {
-                                                    Layout.row: 0
-                                                    Layout.column: 4
-                                                    visible: widgetRow.fixed
-                                                    text: ColorSchemes.translate("widgets.fixed")
-                                                    Accessible.role: Accessible.StaticText
-                                                    Accessible.name: widgetRow.label + ": " + text
-                                                    color: panel.theme.colors.textSecondary
-                                                    font: panel.font
                                                 }
                                                 Loader {
                                                     id: indicatorPanel
@@ -2156,6 +2005,14 @@ PopupWindow {
 
                         SettingsCard {
                             visible: panel.route === "notifications"
+                            SettingRow {
+                                label: ColorSchemes.translate("appearance.alwaysShowNotificationIcon")
+                                SettingSwitch {
+                                    Accessible.name: parent.label
+                                    checked: ColorSchemes.options.alwaysShowNotificationIcon
+                                    onToggled: ColorSchemes.updateOptions({ alwaysShowNotificationIcon: checked })
+                                }
+                            }
                             SettingRow { label: ColorSchemes.translate("appearance.notificationPreviewDuration") }
                             SettingNote { text: ColorSchemes.translate("appearance.notificationPreviewHint") }
 
@@ -2373,6 +2230,18 @@ PopupWindow {
                                 }
                             }
                         }
+                        SectionTitle { text: ColorSchemes.translate("calendar.calendar") }
+                        SettingsCard {
+                            SettingRow {
+                                label: ColorSchemes.translate("calendar.showHolidays")
+                                SettingSwitch {
+                                    Accessible.name: parent.label
+                                    checked: ColorSchemes.options.showHolidays
+                                    onToggled: ColorSchemes.updateOptions({ showHolidays: checked })
+                                }
+                            }
+                            SettingNote { text: ColorSchemes.translate("calendar.holidaySource") }
+                        }
                     }
                     PageLoader {
                         active: panel.route === "shortcuts"
@@ -2417,7 +2286,7 @@ PopupWindow {
                             SettingNote { text: ColorSchemes.translate("appearance.shortcutPanelScreenHint") }
 
                             RowLayout {
-                                enabled: !panel.shortcutApplying
+                                enabled: !panel.shortcutEditor.applying
                                 spacing: 4
 
                                 Repeater {
@@ -2429,13 +2298,13 @@ PopupWindow {
                                     delegate: Chip {
                                         required property var modelData
                                         text: ColorSchemes.translate(modelData.label)
-                                        selected: panel.editedShortcuts.panelScreen === modelData.value
+                                        selected: panel.shortcutEditor.values.panelScreen === modelData.value
                                         Accessible.role: Accessible.RadioButton
                                         Accessible.checkable: true
                                         Accessible.checked: selected
                                         onClicked: {
                                             if (!selected)
-                                                panel.shortcutDraft = Object.assign({}, panel.editedShortcuts, { panelScreen: modelData.value })
+                                                panel.shortcutEditor.edit("panelScreen", modelData.value)
                                         }
                                     }
                                 }
@@ -2447,21 +2316,16 @@ PopupWindow {
 
                             Chip {
                                 text: ColorSchemes.translate("appearance.shortcutRestore")
-                                enabled: !panel.shortcutApplying && Object.keys(ColorSchemes.shortcutDefaults)
-                                    .some(key => panel.editedShortcuts[key] !== ColorSchemes.shortcutDefaults[key])
-                                onClicked: panel.shortcutDraft = ColorSchemes.shortcutDefaults
+                                enabled: panel.shortcutEditor.canRestore
+                                onClicked: panel.shortcutEditor.draft = ColorSchemes.shortcutDefaults
                             }
                             Item { Layout.fillWidth: true }
                             Chip {
                                 text: ColorSchemes.translate("appearance.apply")
                                 Accessible.name: ColorSchemes.translate("appearance.shortcutApply")
-                                enabled: panel.shortcutsChanged && !panel.shortcutApplying
+                                enabled: panel.shortcutEditor.modified && !panel.shortcutEditor.applying
                                 selected: enabled
-                                onClicked: {
-                                    panel.shortcutApplying = true
-                                    if (!ColorSchemes.updateOptions({ shortcuts: panel.editedShortcuts }))
-                                        panel.shortcutApplying = false
-                                }
+                                onClicked: panel.shortcutEditor.apply()
                             }
                         }
                         SettingNote { text: ColorSchemes.translate("appearance.shortcutApplyHint") }
@@ -2481,7 +2345,7 @@ PopupWindow {
                             SettingNote { text: ColorSchemes.translate("appearance.systemScreensHint") }
 
                             RowLayout {
-                                enabled: panel.savedSystem?.screens != null
+                                enabled: panel.systemEditor.saved?.screens != null
                                 spacing: 4
 
                                 Repeater {
@@ -2493,16 +2357,16 @@ PopupWindow {
                                     delegate: Chip {
                                         required property var modelData
                                         text: ColorSchemes.translate(modelData.label)
-                                        selected: panel.screenMode === modelData.value
+                                        selected: panel.systemEditor.screenMode === modelData.value
                                         Accessible.role: Accessible.RadioButton
                                         Accessible.checkable: true
                                         Accessible.checked: selected
-                                        onClicked: panel.screenMode = modelData.value
+                                        onClicked: panel.systemEditor.screenMode = modelData.value
                                     }
                                 }
                             }
                             SettingNote {
-                                visible: panel.savedSystem !== null && panel.savedSystem.screens === null
+                                visible: panel.systemEditor.saved !== null && panel.systemEditor.saved.screens === null
                                 text: ColorSchemes.translate("appearance.systemScreensUnsupported")
                             }
                         }
@@ -2513,13 +2377,13 @@ PopupWindow {
 
                                 SettingSwitch {
                                     Accessible.name: parent.label
-                                    enabled: panel.savedSystem?.updates != null
-                                    checked: panel.updateCheck
-                                    onToggled: panel.updateCheck = checked
+                                    enabled: panel.systemEditor.saved?.updates != null
+                                    checked: panel.systemEditor.updateCheck
+                                    onToggled: panel.systemEditor.updateCheck = checked
                                 }
                             }
                             SettingNote {
-                                text: ColorSchemes.translate(panel.savedSystem?.updates != null
+                                text: ColorSchemes.translate(panel.systemEditor.saved?.updates != null
                                     ? "appearance.systemUpdatesHint" : "appearance.systemUpdatesUnsupported")
                             }
                         }
@@ -2528,19 +2392,19 @@ PopupWindow {
                             Layout.alignment: Qt.AlignRight
                             text: ColorSchemes.translate("appearance.apply")
                             Accessible.name: ColorSchemes.translate("appearance.systemApply")
-                            enabled: panel.screensChanged || panel.updatesChanged
+                            enabled: panel.systemEditor.modified
                             selected: enabled
-                            onClicked: panel.applySystem()
+                            onClicked: panel.systemEditor.apply()
                         }
                         SettingNote {
-                            text: ColorSchemes.translate(panel.systemMessageKey || (Addon.Storage.recoveryReady
+                            text: ColorSchemes.translate(panel.systemEditor.messageKey || (Addon.Storage.recoveryReady
                                 ? "appearance.layoutRecovered" : Addon.Storage.exportOnly
-                                ? "appearance.configExportHint" : panel.updatesChanged
+                                ? "appearance.configExportHint" : panel.systemEditor.updatesModified
                                 ? "appearance.systemRestartHint" : "appearance.systemApplyHint"))
-                            color: panel.systemMessageKey && panel.systemMessageKey !== "appearance.configExported"
+                            color: panel.systemEditor.messageKey && panel.systemEditor.messageKey !== "appearance.configExported"
                                 ? panel.theme.colors.critical : panel.theme.colors.textSecondary
                             Accessible.name: text
-                            Accessible.role: panel.systemMessageKey ? Accessible.AlertMessage : Accessible.StaticText
+                            Accessible.role: panel.systemEditor.messageKey ? Accessible.AlertMessage : Accessible.StaticText
                         }
 
                     }

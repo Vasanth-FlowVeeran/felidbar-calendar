@@ -5,7 +5,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Yasb.Themes
 import "drives-logic.js" as Logic
-import "../../themes/ColorSchemes"
+import "../../../themes/ColorSchemes"
 
 // One physical disk in the Drives popup: its model and type, its health with the reasons when it isn't healthy, the
 // readings LibreHardwareMonitor gives, and a row for each of its volumes. Click a volume to open it in Explorer.

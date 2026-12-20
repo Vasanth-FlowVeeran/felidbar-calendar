@@ -2,15 +2,19 @@ pragma Singleton
 
 import QtQuick
 import Yasb
-import "../../themes/ColorSchemes"
+import "../../../themes/ColorSchemes"
 
 QtObject {
     id: state
 
     property var viewers: []
+    // YASB loads radio status at startup and refreshes devices whenever watching becomes true.
+    // Keep one live subscription across quick reopens, without extending the original deadline.
+    readonly property Timer reuseWindow: Timer { interval: 3000 }
     readonly property BluetoothMonitor monitor: BluetoothMonitor {
-        watching: state.viewers.length > 0
-        Component.onCompleted: refresh()
+        watching: state.viewers.length > 0 || state.reuseWindow.running
+        onStatusChanged: if (!radioOn) state.reuseWindow.stop()
+        onStateChanged: if (busy || error !== "" || pending !== "") state.reuseWindow.stop()
     }
     readonly property BluetoothPairing pairing: BluetoothPairing {
         onCompleted: state.monitor.refresh()
@@ -23,17 +27,21 @@ QtObject {
         tablet: "\ue331", laptop: "\ue31e", computer: "\ue30c", keyboard: "\ue312",
         mouse: "\ue323", controller: "\uea28", watch: "\ue334", camera: "\ue412", generic: "\ue1a7"
     })
-    readonly property list<string> batteryIcons: ["\uebdc", "\uf09c", "\uf09e", "\uf0a0", "\ue1a5"]
 
     function watch(owner: QtObject, active: bool) {
-        const watching = viewers.includes(owner)
-        if (active !== watching)
-            viewers = active ? [...viewers, owner] : viewers.filter(viewer => viewer !== owner)
-    }
-
-    function batteryIcon(percent: int, icons: var): string {
-        const band = [10, 30, 60, 90].findIndex(ceiling => percent <= ceiling)
-        return icons[Math.min(band < 0 ? 4 : band, icons.length - 1)] ?? ""
+        if (active === viewers.includes(owner))
+            return
+        if (active) {
+            const opening = !monitor.watching
+            viewers = [...viewers, owner]
+            // The initial read may still be in flight. Later manual actions invalidate reuse.
+            if (opening && monitor.radioOn && monitor.error === "")
+                reuseWindow.start()
+        } else {
+            if (viewers.length === 1 && pairing.active)
+                reuseWindow.stop()
+            viewers = viewers.filter(viewer => viewer !== owner)
+        }
     }
 
     function radioDetail(count: int): string {
@@ -62,15 +70,8 @@ QtObject {
         return !known ? "pair" : !canConnect ? "manage" : connected ? "disconnect" : "connect"
     }
 
-    function activateDevice(address: string, connected: bool, known: bool, canConnect: bool, openSettings: var) {
-        if (!monitor.radioOn || monitor.pending === address)
-            return
-        if (!known || !canConnect) {
-            if (openSettings)
-                openSettings()
-            return
-        }
-        if (monitor.pending !== "" || monitor.busy)
+    function activateDevice(address: string, connected: bool, known: bool, canConnect: bool) {
+        if (!monitor.radioOn || !known || !canConnect || working)
             return
         if (connected)
             monitor.disconnectDevice(address)

@@ -16,7 +16,7 @@ ListView {
     boundsBehavior: Flickable.StopAtBounds
     model: lyricsList.controller.lines
     cacheBuffer: height
-    ScrollBar.vertical: ScrollBar {}
+    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOff }
 
     onMovementStarted: focusAnimation.stop()
     onVisibleChanged: {

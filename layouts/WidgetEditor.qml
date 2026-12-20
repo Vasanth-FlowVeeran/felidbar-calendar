@@ -57,14 +57,11 @@ QtObject {
         Media: "widgets.media",
         Systray: "systray.systemTray",
         "local.zoomies": "widgets.zoomies",
-        Bluetooth: "common.bluetooth",
-        Displays: "displays.title",
-        Drives: "drives.title",
         HardwareMonitor: "hardware.title",
         SystemUpdates: "updates.title",
         Volume: "common.volume",
         Notifications: "common.notifications",
-        PowerMenu: "common.power"
+        PowerMenu: "power.powerMenu"
     })
 
     readonly property Connections persistence: Connections {
@@ -104,12 +101,7 @@ QtObject {
         widgetBlock = BarConfig.widgetBlock(FileStore.read("config.yaml"), anchor.name)
         const groups = widgetBlock ? widgetBlock.groups.map(group => group.entries) : []
         const fixed = [].concat(...groups).filter(entry => fixedWidgets.includes(entry.name))
-        const selection = {}
         if (fixed.length) {
-            for (const entry of fixed) {
-                if (!entry.enabled)
-                    selection[entry.index] = true
-            }
             const movable = groups.map(entries => entries.filter(entry => !fixedWidgets.includes(entry.name)))
             movable[0].unshift(...fixed.filter(entry => entry.name === "ControlCenter"))
             movable[2].push(...fixed.filter(entry => entry.name === "PowerMenu"))
@@ -117,7 +109,7 @@ QtObject {
         } else {
             widgetGroups = groups
         }
-        widgetSelection = selection
+        widgetSelection = {}
         widgetMessageKey = widgetBlock ? "" : "widgets.configUnsupported"
     }
 
@@ -127,7 +119,7 @@ QtObject {
         for (let group = 0; group < names.length; ++group) {
             const entries = widgetBlock.groups[group].entries.filter(entry => entry.enabled)
             const widgets = Array.from(anchor.context.widgets[names[group]] ?? [])
-            if (entries.length !== widgets.length || entries.some((entry, index) => entry.name !== widgets[index].name))
+            if (entries.length !== widgets.length || entries.some((entry, index) => entry.widgetId !== widgets[index].name))
                 return null
             entries.forEach((entry, index) => loaded.set(entry.index, widgets[index]))
         }
@@ -136,7 +128,7 @@ QtObject {
             const original = widgetBlock.groups[group].entries.filter(entry => entry.enabled).map(entry => entry.index)
             if (ordered.length === original.length && ordered.every((entry, position) => entry.index === original[position]))
                 return null
-            const widgets = ordered.map(entry => loaded.get(entry.index) ?? previewWidgetFile(entry.name))
+            const widgets = ordered.map(entry => loaded.get(entry.index) ?? previewWidgetFile(entry.widgetId))
             return widgets.includes(null) ? null : widgets
         })
     }
@@ -152,7 +144,7 @@ QtObject {
             return { name, url: localUrl }
 
         // Disabled entries have no URL in BarContext. Resolve built-ins through the installed module.
-        const builtin = name.includes(".") ? null : Qt.createComponent("Yasb.Widgets", name)
+        const builtin = name.includes(".") || BarConfig.preferenceKey(name) !== name ? null : Qt.createComponent("Yasb.Widgets", name)
         const builtinUrl = builtin?.status === Component.Ready ? String(builtin.url) : ""
         builtin?.destroy()
         if (hasLocalFile) {
@@ -172,8 +164,6 @@ QtObject {
     }
 
     function selectWidget(entry, enabled) {
-        if (fixedWidgets.includes(entry.name))
-            return
         const selection = Object.assign({}, widgetSelection)
         if (enabled === entry.enabled)
             delete selection[entry.index]
@@ -359,7 +349,7 @@ QtObject {
         pendingWidgets = null
         if (edit.updated !== edit.original) {
             const changed = FileStore.read("config.yaml") !== edit.original
-            if (changed || !Addon.Storage.saveConfig(edit.updated)) {
+            if (changed || !Addon.Storage.saveConfig(edit.updated, edit.original)) {
                 if (edit.indicators)
                     Hardware.IndicatorPreferences.save(edit.previousIndicators)
                 if (edit.appearance)

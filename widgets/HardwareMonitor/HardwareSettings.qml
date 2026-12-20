@@ -8,7 +8,7 @@ import Yasb.Themes
 import "../../themes" as Themes
 import "../../components" as Shared
 import "../../themes/ColorSchemes"
-import "../Drives/drives-logic.js" as DriveLogic
+import "Drives/drives-logic.js" as DriveLogic
 
 ColumnLayout {
     id: editor
@@ -199,7 +199,7 @@ ColumnLayout {
                     model: picker.delegateModel
                     currentIndex: picker.highlightedIndex
                     clip: true
-                    ScrollBar.vertical: ScrollBar {}
+                    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOff }
                 }
             }
             delegate: ItemDelegate {

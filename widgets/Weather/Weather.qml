@@ -325,7 +325,7 @@ Item {
     function openPopup(preview = false) {
         popup.day = 0
         popup.choosing = false
-        hourlyFlick.contentX = 0
+        hourly.resetScroll()
         forecastScroll.contentY = 0
         placePopup()
         // BackdropPopup.open() requests focus, which passive previews cannot accept.
@@ -536,35 +536,8 @@ Item {
         function onHeightChanged() { if (popup.visible) weather.placePopup() }
     }
 
-    component ActionButton: Button {
-        id: action
-        property bool emphasized: false
-
-        implicitHeight: 36
-        leftPadding: 12
-        rightPadding: 12
-        topPadding: 0
-        bottomPadding: 0
-        font: weather.settings.popupFont
-        HoverHandler { cursorShape: Qt.PointingHandCursor }
-
-        contentItem: PopupText {
-            text: action.text
-            color: !action.enabled ? weather.settings.popupTertiaryTextColor
-                : action.emphasized ? weather.settings.onAccentColor : weather.settings.popupTextColor
-            font: action.font
-            verticalAlignment: Text.AlignVCenter
-            horizontalAlignment: Text.AlignHCenter
-        }
-        background: Rectangle {
-            radius: action.down ? 10 : height / 2
-            color: !action.enabled ? weather.settings.popupCardColor : action.emphasized ? weather.settings.accentColor
-                : action.down ? weather.theme.colors.controlPressed
-                : action.hovered ? weather.theme.colors.controlHover : weather.settings.popupTonalColor
-            border.width: action.visualFocus ? 2 : 0
-            border.color: action.emphasized ? weather.settings.onAccentColor : weather.settings.accentColor
-            Behavior on radius { NumberAnimation { duration: 140 } }
-        }
+    component ActionButton: WeatherActionButton {
+        settings: weather.settings
     }
 
     component AirCard: Card {
@@ -1043,7 +1016,7 @@ Item {
                 fieldMenu.close()
             }
         }
-        onDayChanged: hourlyFlick.contentX = 0
+        onDayChanged: hourly.resetScroll()
 
         Rectangle {
             id: surface
@@ -1639,276 +1612,99 @@ Item {
                             : ColorSchemes.translate("weather.hourly").arg(weather.dayName(popup.day, forecast.days[popup.day]?.weekday ?? 0, Locale.LongFormat))
                     }
 
-                    // The hours over a graph of the temperature, or of the chance of rain or snow: each value just above
-                    // its point on the line, and under the graph each hour's picture, other value and time in rows
-                    Item {
+                    HourlyForecast {
                         id: hourly
-
-                        // What the graph shows: temperature, rain or snow
-                        property string metric: "temperature"
-                        readonly property bool chances: metric !== "temperature"
-                        // From the hour under way today, all of another day
-                        readonly property var hours: popup.visible && weather.settings.showHourly
+                        settings: weather.settings
+                        hours: popup.visible && weather.settings.showHourly
                             ? (popup.day === 0 ? weather.upcomingHours : forecast.hours[popup.day] ?? [])
                                 .filter(hour => Number.isFinite(hour.temperature)) : []
-                        // As many whole hours as fit, sharing the width
-                        readonly property real hourWidth: {
-                            const width = hourlyFlick.width
-                            return width / Math.max(1, Math.floor(width / weather.settings.hourWidth))
-                        }
-                        readonly property real contentWidth: hours.length * hourWidth
-                        readonly property var temperatures: hours.map(hour => hour.temperature)
-                        readonly property var values: metric === "rain" ? hours.map(hour => hour.rainChance)
-                            : metric === "snow" ? hours.map(hour => hour.snowChance) : temperatures
-                        // Temperatures fill the graph's height; chances keep to 0 to 100%
-                        readonly property real low: chances ? 0 : Math.min(...values)
-                        readonly property real high: chances ? 100 : Math.max(...values)
-                        // The line runs between these heights, the highest value highest, and its fill fades out
-                        // above the pictures
-                        readonly property real graphTop: 38
-                        readonly property real graphBottom: 67
-                        readonly property real fillBottom: 80
-                        readonly property var points: values.map((value, index) => Number.isFinite(value) ? Qt.point(
-                            (index + 0.5) * hourWidth,
-                            graphBottom - (high > low ? (value - low) / (high - low) : 0.5) * (graphBottom - graphTop)) : null)
-                        readonly property var paths: ForecastMath.graphPaths(points, hourWidth, fillBottom)
-                        // Wheel turns not yet worth a whole hour
-                        property real wheelRest: 0
 
-                        // Scrolls whole hours, so the first and last in view are never cut
-                        function scrollTo(index: real) {
-                            const end = Math.max(0, hourlyFlick.contentWidth - hourlyFlick.width)
-                            hourlyFlick.contentX = Math.max(0, Math.min(Math.round(index) * hourWidth, end))
-                        }
+                        hourDelegate: Item {
+                            id: hour
 
-                        objectName: "hourly"
-                        Layout.fillWidth: true
-                        Layout.leftMargin: weather.settings.panelInset
-                        Layout.rightMargin: weather.settings.panelInset
-                        Layout.topMargin: 18
-                        Layout.bottomMargin: 10
-                        implicitHeight: metrics.y + metrics.height + hourlyCaption.implicitHeight + 10 + 149
-                        visible: weather.settings.showHourly && hours.length > 0
+                            required property var modelData
+                            required property int index
+                            readonly property real lineY: hourly.points[index]?.y ?? hourly.graphBottom
+                            readonly property string dateKey: modelData.time.slice(0, 10)
+                            readonly property bool dayStart: index === 0
+                                || hourly.hours[index - 1].time.slice(0, 10) !== dateKey
 
-                        PopupText {
-                            id: hourlyCaption
-                            anchors.top: metrics.bottom
-                            anchors.topMargin: 4
-                            width: parent.width
-                            wrapMode: Text.Wrap
-                            text: ColorSchemes.translate(hourly.metric === "temperature" ? "weather.hourlyPrecipitationLegend"
-                                : hourly.metric === "rain" ? "weather.hourlyRainLegend" : "weather.hourlySnowLegend")
-                            font: weather.settings.popupSmallFont
-                            color: weather.settings.popupSecondaryTextColor
-                        }
+                            x: index * hourly.hourWidth
+                            width: hourly.hourWidth
+                            height: hourly.plotHeight
+                            Accessible.role: Accessible.StaticText
+                            Accessible.name: [modelData.now ? ColorSchemes.translate("common.now") : modelData.timeText, weather.conditionDescription(modelData),
+                                modelData.temperatureText, hourly.chances
+                                    ? (weather.chance(hourly.values[index]) || ColorSchemes.translate("weather.noHourlyData"))
+                                    : weather.chance(modelData.precipitationChance)]
+                                .filter(part => part).join(", ")
 
-                        Row {
-                            id: metrics
-
-                            anchors.right: parent.right
-                            y: width + hourNavigation.width + 4 > parent.width ? hourNavigation.height + 4 : 0
-                            spacing: 4
-
-                            Repeater {
-                                model: [["temperature", ColorSchemes.translate("weather.temperature")], ["rain", ColorSchemes.translate("weather.rain")], ["snow", ColorSchemes.translate("weather.snow")]]
-
-                                delegate: ActionButton {
-
-                                    required property var modelData
-                                    readonly property bool chosen: hourly.metric === modelData[0]
-
-                                    text: modelData[1]
-                                    implicitHeight: 30
-                                    emphasized: chosen
-                                    Accessible.role: Accessible.RadioButton
-                                    Accessible.checked: chosen
-                                    Accessible.onPressAction: hourly.metric = modelData[0]
-                                    onClicked: hourly.metric = modelData[0]
-                                }
+                            Rectangle {
+                                visible: hour.dayStart && hour.index > 0
+                                width: 1
+                                height: parent.height - 12
+                                y: 5
+                                color: weather.settings.popupDividerColor
                             }
-                        }
-
-                        Row {
-                            id: hourNavigation
-
-                            spacing: 4
-
-                            ActionButton {
-                                text: "\ue5cb"
-                                font.family: weather.settings.popupIconFont.family
-                                implicitHeight: 30
-                                enabled: hourlyFlick.contentX > 0
-                                Accessible.name: ColorSchemes.translate("weather.previousHours")
-                                onClicked: hourly.scrollTo((hourlyFlick.contentX - hourlyFlick.width) / hourly.hourWidth)
+                            PopupText {
+                                visible: hour.dayStart || hour.index === hourly.firstVisibleHour
+                                width: parent.width
+                                y: 3
+                                horizontalAlignment: Text.AlignHCenter
+                                text: ColorSchemes.locale.toString(new Date(hour.dateKey + "T12:00:00"), "dd MMM")
+                                font: weather.settings.hourFont
                             }
-                            ActionButton {
-                                text: "\ue5cc"
-                                font.family: weather.settings.popupIconFont.family
-                                implicitHeight: 30
-                                enabled: hourlyFlick.contentX + hourlyFlick.width < hourlyFlick.contentWidth - 1
-                                Accessible.name: ColorSchemes.translate("weather.nextHours")
-                                onClicked: hourly.scrollTo((hourlyFlick.contentX + hourlyFlick.width) / hourly.hourWidth)
+
+                            PopupText {
+                                width: parent.width
+                                y: hour.lineY - height - 3
+                                horizontalAlignment: Text.AlignHCenter
+                                text: hourly.chances ? (weather.chance(hourly.values[hour.index]) || "—")
+                                    : weather.whole(hour.modelData.temperature)
+                                font: weather.settings.forecastFont
                             }
-                        }
 
-                        Rectangle {
-                            anchors.fill: hourlyFlick
-                            radius: 16
-                            color: weather.settings.popupCardColor
-                        }
+                            ConditionIcon {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                y: 81
+                                width: 24
+                                height: 24
+                                condition: hour.modelData.condition
+                            }
 
-                        Flickable {
-                            id: hourlyFlick
+                            // The chance of rain or snow under the temperatures, the temperature under the chances
+                            Item {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                y: 107
+                                width: hourly.chances ? hourTemperature.implicitWidth : hourChance.width
+                                height: 14
 
-                            anchors.top: hourlyCaption.bottom
-                            anchors.topMargin: 6
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.bottom: parent.bottom
-                            contentWidth: hourly.contentWidth
-                            contentHeight: height
-                            flickableDirection: Flickable.HorizontalFlick
-                            boundsBehavior: Flickable.StopAtBounds
-                            clip: true
-                            onMovementEnded: hourly.scrollTo(contentX / hourly.hourWidth)
+                                Chance {
+                                    id: hourChance
 
-                            Shape {
-                                width: hourly.contentWidth
-                                height: hourlyFlick.height
-                                preferredRendererType: Shape.CurveRenderer
-
-                                // In the cold blue of the days' bars: the fill fading out, the line a little brighter
-                                ShapePath {
-                                    strokeColor: "transparent"
-                                    fillGradient: LinearGradient {
-                                        y1: hourly.graphTop
-                                        y2: hourly.fillBottom
-
-                                        GradientStop { position: 0; color: Qt.alpha(weather.settings.coldColor, 0.45) }
-                                        GradientStop { position: 1; color: Qt.alpha(weather.settings.coldColor, 0) }
-                                    }
-
-                                     PathSvg { path: hourly.paths.area }
+                                    anchors.centerIn: parent
+                                    visible: !hourly.chances && Number.isFinite(value)
+                                    value: hour.modelData.precipitationChance
                                 }
 
-                                ShapePath {
-                                    fillColor: "transparent"
-                                    strokeColor: Qt.alpha(weather.settings.coldColor, 0.75)
-                                    strokeWidth: 1.5
+                                PopupText {
+                                    id: hourTemperature
 
-                                     PathSvg { path: hourly.paths.line }
+                                    anchors.centerIn: parent
+                                    visible: hourly.chances
+                                    text: weather.whole(hour.modelData.temperature)
+                                    muted: true
+                                    font: weather.settings.popupSmallFont
                                 }
                             }
 
-                            Repeater {
-                                model: hourly.hours
-
-                                delegate: Item {
-                                    id: hour
-
-                                    required property var modelData
-                                    required property int index
-                                     readonly property real lineY: hourly.points[index]?.y ?? hourly.graphBottom
-                                     readonly property string dateKey: modelData.time.slice(0, 10)
-                                     readonly property bool dayStart: index === 0
-                                         || hourly.hours[index - 1].time.slice(0, 10) !== dateKey
-
-                                    x: index * hourly.hourWidth
-                                    width: hourly.hourWidth
-                                    height: hourlyFlick.height
-                                    Accessible.role: Accessible.StaticText
-                                     Accessible.name: [modelData.now ? ColorSchemes.translate("common.now") : modelData.timeText, weather.conditionDescription(modelData),
-                                         modelData.temperatureText, hourly.chances
-                                             ? (weather.chance(hourly.values[index]) || ColorSchemes.translate("weather.noHourlyData"))
-                                             : weather.chance(modelData.precipitationChance)]
-                                         .filter(part => part).join(", ")
-
-                                     Rectangle {
-                                         visible: hour.dayStart && hour.index > 0
-                                         width: 1
-                                         height: parent.height - 12
-                                         y: 5
-                                         color: weather.settings.popupDividerColor
-                                     }
-                                     PopupText {
-                                         visible: hour.dayStart || hour.index === Math.floor((hourlyFlick.contentX + 0.5) / hourly.hourWidth)
-                                         width: parent.width
-                                         y: 3
-                                         horizontalAlignment: Text.AlignHCenter
-                                         text: ColorSchemes.locale.toString(new Date(hour.dateKey + "T12:00:00"), "dd MMM")
-                                         font: weather.settings.hourFont
-                                     }
-
-                                    PopupText {
-                                        width: parent.width
-                                        y: hour.lineY - height - 3
-                                        horizontalAlignment: Text.AlignHCenter
-                                         text: hourly.chances ? (weather.chance(hourly.values[hour.index]) || "—")
-                                             : weather.whole(hour.modelData.temperature)
-                                        font: weather.settings.forecastFont
-                                    }
-
-                                    ConditionIcon {
-                                        anchors.horizontalCenter: parent.horizontalCenter
-                                         y: 81
-                                        width: 24
-                                        height: 24
-                                        condition: hour.modelData.condition
-                                    }
-
-                                    // The chance of rain or snow under the temperatures, the temperature under the chances
-                                    Item {
-                                        anchors.horizontalCenter: parent.horizontalCenter
-                                         y: 107
-                                        width: hourly.chances ? hourTemperature.implicitWidth : hourChance.width
-                                        height: 14
-
-                                        Chance {
-                                            id: hourChance
-
-                                            anchors.centerIn: parent
-                                            visible: !hourly.chances && Number.isFinite(value)
-                                            value: hour.modelData.precipitationChance
-                                        }
-
-                                        PopupText {
-                                            id: hourTemperature
-
-                                            anchors.centerIn: parent
-                                            visible: hourly.chances
-                                            text: weather.whole(hour.modelData.temperature)
-                                            muted: true
-                                            font: weather.settings.popupSmallFont
-                                        }
-                                    }
-
-                                    PopupText {
-                                        width: parent.width
-                                         y: 123
-                                        horizontalAlignment: Text.AlignHCenter
-                            text: hour.modelData.now ? ColorSchemes.translate("common.now") : hour.modelData.timeText
-                                        muted: !hour.modelData.now
-                                        font: hour.modelData.now ? weather.settings.nowFont : weather.settings.hourFont
-                                    }
-                                }
-                            }
-                        }
-
-                        // Shift+wheel pages sideways; plain wheel scrolls the weather dashboard.
-                        MouseArea {
-                            anchors.fill: hourlyFlick
-                            acceptedButtons: Qt.NoButton
-                            onWheel: wheel => {
-                                if (!(wheel.modifiers & Qt.ShiftModifier) || wheel.angleDelta.y === 0) {
-                                    wheel.accepted = false
-                                    return
-                                }
-                                hourly.wheelRest += wheel.angleDelta.y
-                                const notches = Math.trunc(hourly.wheelRest / 120)
-                                if (notches === 0)
-                                    return
-                                hourly.wheelRest -= notches * 120
-                                hourly.scrollTo(Math.round(hourlyFlick.contentX / hourly.hourWidth) - notches)
+                            PopupText {
+                                width: parent.width
+                                y: 123
+                                horizontalAlignment: Text.AlignHCenter
+                                text: hour.modelData.now ? ColorSchemes.translate("common.now") : hour.modelData.timeText
+                                muted: !hour.modelData.now
+                                font: hour.modelData.now ? weather.settings.nowFont : weather.settings.hourFont
                             }
                         }
                     }

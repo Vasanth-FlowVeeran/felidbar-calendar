@@ -1,8 +1,22 @@
 .pragma library
 
+// Saved profiles, label overrides and pill links use the original preference keys.
+const felidWidgets = new Set([
+    "FelidActiveWindow", "FelidAudioVisualizer", "FelidClock", "FelidControlCenter",
+    "FelidHardwareMonitor", "FelidKomorebiLayout", "FelidKomorebiWorkspaces", "FelidMedia", "FelidNotes",
+    "FelidNotifications", "FelidPowerMenu", "FelidQuickLaunch", "FelidSystray", "FelidSystemUpdates",
+    "FelidTodo", "FelidVolume", "FelidWallpapers", "FelidWeather"
+])
+
+function preferenceKey(id) {
+    if (id === "FelidClipboardHistory")
+        return "local.clipboardhistory"
+    return felidWidgets.has(id) ? id.slice(5) : id
+}
+
 function textDefaults(vertical) {
     return {
-        ActiveWindow: !vertical, Bluetooth: false, Clock: true, Drives: !vertical,
+        ActiveWindow: !vertical, Clock: true,
         KomorebiLayout: !vertical, Media: !vertical, Notes: false, Notifications: true,
         SystemUpdates: false, Todo: false, Volume: !vertical, Weather: true
     }
@@ -261,7 +275,7 @@ function widgetBlock(text, name) {
         if (widget && current) {
             if (current.empty && !widget[2])
                 return null
-            current.entries.push({ index: index, name: widget[5], enabled: !widget[2] })
+            current.entries.push({ index: index, widgetId: widget[5], name: preferenceKey(widget[5]), enabled: !widget[2] })
         } else if (!/^[ \t]*(?:#[^\r]*)?\r?$/.test(lines[index])
                 || lines[index].trim().startsWith(disabledMarker.trim())) {
             return null

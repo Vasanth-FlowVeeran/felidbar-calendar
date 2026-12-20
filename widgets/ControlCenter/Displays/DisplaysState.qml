@@ -3,12 +3,10 @@ pragma Singleton
 import QtQuick
 import Yasb
 import "displays-logic.js" as Logic
-import "../../themes/ColorSchemes"
-import "../../layouts/scartoni.felidbar" as Addon
+import "../../../themes/ColorSchemes"
+import "../../../layouts/scartoni.felidbar" as Addon
 
-// The display state every Displays widget shows, and the one helper run that reads and changes it. A singleton, so
-// the widgets on every bar share one state and one helper, which outlast a popup closing or a bar being rebuilt. A
-// change waiting for Keep, and the timer that puts it back, belong to the helper; this singleton shows them
+// All bars share the same helper. Its rollback timer survives a closed popup or a rebuilt bar.
 QtObject {
     id: displays
 
@@ -16,6 +14,7 @@ QtObject {
     property var state: null
     // The helper's output that state was read from
     property string stateText: ""
+    property double lastReadAt: 0
     // A short line for the popup after a run failed, "" after one that worked
     property string error: ""
     property string storageStatus: "checking"
@@ -40,13 +39,9 @@ QtObject {
     // The deadline of the pending change the popup was last opened for, so reading the same change again never
     // reopens a popup the user closed
     property double shownDeadline: 0
-    // How many Displays popups are open, across every bar, so a change shows Keep and Revert in one popup only
-    property int openPopups: 0
     // The time, kept current each second while a change is pending, for the countdown
     property double now: Date.now()
     readonly property var countdown: Logic.pendingState(pending, now)
-    // Each monitor card's Display settings section, open or closed, by monitor id, for as long as YASB runs
-    property var openSections: ({})
 
     // Windows PowerShell by its full path, so a program named powershell.exe elsewhere on PATH is never run
     readonly property string powershell: (Environment.value("SystemRoot") || "C:\\Windows")
@@ -76,6 +71,7 @@ QtObject {
 
     function start(started: var) {
         job = started
+        lastReadAt = 0
         if (pendingFile === "") {
             storageStatus = "unavailable"
             error = storageDiagnostic(storageStatus)
@@ -93,6 +89,13 @@ QtObject {
             return
         }
         start(wanted)
+    }
+
+    // Only passive opens share a recent snapshot. Events, confirmations and manual reads bypass it.
+    function refreshForView(): void {
+        const age = Date.now() - lastReadAt
+        if (!busy && pending === null && (age < 0 || age >= 3000 || error !== "" || storageStatus !== "ready"))
+            refresh()
     }
 
     // Reads the state again, once the helper is free. Every job prints the state, so a read behind another job
@@ -161,12 +164,6 @@ QtObject {
             return
         answered = pending.deadline
         run(makeJob(["revert", pending.id, pendingToken], ColorSchemes.translate("displays.revertFailed")))
-    }
-
-    function setSectionOpen(id: string, open: bool) {
-        const sections = Object.assign({}, openSections)
-        sections[id] = open
-        openSections = sections
     }
 
     // Starts the first queued job, if any
@@ -253,6 +250,8 @@ QtObject {
                     displays.next()
                     return
                 }
+                if (done.args[0] === "list" && displays.pending === null)
+                    displays.lastReadAt = Date.now()
                 // YASB picks the bar for the main display only when it starts, so after a new main display it
                 // reloads, as `yasbc reload` would
                 if (done.args.length > 0 && done.args[0] === "main")

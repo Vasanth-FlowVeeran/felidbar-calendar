@@ -24,19 +24,21 @@ Item {
     readonly property Preferences.PreferenceFile viewPreference: Preferences.PreferenceFile {
         path: Addon.Storage.file("KomorebiLayout/komorebi-layout-view.txt")
         accepts: mode => mode === "list" || mode === "blocks"
+        onSettled: Qt.callLater(root.commitView)
     }
-    readonly property bool listMode: viewPreference.text.trim() !== "blocks"
+    property string requestedView: ""
+    readonly property bool listMode: (requestedView || viewPreference.text.trim()) === "list"
 
     component Settings: QtObject {
         required property Theme theme
 
-        property int menuWidth: 280
+        property int menuWidth: 300
         property color menuColor: theme.popup.background
         property color accentColor: theme.colors.accent
         property color textColor: theme.colors.text
         property color onAccentColor: theme.colors.textOnAccent
         property color hoverColor: theme.colors.controlHover
-        property color cardColor: theme.colors.card
+        property color cardColor: Qt.tint(menuColor, Qt.alpha(accentColor, 0.09))
         property color selectedColor: Qt.tint(cardColor, Qt.alpha(accentColor, 0.22))
         property color secondaryTextColor: theme.colors.textSecondary
         property font rowFont
@@ -44,13 +46,13 @@ Item {
         rowFont.pixelSize: 13
         property font titleFont
         titleFont.family: theme.popup.font.family
-        titleFont.pixelSize: 20
+        titleFont.pixelSize: 17
         titleFont.weight: Font.Bold
         property font labelFont
         labelFont.family: theme.popup.font.family
-        labelFont.pixelSize: 11
+        labelFont.pixelSize: 10
         labelFont.weight: Font.DemiBold
-        labelFont.letterSpacing: 0.9
+        labelFont.letterSpacing: 1.4
     }
 
     KomorebiWorkspacesModel {
@@ -105,6 +107,58 @@ Item {
         onFinished: stateQuery.run()
     }
 
+    property bool commandFailed: false
+    readonly property bool busy: configQuery.running || serviceCommand.running
+    readonly property bool online: !!snapshot?.monitors
+    readonly property bool stopped: !komorebi.connected && !!snapshot && !online
+    readonly property string activeName: layoutOptions.model.find(option => layoutKey(option[0]) === activeLayoutKey)?.[1] ?? layoutName
+    readonly property string statusLabel: online ? activeName
+        : ColorSchemes.translate(stopped ? "komorebi.stopped" : "komorebi.unavailable")
+
+    // The legacy reload command does not apply a static JSON configuration.
+    KomorebiCommand {
+        id: configQuery
+        args: ["configuration"]
+        shell: false
+        timeout: 4000
+        onFinished: code => {
+            const path = String(output ?? "").trim()
+            if (code !== 0 || !root.online || !path || !FileStore.exists(path)) {
+                root.commandFailed = true
+                return
+            }
+            serviceCommand.args = ["replace-configuration", path]
+            serviceCommand.run()
+        }
+        onFailed: root.commandFailed = true
+    }
+
+    KomorebiCommand {
+        id: serviceCommand
+        shell: false
+        timeout: 12000
+        onFinished: code => {
+            root.commandFailed = code !== 0
+            stateQuery.run()
+        }
+        onFailed: {
+            root.commandFailed = true
+            stateQuery.run()
+        }
+    }
+
+    function manage(action: string) {
+        if (busy || (action === "start" ? !stopped : !online))
+            return
+        commandFailed = false
+        if (action === "reload")
+            configQuery.run()
+        else {
+            serviceCommand.args = [action]
+            serviceCommand.run()
+        }
+    }
+
     readonly property var snapshot: stateQuery.error ? null : stateQuery.data
     readonly property var workspace: {
         const monitors = snapshot?.monitors
@@ -120,7 +174,6 @@ Item {
     readonly property bool paused: snapshot?.is_paused ?? false
     readonly property bool monocle: !!workspace?.monocle_container
     readonly property bool tiling: workspace?.tile ?? false
-    readonly property bool shown: layoutName !== ""
 
     function layoutKey(layout: string): string {
         return layout.toLowerCase().replace(/[-_ ]/g, "")
@@ -161,7 +214,7 @@ Item {
     }
 
     function openWhkdPopup() {
-        if (!shown || whkdPopup.visible)
+        if (whkdPopup.visible)
             return
         const origin = mapToGlobal(0, 0)
         const gap = theme.popup.gap
@@ -178,22 +231,23 @@ Item {
 
     Component.onDestruction: whkdPopup.hide()
 
-    onShownChanged: {
-        if (!shown) {
-            layoutMenu.close()
-            whkdPopup.close()
-        }
-    }
-
     function setListMode(useList: bool) {
         if (listMode === useList)
             return
-        viewPreference.save(useList ? "list" : "blocks")
+        requestedView = useList ? "list" : "blocks"
+        commitView()
     }
 
-    visible: shown
-    implicitWidth: shown ? Math.ceil(content.implicitWidth) : 0
-    implicitHeight: bar.vertical ? (shown ? 20 + sideLabel.implicitHeight : 0) : 26
+    function commitView() {
+        if (!requestedView || viewPreference.state === "saving" || viewPreference.state === "checking")
+            return
+        if (requestedView !== viewPreference.text.trim() && viewPreference.writable)
+            viewPreference.save(requestedView)
+        requestedView = ""
+    }
+
+    implicitWidth: Math.ceil(content.implicitWidth)
+    implicitHeight: bar.vertical ? 20 + sideLabel.implicitHeight : 26
 
     component MenuGlyph: Text {
         font.family: root.theme.popup.iconFont.family
@@ -212,88 +266,197 @@ Item {
         property bool chosen: false
         property bool block: false
         property bool primary: false
-        property bool joinsAbove: false
-        property bool joinsBelow: false
+        property bool shortcuts: false
+        property var diagram: []
         property string trailingGlyph: chosen ? "\ue668" : ""
         readonly property bool filled: chosen && primary
-        readonly property color ink: filled ? root.settings.onAccentColor : root.settings.textColor
+        readonly property color ink: filled ? root.settings.onAccentColor : shortcuts ? root.settings.accentColor : root.settings.textColor
         readonly property color glyphInk: filled ? root.settings.onAccentColor : root.settings.accentColor
 
         Layout.fillWidth: true
         Layout.minimumWidth: 0
-        implicitHeight: block ? 64 : 28
-        leftPadding: block ? 7 : 10
-        rightPadding: block ? 6 : 10
-        topPadding: block ? 4 : 0
-        bottomPadding: block ? 10 : 0
+        implicitHeight: block ? 50 : shortcuts ? 30 : primary ? 27 : root.listMode ? 26 : 28
+        leftPadding: block ? 0 : 12
+        rightPadding: block ? 0 : 10
+        topPadding: 0
+        bottomPadding: 0
+        opacity: enabled ? 1 : 0.48
         font: root.settings.rowFont
         Accessible.checkable: true
         Accessible.checked: chosen
+        Accessible.name: text
+
+        ToolTip {
+            id: hint
+            parent: button
+            visible: button.hovered && (button.block || caption.truncated) && layoutMenu.visible
+            delay: 400
+            text: button.text
+            padding: 6
+            horizontalPadding: 9
+            contentItem: Text {
+                text: hint.text
+                font: root.settings.rowFont
+                color: root.settings.textColor
+            }
+            background: Rectangle {
+                radius: 9
+                color: root.settings.menuColor
+                border.color: root.theme.colors.cardBorder
+            }
+        }
 
         HoverHandler { cursorShape: Qt.PointingHandCursor }
 
         background: Rectangle {
-            radius: button.block ? 14 : 15
-            topLeftRadius: button.joinsAbove ? 5 : radius
-            topRightRadius: topLeftRadius
-            bottomLeftRadius: button.joinsBelow ? 5 : radius
-            bottomRightRadius: bottomLeftRadius
+            radius: button.block ? 14 : button.filled || button.shortcuts ? height / 2 : 9
             color: button.filled
                 ? Qt.tint(root.settings.accentColor, Qt.alpha(button.ink, button.down ? 0.20 : button.hovered ? 0.11 : 0))
                 : button.hovered || button.down ? root.settings.hoverColor
-                : button.chosen ? root.settings.selectedColor : root.settings.cardColor
+                : button.chosen || button.shortcuts ? root.settings.selectedColor : root.settings.cardColor
             border.width: button.visualFocus ? 1 : 0
             border.color: button.glyphInk
             Behavior on color { ColorAnimation { duration: 120 } }
         }
 
-        contentItem: GridLayout {
-            columns: button.block ? 2 : 3
-            columnSpacing: button.block ? 4 : 6
-            rowSpacing: 1
+        contentItem: RowLayout {
+            spacing: 9
+
+            Item {
+                visible: button.primary
+                Layout.fillWidth: button.block
+                Layout.preferredWidth: 20
+                Layout.preferredHeight: 20
+                Item {
+                    anchors.centerIn: parent
+                    width: 24
+                    height: 18
+                    scale: button.block ? 28 / 24 : 20 / 24
+                    Repeater {
+                        model: button.diagram
+                        delegate: Rectangle {
+                            required property int index
+                            required property var modelData
+                            x: modelData[0]
+                            y: modelData[1]
+                            width: modelData[2]
+                            height: modelData[3]
+                            radius: 1.5
+                            color: button.glyphInk
+                            opacity: index === 0 ? 1 : 0.56
+                        }
+                    }
+                }
+            }
 
             MenuGlyph {
-                Layout.row: button.block ? 1 : 0
-                Layout.column: 0
-                Layout.preferredWidth: button.block ? 16 : 18
+                visible: button.glyph !== ""
+                Layout.preferredWidth: 16
                 text: button.glyph
                 color: button.glyphInk
             }
 
             Text {
-                Layout.row: button.block ? 1 : 0
-                Layout.column: 1
+                id: caption
+                visible: !button.block
                 Layout.fillWidth: true
-                Layout.fillHeight: button.block
-                Layout.minimumHeight: 0
+                Layout.minimumWidth: 0
                 text: button.text
                 textFormat: Text.PlainText
                 color: button.ink
-                font: button.font
+                font.family: button.font.family
+                font.pixelSize: button.font.pixelSize
+                font.weight: button.filled || button.shortcuts ? Font.DemiBold : Font.Normal
                 elide: Text.ElideRight
-                wrapMode: button.block ? Text.Wrap : Text.NoWrap
-                maximumLineCount: button.block ? 2 : 1
                 verticalAlignment: Text.AlignVCenter
             }
 
+            Rectangle {
+                visible: button.filled && !button.block
+                implicitHeight: 19
+                implicitWidth: badge.implicitWidth + 18
+                radius: height / 2
+                color: Qt.alpha(button.ink, 0.14)
+                Text {
+                    id: badge
+                    anchors.centerIn: parent
+                    text: ColorSchemes.translate("komorebi.active")
+                    font.family: button.font.family
+                    font.pixelSize: 11
+                    font.weight: Font.DemiBold
+                    color: button.ink
+                }
+            }
             MenuGlyph {
-                Layout.row: 0
-                Layout.column: button.block ? 1 : 2
+                visible: !button.primary && button.trailingGlyph !== ""
                 Layout.preferredWidth: 16
-                Layout.preferredHeight: button.block ? 12 : -1
-                Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
                 text: button.trailingGlyph
-                font.pixelSize: button.block ? 12 : 15
+                font.pixelSize: button.shortcuts ? 19 : 15
                 color: button.glyphInk
             }
         }
     }
 
-    component MenuLabel: Text {
+    component Section: RowLayout {
+        required property string title
         Layout.fillWidth: true
-        color: root.settings.secondaryTextColor
-        font: root.settings.labelFont
-        textFormat: Text.PlainText
+        Layout.preferredHeight: 16
+        spacing: 7
+        Text {
+            text: parent.title
+            font.family: root.settings.rowFont.family
+            font.pixelSize: 12
+            font.weight: Font.DemiBold
+            color: root.settings.secondaryTextColor
+        }
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: 1
+            color: Qt.alpha(root.settings.secondaryTextColor, 0.18)
+        }
+    }
+
+    component ServiceButton: Button {
+        id: action
+        required property string operation
+        required property string glyph
+        readonly property color tone: operation === "stop" ? root.theme.colors.critical : root.settings.accentColor
+        readonly property color fill: Qt.tint(root.settings.menuColor, Qt.alpha(tone, hovered ? 0.23 : 0.14))
+        readonly property color ink: !enabled ? root.settings.secondaryTextColor
+            : (root.theme as Themes.FelidbarTheme)?.adjustContrast(tone, fill, root.settings.textColor) ?? root.settings.textColor
+        Layout.fillWidth: true
+        Layout.preferredWidth: operation === "reload" ? 107 : 82
+        Layout.minimumWidth: 0
+        implicitHeight: 32
+        enabled: !root.busy && (operation === "start" ? root.stopped : root.online)
+        opacity: enabled ? 1 : 0.56
+        padding: 0
+        onClicked: root.manage(operation)
+        background: Rectangle {
+            radius: action.down ? 8 : 13
+            color: action.enabled ? action.fill : root.settings.cardColor
+            border.width: action.visualFocus ? 1 : 0
+            border.color: action.ink
+        }
+        contentItem: Item {
+            Row {
+                anchors.centerIn: parent
+                spacing: 4
+                MenuGlyph {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: action.glyph
+                    color: action.ink
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: action.text
+                    color: action.ink
+                    font.family: root.settings.rowFont.family
+                    font.pixelSize: 12
+                    font.weight: Font.DemiBold
+                }
+            }
+        }
     }
 
     Row {
@@ -318,7 +481,7 @@ Item {
             BarIconHover {
                 id: layoutHover
                 theme: root.theme
-                baseColor: root.theme.colors.accent
+                baseColor: root.online ? root.theme.colors.accent : root.theme.colors.textSecondary
                 hovered: layoutArea.containsMouse
             }
         }
@@ -357,6 +520,8 @@ Item {
                 else
                     root.openMenu()
             }
+            else if (!root.online || root.busy)
+                return
             else if (mouse.button === Qt.MiddleButton)
                 monocleCommand.run()
             else
@@ -370,7 +535,7 @@ Item {
         hoverRequested: layoutArea.containsMouse && !layoutArea.pressed && !layoutMenu.visible && !whkdPopup.visible
         tonalDetail: true
         text: ColorSchemes.translate("komorebi.activeLayout")
-        detail: layoutOptions.model.find(option => root.layoutKey(option[0]) === root.activeLayoutKey)?.[1] ?? root.layoutName
+        detail: root.statusLabel
     }
 
     HoverHandler { id: triggerHover }
@@ -390,18 +555,27 @@ Item {
         parent: root
         popupType: Popup.Window
         width: root.settings.menuWidth
+        height: Math.min(menuContent.implicitHeight + 2 * padding,
+            root.Screen.desktopAvailableHeight - (root.bar.vertical ? 0 : root.bar.height) - 16)
         x: layoutMenu.dragOffset.x + (root.bar.edge === "right" ? -width - root.theme.popup.gap
             : root.bar.edge === "left" ? root.width + root.theme.popup.gap : 0)
         y: layoutMenu.dragOffset.y + (root.bar.edge === "bottom" ? -height - root.theme.popup.gap
             : root.bar.edge === "top" ? root.height + root.theme.popup.gap : 0)
         padding: 10
+        leftPadding: padding
+        rightPadding: padding
+        topPadding: padding
+        bottomPadding: padding
         margins: 8
         focus: true
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
-        onOpened: contentItem.Window.window?.requestActivate()
+        onOpened: {
+            viewport.contentY = 0
+            contentItem.Window.window?.requestActivate()
+        }
         onClosed: {
             dragOffset = Qt.point(0, 0)
-            if (openShortcutsAfterClose && root.shown)
+            if (openShortcutsAfterClose)
                 Qt.callLater(root.openWhkdPopup)
             openShortcutsAfterClose = false
         }
@@ -417,27 +591,47 @@ Item {
             border.color: root.theme.popup.border
         }
 
-        contentItem: ColumnLayout {
-            spacing: 7
+        contentItem: Flickable {
+            id: viewport
+            clip: true
+            contentWidth: width
+            contentHeight: menuContent.implicitHeight
+            boundsBehavior: Flickable.StopAtBounds
             HoverHandler { id: panelHover }
+            ColumnLayout {
+            id: menuContent
+            width: viewport.width
+            spacing: 4
 
             RowLayout {
                 Layout.fillWidth: true
                 Layout.leftMargin: 3
-                Layout.topMargin: 2
+                Layout.preferredHeight: 40
                 spacing: 6
 
                 ColumnLayout {
                     Layout.fillWidth: true
+                    Layout.minimumWidth: 0
                     spacing: 2
 
-                    MenuLabel {
+                    Text {
                         text: ColorSchemes.translate("komorebi.komorebi")
+                        color: root.settings.accentColor
+                        font: root.settings.labelFont
                     }
 
                     Text {
+                        id: headerTitle
                         Layout.fillWidth: true
-                        text: ColorSchemes.translate("komorebi.activeLayout")
+                        Layout.minimumWidth: 0
+                        readonly property string heading: ColorSchemes.translate("komorebi.activeLayout")
+                        text: !root.online ? root.statusLabel : root.listMode ? heading
+                            : fullTitle.advanceWidth <= width ? fullTitle.text : root.activeName
+                        TextMetrics {
+                            id: fullTitle
+                            font: root.settings.titleFont
+                            text: headerTitle.heading + ": " + root.activeName
+                        }
                         textFormat: Text.PlainText
                         elide: Text.ElideRight
                         color: root.settings.textColor
@@ -451,8 +645,8 @@ Item {
                 }
 
                 Rectangle {
-                    implicitWidth: viewOptions.implicitWidth + 4
-                    implicitHeight: viewOptions.implicitHeight + 4
+                    implicitWidth: viewOptions.implicitWidth + 6
+                    implicitHeight: viewOptions.implicitHeight + 6
                     radius: height / 2
                     color: root.settings.cardColor
 
@@ -462,7 +656,7 @@ Item {
                         spacing: 2
 
                         Repeater {
-                            model: [ColorSchemes.translate("common.list"), ColorSchemes.translate("common.grid")]
+                            model: [ColorSchemes.translate("common.list"), ColorSchemes.translate("komorebi.gridView")]
 
                             delegate: Button {
                                 id: viewOption
@@ -473,7 +667,7 @@ Item {
 
                                 text: modelData
                                 font: root.settings.rowFont
-                                implicitWidth: root.listMode ? 55 : 50
+                                implicitWidth: 59
                                 implicitHeight: 26
                                 leftPadding: 0
                                 rightPadding: 0
@@ -508,54 +702,50 @@ Item {
 
             GridLayout {
                 Layout.fillWidth: true
-                columns: root.listMode ? 1 : 2
-                columnSpacing: 5
-                rowSpacing: root.listMode ? 2 : 5
+                enabled: root.online && !root.busy
+                columns: root.listMode ? 1 : 4
+                columnSpacing: 4
+                rowSpacing: root.listMode ? 2 : 4
                 uniformCellWidths: true
 
                 Repeater {
                     id: layoutOptions
                     model: [
-                        ["bsp", ColorSchemes.translate("komorebi.bsp")],
-                        ["columns", ColorSchemes.translate("komorebi.columns")],
-                        ["rows", ColorSchemes.translate("komorebi.rows")],
-                        ["grid", ColorSchemes.translate("komorebi.grid")],
-                        ["vertical-stack", ColorSchemes.translate("komorebi.verticalStack")],
-                        ["horizontal-stack", ColorSchemes.translate("komorebi.horizontalStack")],
-                        ["ultrawide-vertical-stack", ColorSchemes.translate("komorebi.ultrawideVerticalStack")],
-                        ["right-main-vertical-stack", ColorSchemes.translate("komorebi.stackMainOnTheRight")]
+                        // Each miniature uses a 24 x 18 coordinate system, primary pane first.
+                        ["bsp", ColorSchemes.translate("komorebi.bsp"), [[0,0,12,18],[14,0,10,8],[14,10,10,8]]],
+                        ["columns", ColorSchemes.translate("komorebi.columns"), [[0,0,7,18],[9,0,6,18],[17,0,7,18]]],
+                        ["rows", ColorSchemes.translate("komorebi.rows"), [[0,0,24,5],[0,7,24,4],[0,13,24,5]]],
+                        ["grid", ColorSchemes.translate("komorebi.grid"), [[0,0,11,8],[13,0,11,8],[0,10,11,8],[13,10,11,8]]],
+                        ["vertical-stack", ColorSchemes.translate("komorebi.verticalStack"), [[0,0,14,18],[16,0,8,5],[16,7,8,4],[16,13,8,5]]],
+                        ["horizontal-stack", ColorSchemes.translate("komorebi.horizontalStack"), [[0,0,24,10],[0,12,7,6],[9,12,6,6],[17,12,7,6]]],
+                        ["ultrawide-vertical-stack", ColorSchemes.translate("komorebi.ultrawideVerticalStack"), [[7,0,10,18],[0,0,5,18],[19,0,5,8],[19,10,5,8]]],
+                        ["right-main-vertical-stack", ColorSchemes.translate("komorebi.stackMainOnTheRight"), [[10,0,14,18],[0,0,8,5],[0,7,8,4],[0,13,8,5]]]
                     ]
 
                     delegate: MenuButton {
-                        required property int index
                         required property var modelData
-                        glyph: root.layoutIcon(modelData[0])
+                        diagram: modelData[2]
                         text: modelData[1]
                         chosen: root.activeLayoutKey === root.layoutKey(modelData[0])
                         block: !root.listMode
                         primary: true
-                        joinsAbove: !block && index > 0
-                        joinsBelow: !block && index < layoutOptions.count - 1
 
                         onClicked: root.chooseLayout(modelData[0])
                     }
                 }
             }
 
-            MenuLabel {
-                Layout.leftMargin: 4
-                text: ColorSchemes.translate("komorebi.modes")
-            }
+            Section { title: ColorSchemes.translate("komorebi.modes") }
 
             ColumnLayout {
                 Layout.fillWidth: true
+                enabled: root.online && !root.busy
                 spacing: 2
 
                 MenuButton {
-                    glyph: "\ue9b0"
+                    glyph: "\ue8ec"
                     text: ColorSchemes.translate("komorebi.toggleTiling")
                     chosen: root.tiling
-                    joinsBelow: true
                     onClicked: {
                         tilingCommand.run()
                         layoutMenu.close()
@@ -566,8 +756,6 @@ Item {
                     glyph: "\ue5d0"
                     text: ColorSchemes.translate("komorebi.toggleMonocleMode")
                     chosen: root.monocle
-                    joinsAbove: true
-                    joinsBelow: true
                     onClicked: {
                         monocleCommand.run()
                         layoutMenu.close()
@@ -578,7 +766,6 @@ Item {
                     glyph: root.paused ? "\ue037" : "\ue034"
                     text: root.paused ? ColorSchemes.translate("komorebi.resumeKomorebi") : ColorSchemes.translate("komorebi.pauseKomorebi")
                     chosen: root.paused
-                    joinsAbove: true
                     onClicked: {
                         pauseCommand.run()
                         layoutMenu.close()
@@ -587,7 +774,7 @@ Item {
             }
 
             MenuButton {
-                glyph: "\ue312"
+                shortcuts: true
                 text: ColorSchemes.translate("komorebi.whkdHotkeys")
                 trailingGlyph: "\ue5cc"
                 Accessible.checkable: false
@@ -595,6 +782,24 @@ Item {
                     layoutMenu.openShortcutsAfterClose = true
                     layoutMenu.close()
                 }
+            }
+
+            Section { title: ColorSchemes.translate("gettingStarted.komorebi") }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 4
+                ServiceButton { operation: "start"; glyph: "\ue037"; text: ColorSchemes.translate("komorebi.start") }
+                ServiceButton { operation: "stop"; glyph: "\ue047"; text: ColorSchemes.translate("komorebi.stop") }
+                ServiceButton { operation: "reload"; glyph: "\ue5d5"; text: ColorSchemes.translate("komorebi.reload") }
+            }
+            Text {
+                visible: root.commandFailed
+                Layout.fillWidth: true
+                text: ColorSchemes.translate("komorebi.commandFailed")
+                font: root.settings.rowFont
+                color: root.theme.colors.critical
+                wrapMode: Text.Wrap
+            }
             }
         }
     }
@@ -611,7 +816,7 @@ Item {
             close()
         }
         onVisibleChanged: {
-            if (!visible && returnToLayout && root.shown)
+            if (!visible && returnToLayout)
                 Qt.callLater(root.openMenu)
             if (!visible)
                 returnToLayout = false

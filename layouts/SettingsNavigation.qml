@@ -28,11 +28,11 @@ QtObject {
         shortcuts: ["appearance.shortcutsTab", "launcher.quickLaunch", "appearance.galleryTab", "clipboard.clipboard", "appearance.shortcutPanelScreen"],
         general: ["settings.general", "appearance.language", "appearance.systemScreens", "appearance.systemUpdates"],
         weather: ["weather.title", "appearance.weatherLocation", "appearance.weatherUnits", "weather.temperature"],
-        clock: ["calendar.calendar", "appearance.clockFormat", "appearance.clock12h", "appearance.clock24h"],
+        clock: ["calendar.calendar", "appearance.clockFormat", "appearance.clock12h", "appearance.clock24h", "calendar.showHolidays"],
         hardware: ["hardware.title", "appearance.hardwareSectionHint", "hardware.adapter", "hardware.speedUnit", "hardware.networkMode",
             "hardware.refreshInterval", "hardware.cpuBarMetric", "hardware.gpuBarMetric", "hardware.mainDisk", "weather.temperature", "RAM"],
         updates: ["updates.title", "updates.schedule", "Windows Update", "Winget", "Scoop"],
-        notifications: ["common.notifications", "appearance.notificationPreviewDuration"],
+        notifications: ["common.notifications", "appearance.alwaysShowNotificationIcon", "appearance.notificationPreviewDuration"],
         launcher: ["launcher.quickLaunch", "appearance.quickLaunchBarIcon"],
         workspaces: ["widgets.workspaces", "appearance.hideEmptyWorkspaces", "appearance.workspaceVirtualDesktops"]
     })

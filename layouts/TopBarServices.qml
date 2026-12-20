@@ -3,21 +3,61 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Yasb
 import "scartoni.felidbar"
+import "../themes/ColorSchemes"
 
 PopupWatchingBar {
     id: services
 
     readonly property NowPlaying mediaPlayer: NowPlaying {}
     property AppearancePanel appearance: null
+    property string appearanceRoute: "colors"
+    property point appearancePosition
+    property bool appearancePositioned: false
     readonly property var widgetPreview: appearance?.widgetPreview ?? null
+    property Item endBellLoader: null
     property Window gettingStarted: null
+    property PowerPanel powerPanel: null
+
+    function togglePowerMenu(source: Item, keyboard: bool) {
+        if (!powerPanel)
+            powerPanel = powerComponent.createObject(services) as PowerPanel
+        powerPanel?.toggle(source, keyboard)
+    }
+
+    function powerUptimeText(seconds: int): string {
+        const days = Math.floor(seconds / 86400)
+        const hours = Math.floor(seconds % 86400 / 3600)
+        const minutes = Math.floor(seconds % 3600 / 60)
+        if (days > 0)
+            return ColorSchemes.translate("power.uptimeDH").arg(days).arg(hours)
+        if (hours > 0)
+            return ColorSchemes.translate("power.uptimeHMin").arg(hours).arg(minutes)
+        return ColorSchemes.translate("power.uptimeMin").arg(minutes)
+    }
+
+    Component {
+        id: powerComponent
+        PowerPanel {
+            theme: services.theme
+            uptimeText: services.powerUptimeText
+        }
+    }
 
     // YASB starts watching config.yaml after creating the initial bars.
     Component.onCompleted: Qt.callLater(Storage.syncLayout, services.name)
 
     function openAppearance(area: rect) {
-        if (!appearance)
+        if (!appearance) {
             appearance = appearanceComponent.createObject(services) as AppearancePanel
+            if (!appearance)
+                return
+            appearance.route = appearanceRoute
+            if (appearancePositioned) {
+                appearance.x = appearancePosition.x
+                appearance.y = appearancePosition.y
+                appearance.positioned = true
+            }
+        }
         appearance?.showForScreen(area)
     }
 
@@ -84,6 +124,19 @@ PopupWatchingBar {
             theme: services.theme
             anchor: services
             font: services.theme.popup.font
+            Timer {
+                interval: 10000
+                running: !appearanceView.visible && !appearanceView.widgetEditor.pendingWidgets
+                    && !appearanceView.widgetEditor.widgetsChanged && !appearanceView.systemEditor.modified
+                    && !appearanceView.shortcutEditor.applying && !appearanceView.shortcutEditor.modified
+                onTriggered: {
+                    services.appearanceRoute = appearanceView.route
+                    services.appearancePosition = Qt.point(appearanceView.x, appearanceView.y)
+                    services.appearancePositioned = appearanceView.positioned
+                    services.appearance = null
+                    appearanceView.destroy()
+                }
+            }
             onGettingStartedRequested: area => {
                 appearanceView.gettingStartedOpenFailed = !services.openGettingStarted(area)
                 if (!appearanceView.gettingStartedOpenFailed)

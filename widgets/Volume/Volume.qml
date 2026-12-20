@@ -7,9 +7,9 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Yasb
 import Yasb.Bar
-import Yasb.Common
 import Yasb.Themes
 import "../../components"
+import "../../components/Audio"
 import "../../themes/ColorSchemes"
 
 Item {

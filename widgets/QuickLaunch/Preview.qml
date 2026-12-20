@@ -39,6 +39,7 @@ Item {
         visible: !preview.editing
 
         ScrollView {
+            ScrollBar.vertical.policy: ScrollBar.AlwaysOff
             Layout.fillWidth: true
             Layout.fillHeight: true
             visible: preview.kind === "text" && !!preview.content.text
@@ -166,6 +167,7 @@ Item {
                 }
 
                 ScrollView {
+                    ScrollBar.vertical.policy: ScrollBar.AlwaysOff
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     visible: field.multiline

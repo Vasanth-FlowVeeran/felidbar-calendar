@@ -9,9 +9,9 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Yasb
 import Yasb.Bar
-import Yasb.Common
 import Yasb.Themes
 import "../../components"
+import "../../components/Records"
 import "../../themes/ColorSchemes"
 
 Item {
@@ -19,11 +19,8 @@ Item {
 
     component Icons: QtObject {
         property string todo
-        property string more
         property string previous
         property string next
-        property string expand
-        property string collapse
     }
 
     component Settings: QtObject {
@@ -53,11 +50,8 @@ Item {
         property int iconSize: 20
         readonly property Icons icons: Icons {
             todo: "\ue6b1"
-            more: "\ue5d3"
             previous: "\ue5cb"
             next: "\ue5cc"
-            expand: "\ue5cf"
-            collapse: "\ue5ce"
         }
         property int popupWidth: panelStyle.panelWidth
         property color popupColor: theme.popup.background
@@ -69,7 +63,6 @@ Item {
         property color taskCardColor: theme.colors.controlHover
         property color tonalColor: Qt.tint(popupColor, Qt.alpha(accentColor, 0.20))
         property color accentColor: theme.colors.accent
-        property color successColor: theme.colors.success
         // The Open and Completed buttons: the one that is on, and the other under the pointer
         property color viewHoverColor: Qt.tint(tonalColor, Qt.alpha(accentColor, 0.06))
         property color todayColor: theme.colors.accent
@@ -78,10 +71,7 @@ Item {
         property color lowColor: theme.colors.warning
         readonly property bool lightSurface: 0.21 * popupColor.r + 0.72 * popupColor.g + 0.07 * popupColor.b > 0.5
         readonly property color overdueInk: lightSurface ? Qt.tint(overdueColor, Qt.alpha(popupTextColor, 0.70)) : overdueColor
-        // Space for the date at the end of a task, so dates line up
         property int dateWidth: 100
-        readonly property int priorityChipWidth: 44
-        readonly property int priorityChipHeight: 20
         property real popupRadius: panelStyle.panelRadius
         property real popupGap: theme.popup.gap
         // Where the popup opens, in pixels from the screen's top and right edges; -1 for next to the widget
@@ -98,7 +88,7 @@ Item {
         popupTitleFont.weight: 700
         property font groupFont
         groupFont.family: theme.popup.font.family
-        groupFont.pixelSize: 12
+        groupFont.pixelSize: 13
         groupFont.weight: 600
         property font smallFont
         smallFont.family: theme.popup.font.family
@@ -180,22 +170,107 @@ Item {
         palette.inactive.text: root.settings.menuTextColor
     }
 
+    component TaskChip: Button {
+        id: chip
+        required property string glyph
+        required property color tone
+        required property RecordMenu options
+        readonly property color ink: root.settings.lightSurface
+            ? Qt.tint(tone, Qt.alpha(root.settings.popupTextColor, 0.56)) : tone
+        Layout.fillWidth: true
+        Layout.maximumWidth: 138
+        Layout.minimumWidth: 0
+        Layout.preferredHeight: 32
+        horizontalPadding: 8
+        verticalPadding: 0
+        onClicked: options.openInPanel(surface, chip, 0, height + 4, -4)
+        background: Rectangle {
+            radius: height / 2
+            color: Qt.alpha(chip.tone, chip.hovered || chip.options.visible ? 0.23 : 0.13)
+            border.width: chip.visualFocus ? 1 : 0
+            border.color: chip.ink
+        }
+        contentItem: RowLayout {
+            spacing: 4
+            Text {
+                text: chip.glyph
+                font.family: root.theme.popup.iconFont.family
+                font.pixelSize: 17
+                color: chip.ink
+            }
+            Text {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                elide: Text.ElideRight
+                text: chip.text
+                font: root.settings.groupFont
+                color: chip.ink
+            }
+            Text {
+                text: "\ue5cf"
+                font.family: root.theme.popup.iconFont.family
+                font.pixelSize: 16
+                color: chip.ink
+            }
+        }
+    }
+
     component CancelButton: FelidButton {
         text: ColorSchemes.translate("common.cancel")
     }
 
-    component TaskTab: FelidButton {
+    component TaskTab: Button {
         id: segment
 
+        required property int count
+        required property string leadingGlyph
+        readonly property color ink: checked ? root.settings.onAccentColor : root.settings.popupSecondaryTextColor
+        Accessible.name: text + " " + count
         Layout.fillWidth: true
+        Layout.minimumWidth: 0
         Layout.preferredHeight: panelStyle.tabHeight
+        leftPadding: 9
+        rightPadding: 8
+        topPadding: 0
+        bottomPadding: 0
         checkable: true
         autoExclusive: true
+
+        contentItem: RowLayout {
+            spacing: 5
+            Text {
+                text: segment.leadingGlyph
+                font.family: root.theme.popup.iconFont.family
+                font.pixelSize: 16
+                color: segment.ink
+            }
+            Text {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                elide: Text.ElideRight
+                text: segment.text
+                font: root.settings.groupFont
+                color: segment.ink
+            }
+            Rectangle {
+                implicitHeight: 20
+                implicitWidth: Math.max(22, countText.implicitWidth + 10)
+                radius: height / 2
+                color: Qt.alpha(segment.ink, segment.checked ? 0.14 : 0.09)
+                Text {
+                    id: countText
+                    anchors.centerIn: parent
+                    text: segment.count
+                    color: segment.ink
+                    font: root.settings.groupFont
+                }
+            }
+        }
 
         background: Rectangle {
             radius: segment.down ? 10 : height / 2
             color: segment.checked ? root.settings.accentColor
-                : segment.hovered ? root.settings.tonalColor : root.settings.cardColor
+                : segment.hovered ? root.settings.tonalColor : "transparent"
             border.width: segment.visualFocus ? 1 : 0
             border.color: segment.checked ? root.settings.onAccentColor : root.settings.accentColor
             Behavior on radius { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
@@ -203,88 +278,12 @@ Item {
         }
     }
 
-    component HeaderButton: ToolButton {
-        id: headerButton
-
-        property bool selected: false
-        Layout.preferredWidth: 30
-        Layout.preferredHeight: 30
-        leftPadding: 0
-        rightPadding: 0
-        topPadding: 0
-        bottomPadding: 0
-
-        contentItem: Text {
-            text: headerButton.text
-            font.family: root.theme.popup.iconFont.family
-            font.pixelSize: 17
-            color: root.settings.accentColor
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-        }
-
-        background: Rectangle {
-            radius: height / 2
-            color: headerButton.hovered || headerButton.visualFocus || headerButton.selected
-                ? root.settings.tonalColor : root.settings.cardColor
-            border.width: headerButton.visualFocus ? 2 : 0
-            border.color: root.settings.accentColor
-        }
+    component FelidMenuItem: RecordMenu.Entry {
+        settings: root.settings
     }
 
-    component FelidMenuItem: MenuItem {
-        id: action
-        property color labelColor: root.settings.popupTextColor
-        property bool showsSelection: checkable
-        property bool selected: checked
-        implicitHeight: 34
-        leftPadding: 12
-        rightPadding: showsSelection || subMenu ? 32 : 12
-        font: root.settings.popupFont
-        Accessible.checkable: showsSelection
-        Accessible.checked: selected
-
-        contentItem: Text {
-            text: action.text
-            textFormat: Text.PlainText
-            font: action.font
-            verticalAlignment: Text.AlignVCenter
-            elide: Text.ElideRight
-            color: action.enabled ? action.labelColor : root.settings.popupTertiaryTextColor
-        }
-        arrow: Text {
-            anchors.right: parent.right
-            anchors.rightMargin: 12
-            anchors.verticalCenter: parent.verticalCenter
-            visible: !!action.subMenu
-            text: "\ue5cc"
-            font.family: root.theme.popup.iconFont.family
-            font.pixelSize: 20
-            color: root.settings.accentColor
-        }
-        indicator: Text {
-            anchors.right: parent.right
-            anchors.rightMargin: 12
-            anchors.verticalCenter: parent.verticalCenter
-            visible: action.showsSelection && action.selected
-            text: "\ue668"
-            font.family: root.theme.popup.iconFont.family
-            font.pixelSize: 14
-            color: root.settings.accentColor
-        }
-        background: Rectangle {
-            radius: 10
-            color: action.highlighted || action.selected ? root.settings.tonalColor : "transparent"
-        }
-    }
-
-    component FelidMenuDivider: MenuSeparator {
-        padding: 5
-
-        contentItem: Rectangle {
-            implicitHeight: 1
-            color: Qt.alpha(root.settings.accentColor, 0.20)
-        }
+    component FelidMenuDivider: RecordMenu.Divider {
+        accentColor: root.settings.accentColor
     }
 
     component TaskSubmenu: WidgetMenu {
@@ -343,12 +342,13 @@ Item {
     readonly property bool configuredCount: bar.widgetText.Todo
     property bool showCount: configuredCount
     onConfiguredCountChanged: showCount = configuredCount
-    readonly property bool listMode: TodoStore.listMode
     property string editingUid: ""
     property string editDraft: ""
     onEditingUidChanged: if (editingUid === "") editDraft = ""
-    readonly property bool boardVisible: pickingUid === ""
-    readonly property bool taskOptionsVisible: !!(taskMenu?.visible || dueMenu?.visible || priorityMenu?.visible)
+    property bool pickingNew: false
+    readonly property bool boardVisible: !pickingNew && pickingUid === ""
+    readonly property bool taskOptionsVisible: !!(taskMenu?.visible || dueMenu?.visible || priorityMenu?.visible
+        || newDueMenu?.visible || newPriorityMenu?.visible)
     property string pendingDeleteUid: ""
     property string pendingDeleteText: ""
     property bool pendingClearDone: false
@@ -365,8 +365,7 @@ Item {
         textFormat: TextEdit.PlainText
     }
     // Tasks opened to show all of their text
-    property list<string> expandedUids: []
-    NotesAndTasksPanelMetrics { id: panelStyle }
+    NotesAndTasksPanelMetrics { id: panelStyle; panelHeight: 520 + popup.composerExtra }
 
     function dueLabel(due: string): string {
         if (due === TodoStore.today)
@@ -396,7 +395,7 @@ Item {
     }
 
     function groupTitle(group: string): string {
-        return group === "pinned" ? ColorSchemes.translate("common.pinnedGroup") : group === "overdue" ? ColorSchemes.translate("tasks.overdue") : group === "today" ? ColorSchemes.translate("common.today")
+        return group === "overdue" ? ColorSchemes.translate("tasks.overdue") : group === "today" ? ColorSchemes.translate("common.today")
             : group === "upcoming" ? ColorSchemes.translate("tasks.upcoming") : ColorSchemes.translate("tasks.noDueDate")
     }
 
@@ -451,23 +450,6 @@ Item {
             TodoStore.remove(uid)
     }
 
-    function toggleExpanded(uid: string) {
-        expandedUids = expandedUids.includes(uid) ? expandedUids.filter(u => u !== uid) : expandedUids.concat(uid)
-    }
-
-    // Opens menu at x, y in anchor, or ending at aboveY when the panel has no room below. The popup's window is larger
-    // than its panel, and Qt keeps an item menu inside the window only, so the menu is kept inside the panel here
-    function popupInPanel(menu: Menu, anchor: Item, x: real, y: real, aboveY: real) {
-        const corner = anchor.mapToItem(surface, x, y)
-        const inset = 8
-        const right = surface.width - menu.implicitWidth - inset
-        const bottom = surface.height - menu.implicitHeight - inset
-        const panelX = Math.max(inset, Math.min(corner.x, right))
-        const above = anchor.mapToItem(surface, x, aboveY).y - menu.implicitHeight
-        const panelY = Math.max(inset, Math.min(corner.y <= bottom ? corner.y : above, bottom))
-        menu.popup(anchor, anchor.mapFromItem(surface, panelX, panelY))
-    }
-
     // Opens the task's menu at x, y in anchor, or above aboveY when it doesn't fit below; again for the same task closes it
     function openMenu(uid: string, anchor: Item, x: real, y: real, aboveY: real) {
         const toggled = taskOptionsVisible && taskMenu.uid === uid
@@ -478,8 +460,6 @@ Item {
         if (t === null)
             return
         taskMenu.uid = uid
-        taskMenu.canPin = !t.done
-        taskMenu.pinned = t.pinned
         dueToday.checked = t.due === TodoStore.today
         dueTomorrow.checked = t.due === TodoStore.tomorrow
         duePick.checked = t.due !== "" && !dueToday.checked && !dueTomorrow.checked
@@ -487,10 +467,12 @@ Item {
         priorityHigh.checked = t.priority === 2
         priorityLow.checked = t.priority === 1
         priorityNone.checked = t.priority === 0
-        popupInPanel(taskMenu, anchor, x, y, aboveY)
+        taskMenu.openInPanel(surface, anchor, x, y, aboveY)
     }
 
     function closeTaskMenus() {
+        newDueMenu?.close()
+        newPriorityMenu?.close()
         dueMenu?.close()
         priorityMenu?.close()
         taskMenu?.close()
@@ -498,22 +480,35 @@ Item {
 
     // Shows the calendar for a task, on the month of its date or this month
     function openPicker(uid: string) {
-        const t = TodoStore.task(uid)
+        const t = uid ? TodoStore.task(uid) : popup.view.quickField
         if (t === null)
             return
         dismissDelete()
         editingUid = ""
         pickingDue = t.due
-        pickingText = singleLine(t.text)
+        pickingText = singleLine(t.text) || ColorSchemes.translate("tasks.addATask")
         const shown = TodoStore.toDate(pickingDue !== "" ? pickingDue : TodoStore.today)
         pickerMonth = shown.getMonth()
         pickerYear = shown.getFullYear()
+        pickingNew = !uid
         pickingUid = uid
     }
 
     function pickDate(year: int, month: int, day: int) {
-        TodoStore.setDue(pickingUid, TodoStore.dateKey(new Date(year, month, day)))
+        const due = TodoStore.dateKey(new Date(year, month, day))
+        if (pickingNew)
+            popup.view.quickField.due = due
+        else
+            TodoStore.setDue(pickingUid, due)
+        finishPicker()
+    }
+
+    function finishPicker() {
         pickingUid = ""
+        if (pickingNew) {
+            pickingNew = false
+            popup.view.quickField.forceActiveFocus()
+        }
     }
 
     function shiftPickerMonth(step: int) {
@@ -541,14 +536,6 @@ Item {
         editingUid = ""
         editDraft = task.text
         editingUid = uid
-    }
-
-    function changeView(useList: bool) {
-        if (listMode === useList)
-            return
-        closeTaskMenus()
-        editingUid = ""
-        TodoStore.setListMode(useList)
     }
 
     implicitWidth: row.implicitWidth
@@ -795,7 +782,6 @@ Item {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         delegate: taskRow
-        bottomMargin: panelStyle.gap
         // A menu belongs to the row it opened from, which may scroll away
         onMovementStarted: root.closeTaskMenus()
         ScrollBar.vertical: ThemedScrollBar { ink: root.settings.popupSecondaryTextColor }
@@ -812,16 +798,22 @@ Item {
         id: draftExpiry
         interval: 10 * 60 * 1000
         onTriggered: {
-            if (popup.visible || !popup.view)
-                return
-            root.editingUid = ""
-            popup.view.quickField.clear()
+            if (!popup.visible) {
+                root.editingUid = ""
+                popup.view?.quickField.resetInput()
+            }
         }
     }
 
     MovableBackdropPopup {
         id: popup
         readonly property TasksView view: contentLoader.item as TasksView
+        // Drive both heights together so the task list keeps its viewport during expansion.
+        property int composerExtra: view?.quickField.expanded ? 44 : 0
+        Behavior on composerExtra {
+            enabled: popup.visible
+            NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
+        }
         dragHandle: view?.heading ?? null
         property Layouts.PopupHoverPreview hoverPreview
         Component.onCompleted: Qt.callLater(() => {
@@ -852,19 +844,38 @@ Item {
             const task = root.editingUid ? TodoStore.task(root.editingUid) : null
             if (!task || task.text === root.editDraft)
                 root.editingUid = ""
+            root.submittedTask = null
             if (root.editingUid || view?.quickField.length)
                 draftExpiry.restart()
+            else if (view)
+                view.quickField.resetInput()
+            root.pickingNew = false
             root.pickingUid = ""
-            root.expandedUids = []
             root.dismissDelete()
             // The menus are drawn in the popup and would show again with it
             root.closeTaskMenus()
-            viewMenu.close()
         }
 
         Rectangle {
             id: surface
             HoverHandler { id: panelHover }
+            Item {
+                anchors.fill: parent
+                z: 1
+                visible: root.boardVisible && !!popup.view?.quickField.expanded
+                    && !popup.view.quickField.text.trim() && !root.taskOptionsVisible
+                PointHandler {
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    onActiveChanged: {
+                        if (!active)
+                            return
+                        const field = popup.view.quickField
+                        const form = field.parent
+                        if (!form.contains(form.mapFromItem(surface, point.position)))
+                            Qt.callLater(field.resetInput)
+                    }
+                }
+            }
 
             anchors.fill: parent
             radius: (root.theme as Themes.FelidbarTheme)?.popupCornerRadius ?? root.settings.popupRadius
@@ -874,6 +885,12 @@ Item {
             opacity: popup.reveal
             scale: 0.95 + popup.reveal * 0.05
             transformOrigin: root.edge === "bottom" ? Item.Bottom : Item.Top
+
+            Timer {
+                interval: 10000
+                running: contentLoader.active && !popup.visible && !draftExpiry.running
+                onTriggered: contentLoader.active = false
+            }
 
             Loader {
                 id: contentLoader
@@ -893,11 +910,18 @@ Item {
                     Layout.preferredHeight: panelStyle.headerHeight
                     spacing: panelStyle.gap
 
-                    Text {
-                        text: "\ue834"
-                        font.family: root.theme.popup.iconFont.family
-                        font.pixelSize: panelStyle.titleSize
-                        color: root.settings.accentColor
+                    Rectangle {
+                        implicitWidth: 32
+                        implicitHeight: 32
+                        radius: 11
+                        color: root.settings.cardColor
+                        Text {
+                            anchors.centerIn: parent
+                            text: root.settings.icons.todo
+                            font.family: root.theme.popup.iconFont.family
+                            font.pixelSize: 20
+                            color: root.settings.accentColor
+                        }
                     }
 
                     Text {
@@ -907,23 +931,6 @@ Item {
                         text: ColorSchemes.translate("tasks.title")
                         color: root.settings.popupTextColor
                         font: root.settings.popupTitleFont
-                    }
-
-                    HeaderButton {
-                        id: viewOptions
-
-                        visible: root.boardVisible
-                        text: root.settings.icons.more
-                        selected: viewMenu.visible
-                        Accessible.name: ColorSchemes.translate("common.viewOptions")
-                        onClicked: {
-                            if (viewMenu.visible)
-                                viewMenu.close()
-                            else
-                                root.popupInPanel(viewMenu, viewOptions,
-                                    width - viewMenu.implicitWidth, height + 4, 0)
-                        }
-
                     }
 
                     PopupPinButton {
@@ -951,98 +958,11 @@ Item {
                     TapHandler { enabled: TodoStore.error !== ""; onTapped: TodoStore.retry() }
                 }
 
-                Item {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: panelStyle.controlHeight
-                    visible: root.boardVisible && (root.listMode || root.editingUid === "")
-
-                    TextField {
-                        id: quickTask
-
-                        function submit() {
-                            const title = text.trim()
-                            if (title === "")
-                                return
-                            TodoStore.add(title)
-                            clear()
-                            openTab.checked = true
-                        }
-
-                        anchors.fill: parent
-                        leftPadding: 40
-                        rightPadding: addTaskButton.width + panelStyle.cardPadding
-                        topPadding: 0
-                        bottomPadding: 0
-                        verticalAlignment: TextInput.AlignVCenter
-                        placeholderText: ColorSchemes.translate("tasks.addATask")
-                        placeholderTextColor: root.settings.popupSecondaryTextColor
-                        color: root.settings.popupTextColor
-                        selectionColor: root.settings.accentColor
-                        selectedTextColor: root.settings.onAccentColor
-                        font: root.settings.popupFont
-                        Accessible.name: placeholderText
-                        onAccepted: submit()
-
-                        background: Rectangle {
-                            radius: height / 2
-                            color: quickTask.activeFocus ? root.settings.tonalColor : root.settings.cardColor
-                            border.width: quickTask.activeFocus ? 1 : 0
-                            border.color: root.settings.accentColor
-                            Behavior on color { ColorAnimation { duration: 150 } }
-                        }
-                    }
-
-                    Text {
-                        anchors.left: parent.left
-                        anchors.leftMargin: panelStyle.cardPadding
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: "\ue145"
-                        font.family: root.theme.popup.iconFont.family
-                        font.pixelSize: 18
-                        color: root.settings.accentColor
-                    }
-
-                    FelidButton {
-                        id: addTaskButton
-
-                        anchors.right: parent.right
-                        anchors.rightMargin: 5
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: height
-                        height: parent.height - 10
-                        leftPadding: 0
-                        rightPadding: 0
-                        primary: true
-                        enabled: quickTask.text.trim() !== ""
-                        leadingGlyph: "\ue145"
-                        Accessible.name: ColorSchemes.translate("tasks.addTask")
-                        onClicked: quickTask.submit()
-
-                        background: Rectangle {
-                            radius: addTaskButton.down ? 13 : height / 2
-                            color: !addTaskButton.enabled ? root.settings.tonalColor
-                                : Qt.tint(root.settings.accentColor, Qt.alpha(root.settings.onAccentColor,
-                                    addTaskButton.hovered ? 0.12 : 0))
-                            border.width: addTaskButton.visualFocus ? 2 : 0
-                            border.color: root.settings.onAccentColor
-                            Behavior on color { ColorAnimation { duration: 150 } }
-                            Behavior on radius { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-                        }
-                    }
-                }
-
-                Loader {
-                    active: root.boardVisible && !root.listMode && root.editingUid !== ""
-                    visible: active
-                    Layout.fillWidth: true
-                    sourceComponent: inlineEditor
-                }
-
                 // The calendar for a task's date, in place of the tasks while it shows
                 ColumnLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    visible: root.pickingUid !== ""
+                    visible: !root.boardVisible
                     spacing: 6
 
                     Text {
@@ -1160,13 +1080,13 @@ Item {
                         }
 
                         CancelButton {
-                            onClicked: root.pickingUid = ""
+                            onClicked: root.finishPicker()
                         }
                     }
                 }
 
                 // Open and Completed: one of the two buttons is always on
-                RowLayout {
+                Rectangle {
                     id: tabs
 
                     readonly property int currentIndex: openTab.checked ? 0 : 1
@@ -1178,30 +1098,39 @@ Item {
 
                     visible: root.boardVisible
                     Layout.fillWidth: true
-                    uniformCellSizes: true
-                    spacing: panelStyle.gap
+                    Layout.preferredHeight: panelStyle.tabHeight + 6
+                    radius: height / 2
+                    color: Qt.tint(root.settings.popupColor, Qt.alpha(root.settings.accentColor, 0.065))
 
-                    TaskTab {
-                        id: openTab
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.margins: 3
+                        uniformCellSizes: true
+                        spacing: 2
 
-                        leadingGlyph: "\ue834"
-                        text: ColorSchemes.translate("tasks.openTab").arg(TodoStore.openCount)
-                        checked: true
+                        TaskTab {
+                            id: openTab
+                            leadingGlyph: root.settings.icons.todo
+                            text: ColorSchemes.translate("tasks.openTab")
+                            count: TodoStore.openCount
+                            checked: true
+                        }
+
+                        TaskTab {
+                            leadingGlyph: "\ue5ca"
+                            text: ColorSchemes.translate("tasks.completedTab")
+                            count: TodoStore.doneCount
+                        }
                     }
-
-                    TaskTab {
-                        leadingGlyph: "\ue86c"
-                        text: ColorSchemes.translate("tasks.completedTab").arg(TodoStore.doneCount)
-                    }
-
                 }
 
                 // Open tasks under a heading for each group
                 TaskList {
-                    visible: root.boardVisible && root.listMode && tabs.currentIndex === 0
-                    model: root.listMode ? TodoStore.openTasks : null
+                    id: openList
+                    visible: root.boardVisible && tabs.currentIndex === 0
+                    model: TodoStore.openTasks
                     emptyText: ColorSchemes.translate("tasks.youreAllCaughtUpAddA")
-                    section.property: "section"
+                    section.property: "group"
                     section.delegate: Item {
                         id: sectionHeading
 
@@ -1210,14 +1139,14 @@ Item {
                             : section === "today" ? root.settings.todayColor : root.settings.popupSecondaryTextColor
 
                         width: ListView.view.width
-                        implicitHeight: 24
+                        implicitHeight: 22
 
                         RowLayout {
                             anchors.left: parent.left
                             anchors.right: parent.right
                             anchors.bottom: parent.bottom
-                            anchors.leftMargin: 24
-                            anchors.rightMargin: 24
+                            anchors.leftMargin: 3
+                            anchors.rightMargin: 3
                             anchors.bottomMargin: 5
                             spacing: 7
 
@@ -1243,45 +1172,12 @@ Item {
                 }
 
                 TaskList {
-                    visible: root.boardVisible && root.listMode && tabs.currentIndex === 1
-                    model: root.listMode ? TodoStore.doneTasks : null
+                    visible: root.boardVisible && tabs.currentIndex === 1
+                    model: TodoStore.doneTasks
                     emptyText: ColorSchemes.translate("tasks.completedTasksWillAppearHere")
-                    section.property: "section"
                     header: CompletedHeader {
                         width: ListView.view.width
                         rightPadding: 16
-                    }
-                }
-
-                GridView {
-                    id: taskGrid
-
-                    readonly property bool completed: tabs.currentIndex === 1
-
-                    visible: root.boardVisible && !root.listMode
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.minimumHeight: 0
-                    clip: true
-                    boundsBehavior: Flickable.StopAtBounds
-                    bottomMargin: panelStyle.gap
-                    cellWidth: Math.floor((width - panelStyle.scrollGutter) / 2)
-                    cellHeight: panelStyle.gridCellHeight
-                    model: root.listMode ? null : completed ? TodoStore.doneTasks : TodoStore.openTasks
-                    delegate: taskRow
-                    onModelChanged: positionViewAtBeginning()
-                    onMovementStarted: root.closeTaskMenus()
-                    ScrollBar.vertical: ThemedScrollBar { ink: root.settings.popupSecondaryTextColor }
-
-                    header: CompletedHeader {
-                        width: GridView.view.width
-                        visible: taskGrid.completed && TodoStore.doneCount > 0
-                    }
-
-                    EmptyTasks {
-                        visible: taskGrid.count === 0
-                        text: taskGrid.completed ? ColorSchemes.translate("tasks.completedTasksWillAppearHere")
-                            : ColorSchemes.translate("tasks.youreAllCaughtUpAddA")
                     }
                 }
 
@@ -1312,25 +1208,193 @@ Item {
                         onClicked: root.deleteConfirmed()
                     }
                 }
+                Rectangle {
+                    visible: root.boardVisible
+                    Layout.fillWidth: true
+                    implicitHeight: 1
+                    color: Qt.alpha(root.settings.popupSecondaryTextColor, 0.18)
+                }
+
+                Rectangle {
+                    id: composer
+                    Layout.fillWidth: true
+                    implicitHeight: panelStyle.controlHeight + 2 + popup.composerExtra
+                    visible: root.boardVisible
+                    radius: 19
+                    color: quickTask.expanded ? root.settings.tonalColor : root.settings.cardColor
+                    Keys.onShortcutOverride: event => event.accepted = quickTask.expanded && event.key === Qt.Key_Escape
+                    Keys.onEscapePressed: event => {
+                        event.accepted = quickTask.expanded
+                        if (event.accepted)
+                            quickTask.resetInput()
+                    }
+
+                    TextField {
+                        id: quickTask
+                        property bool expanded: false
+                        property string due: ""
+                        property int priority: 0
+                        onActiveFocusChanged: if (activeFocus) expanded = true
+                        onPressed: expanded = true
+                        function resetInput() {
+                            text = ""
+                            due = ""
+                            priority = 0
+                            focus = false
+                            expanded = false
+                        }
+
+                        function submit() {
+                            const title = text.trim()
+                            if (!title) {
+                                forceActiveFocus()
+                                return
+                            }
+                            const uid = TodoStore.add(title, due, priority)
+                            resetInput()
+                            openTab.checked = true
+                            Qt.callLater(() => {
+                                for (let i = 0; i < openList.count; ++i) {
+                                    if (TodoStore.openTasks.get(i).uid === uid) {
+                                        openList.positionViewAtIndex(i, ListView.Contain)
+                                        break
+                                    }
+                                }
+                            })
+                        }
+
+                        width: parent.width
+                        height: panelStyle.controlHeight + 2
+                        leftPadding: 14
+                        rightPadding: expanded ? 14 : addTaskButton.width + panelStyle.cardPadding
+                        topPadding: 0
+                        bottomPadding: 0
+                        verticalAlignment: TextInput.AlignVCenter
+                        placeholderText: ColorSchemes.translate("tasks.addATask")
+                        placeholderTextColor: root.settings.popupSecondaryTextColor
+                        color: root.settings.popupTextColor
+                        selectionColor: root.settings.accentColor
+                        selectedTextColor: root.settings.onAccentColor
+                        font: root.settings.popupFont
+                        Accessible.name: placeholderText
+                        onAccepted: submit()
+
+                        background: Item {}
+                    }
+
+                    RowLayout {
+                        anchors.left: parent.left
+                        anchors.leftMargin: 10
+                        anchors.right: addTaskButton.left
+                        anchors.rightMargin: 10
+                        anchors.verticalCenter: addTaskButton.verticalCenter
+                        spacing: 8
+                        visible: quickTask.expanded && composer.height >= 72
+                        TaskChip {
+                            glyph: "\ue935"
+                            options: newDueMenu
+                            text: quickTask.due ? root.dueLabel(quickTask.due) : ColorSchemes.translate("tasks.dueDate")
+                            tone: root.settings.accentColor
+                            Accessible.name: ColorSchemes.translate("tasks.dueDate") + ": " + (quickTask.due || ColorSchemes.translate("tasks.noDueDate"))
+                        }
+                        TaskChip {
+                            glyph: "\ue153"
+                            options: newPriorityMenu
+                            text: ColorSchemes.translate(quickTask.priority === 2 ? "tasks.highPriorityShort"
+                                : quickTask.priority === 1 ? "tasks.lowPriorityShort" : "tasks.priority")
+                            tone: quickTask.priority === 2 ? root.settings.highColor
+                                : quickTask.priority === 1 ? root.settings.lowColor : root.settings.accentColor
+                            Accessible.name: ColorSchemes.translate(quickTask.priority === 2 ? "tasks.highPriority"
+                                : quickTask.priority === 1 ? "tasks.lowPriority" : "tasks.noPriority")
+                        }
+                    }
+
+                    FelidButton {
+                        id: addTaskButton
+                        anchors.right: parent.right
+                        anchors.rightMargin: quickTask.expanded ? 10 : 4
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: quickTask.expanded ? 9 : 4
+                        width: height
+                        height: quickTask.expanded ? 34 : 30
+                        leftPadding: 0
+                        rightPadding: 0
+                        primary: true
+                        leadingGlyph: "\ue145"
+                        Accessible.name: ColorSchemes.translate("tasks.addTask")
+                        onClicked: quickTask.submit()
+
+                        background: Rectangle {
+                            radius: addTaskButton.down ? 8 : 11
+                            color: Qt.tint(root.settings.accentColor, Qt.alpha(root.settings.onAccentColor,
+                                addTaskButton.hovered ? 0.12 : 0))
+                            border.width: addTaskButton.visualFocus ? 2 : 0
+                            border.color: root.settings.onAccentColor
+                        }
+                    }
+                }
             }
 
             WidgetMenu {
-                id: viewMenu
-
-                closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
-
-                FelidMenuItem {
-                    text: ColorSchemes.translate("common.grid")
-                    showsSelection: true
-                    selected: !root.listMode
-                    onTriggered: root.changeView(false)
+                id: newDueMenu
+                calendarSurface: true
+                function choose(date: string) {
+                    popup.view.quickField.due = date
+                    popup.view.quickField.forceActiveFocus()
                 }
-
                 FelidMenuItem {
-                    text: ColorSchemes.translate("common.list")
+                    text: ColorSchemes.translate("common.today")
                     showsSelection: true
-                    selected: root.listMode
-                    onTriggered: root.changeView(true)
+                    selected: popup.view?.quickField.due === TodoStore.today
+                    onTriggered: newDueMenu.choose(TodoStore.today)
+                }
+                FelidMenuItem {
+                    text: ColorSchemes.translate("tasks.tomorrow")
+                    showsSelection: true
+                    selected: popup.view?.quickField.due === TodoStore.tomorrow
+                    onTriggered: newDueMenu.choose(TodoStore.tomorrow)
+                }
+                FelidMenuItem {
+                    text: ColorSchemes.translate("tasks.chooseDate")
+                    showsSelection: true
+                    selected: !!popup.view?.quickField.due && popup.view.quickField.due !== TodoStore.today
+                        && popup.view.quickField.due !== TodoStore.tomorrow
+                    onTriggered: root.openPicker("")
+                }
+                FelidMenuItem {
+                    text: ColorSchemes.translate("tasks.noDueDate")
+                    showsSelection: true
+                    selected: !popup.view?.quickField.due
+                    onTriggered: newDueMenu.choose("")
+                }
+            }
+
+            WidgetMenu {
+                id: newPriorityMenu
+                calendarSurface: true
+                function choose(value: int) {
+                    popup.view.quickField.priority = value
+                    popup.view.quickField.forceActiveFocus()
+                }
+                FelidMenuItem {
+                    text: ColorSchemes.translate("tasks.highPriority")
+                    labelColor: root.settings.highColor
+                    showsSelection: true
+                    selected: popup.view?.quickField.priority === 2
+                    onTriggered: newPriorityMenu.choose(2)
+                }
+                FelidMenuItem {
+                    text: ColorSchemes.translate("tasks.lowPriority")
+                    labelColor: root.settings.lowColor
+                    showsSelection: true
+                    selected: popup.view?.quickField.priority === 1
+                    onTriggered: newPriorityMenu.choose(1)
+                }
+                FelidMenuItem {
+                    text: ColorSchemes.translate("tasks.noPriority")
+                    showsSelection: true
+                    selected: popup.view?.quickField.priority === 0
+                    onTriggered: newPriorityMenu.choose(0)
                 }
             }
 
@@ -1339,8 +1403,6 @@ Item {
                 calendarSurface: true
 
                 property string uid
-                property bool canPin: false
-                property bool pinned: false
 
                 cascade: false
                 delegate: FelidMenuItem {}
@@ -1357,15 +1419,6 @@ Item {
                         const uid = taskMenu.uid
                         taskMenu.close()
                         root.copyTask(uid)
-                    }
-                }
-                FelidMenuItem {
-                    visible: taskMenu.canPin
-                    text: taskMenu.pinned ? ColorSchemes.translate("common.unpin") : ColorSchemes.translate("common.pinToTop")
-                    onTriggered: {
-                        const uid = taskMenu.uid
-                        taskMenu.close()
-                        TodoStore.togglePin(uid)
                     }
                 }
                 FelidMenuDivider {}
@@ -1536,7 +1589,7 @@ Item {
                 Rectangle {
                     Layout.fillWidth: true
                     implicitHeight: 12
-                    visible: root.pickingUid === ""
+                    visible: root.boardVisible
                     color: "transparent"
                 }
             }

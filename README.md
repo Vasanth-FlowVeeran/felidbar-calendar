@@ -21,10 +21,10 @@ Felidbar is a **Windows desktop bar for [YASB 3](https://github.com/amnweb/yasb)
 Run YASB as a regular Windows user. Check that **Segoe UI Variable**, **Material Symbols Rounded** and Windows PowerShell are available. In a terminal, run:
 
 ```powershell
-yasbc addons install https://github.com/scartoni/felidbar
+yasbc addons install scartoni.felidbar
 ```
 
-Review the source prompt in YASB. The command installs from this repository, independently of the community catalog.
+This installs the latest version approved in the YASB catalog. If the catalog still shows v1, use the manual instructions below for v2.
 
 **Future updates:** Back up your active `config.yaml`, run `yasbc addons update scartoni.felidbar` and restart YASB. If you customized the bar, check the [layout recovery steps](#recovering-a-layout-after-an-update).
 
@@ -41,8 +41,6 @@ For an installation managed by YASB, check for a newer version with `yasbc addon
 
 ## Make it yours
 
-**[Zoomies](https://github.com/amnweb/yasb-addons/tree/main/widgets/markox92/zoomies) by [markox92](https://github.com/markox92).** Enable it in **Settings → Widgets**. Click the animal to switch between a cat, dog, horse and parrot. Zoomies remembers your choice and speeds up as CPU usage rises.
-
 New profiles start in English with Catppuccin Mocha, Lavender accents and a top bar in Pills mode. **Skip** keeps any choices you made. To reopen the guide, right-click an empty part of the bar and choose **Settings → Getting Started**.
 
 1. **Appearance** — choose colors, adjust popups or add Gallery folders. Gallery starts in `~/Pictures`.
@@ -51,9 +49,11 @@ New profiles start in English with Catppuccin Mocha, Lavender accents and a top 
 4. **Shortcuts** — customize hotkeys and the screen where launchers open.
 5. **General and system** — choose the language, screens and YASB update notifications.
 
-If you skip setup without making changes, Material You stays off and 18 widgets are enabled. QuickLaunch follows Control Center on the left. Bluetooth, Displays, Zoomies and Updates are optional under **Widgets → Organize**.
+If you skip setup without making changes, Material You stays off and 18 widgets are enabled. QuickLaunch follows Control Center on the left. Enable Zoomies or Updates under **Widgets → Organize**. You can also hide Control Center and Power Menu independently.
 
-Control Center starts with Ethernet, Bluetooth, Dark mode, Energy, Capture and Accessibility, plus audio controls and a player when media is available. Weather and Clock sit in the center. Right-click the clock to expand the weekday. Hardware Monitor shows CPU, GPU (when available) and RAM. Enable Drives or Network under **Widgets → Organize**.
+In Zoomies, click the animal to switch characters. The animation speeds up as CPU usage rises.
+
+**New in v2:** Open Control Center to manage Network, Bluetooth, Energy and Monitors. Choose up to ten quick tiles, plus audio controls and a mini player. Weather and Clock sit in the center. Right-click the clock to expand the weekday. Hardware Monitor shows CPU, GPU (when available) and RAM. Enable Drives or Network under **Widgets → Organize**.
 
 **Updates** checks Windows Update, Winget and Scoop automatically and appears only when updates are available. Installation is manual. Search Settings for **Winget** to change the check intervals.
 
@@ -61,21 +61,15 @@ Control Center starts with Ethernet, Bluetooth, Dark mode, Energy, Capture and A
 
 ### Applying layout changes
 
-Colors, language, format and pill links are saved directly. Changes to **edge, margins, widget order or visibility, screens and update checks** produce a complete YAML export:
-
-```text
-%LOCALAPPDATA%\YASB\data\scartoni.felidbar\config.yaml
-```
-
-Review this file, copy it over your active `config.yaml` and restart YASB **before the next YAML change**. Every export starts from the active file and replaces the previous export. Keep the block-style lists if editing by hand.
+Changing the **edge, margins, widget order or visibility, screens or update checks** edits the active `config.yaml` directly. YASB reloads the bars automatically with file watching enabled. If you disabled file watching, reload YASB after saving. Keep the block-style lists if editing by hand.
 
 ### Recovering a layout after an update
 
-Already on the December 18 build of v1? This revision keeps the same version number. Use the manual ZIP instructions above to get the fixes. Layout recovery also works for that earlier build.
+**Updating from v1:** Bluetooth and Displays are now part of Control Center. If you maintain your own YAML, remove their standalone entries. Use Hardware Monitor for drives. Apply any pending v1 exports before updating. Getting Started resumes an unfinished session and respects Skip and Finish.
 
 Felidbar saves the **applied** layout in `layout.json` in its data folder. When a newer version starts with the unmodified default YAML, it merges your primary bar’s edge, margins, screens (all or primary), update checks, widget positions and visibility with the new defaults. New widgets keep their shipped settings.
 
-If recovery is needed, **Settings → Bar layout** points to `%LOCALAPPDATA%\YASB\data\scartoni.felidbar\restored\config.yaml`. Review it, copy it over the active `config.yaml` and restart YASB. This is separate from a regular export. Back up custom YAML, including extra bars, duplicate widget IDs and custom screen lists, separately.
+Recovery applies automatically to an unchanged default configuration. Back up custom YAML, including extra bars, duplicate widget IDs and custom screen lists, separately.
 
 ## Gallery
 
@@ -91,11 +85,13 @@ If recovery is needed, **Settings → Bar layout** points to `%LOCALAPPDATA%\YAS
 
 ![Compact player and immersive lyrics with a sample track](.github/assets/media.png)
 
-**Notes, Tasks and Clipboard** — each panel now fits in 360 × 420 px. Weather and Calendar share the same width and adjust their height to the content. These examples use demo data.
+**Notes and Tasks** — close a panel and reopen it within ten minutes to continue typing. Drafts are held in memory, so save them before restarting YASB. These examples use demo data.
 
-![Notes, Tasks and Clipboard with sample entries](.github/assets/organizer.png)
+![Notes and Tasks with sample entries](.github/assets/organizer.png)
 
 **Control Center** — open Customize with the pencil, drag a handle on the left to reorder cards and use the switches on the right to show or hide them. The mini player is still available. Find the on-screen keyboard under Accessibility and open clipboard history with `Alt + Shift + V`.
+
+![Control Center and its customization panel](.github/assets/control-center.png)
 
 <details>
 <summary>All 24 palettes · cropped bar previews</summary>
@@ -128,7 +124,7 @@ Change conflicts in **Settings → Shortcuts**. Other widgets include the Contro
 | [Komorebi](https://github.com/LGUG2Z/komorebi) | Tiling layout and workspace controls |
 | [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) | Extra sensor readings from its local HTTP server on `localhost:8085` |
 
-Weather uses the location you select. Air quality uses Open-Meteo. Opening lyrics queries LRCLIB with track details. Some Windows controls and local storage operations run PowerShell scripts; Bluetooth pairing uses a local C# helper.
+Weather uses the location you select. Air quality uses Open-Meteo. The calendar uses local holiday rules for Brazil and requests public holidays by country code and year from [Nager.Date](https://date.nager.at/) for other supported countries. You can turn holidays off in Calendar settings. Opening lyrics queries LRCLIB with track details. Some Windows controls and local storage operations run PowerShell scripts; Bluetooth pairing uses a local C# helper.
 
 ## Companion tool
 
@@ -137,7 +133,7 @@ If Felidbar and the Windows taskbar share the bottom edge, [Taskbar Hide (THide)
 ## Troubleshooting
 
 - **Missing icons:** install Material Symbols Rounded and restart YASB. If controls clip at high scaling, reduce pinned tray icons or visible hardware indicators.
-- **Layout did not change:** check the [export step](#applying-layout-changes). The Windows taskbar can intercept clicks along a shared edge.
+- **Layout did not change:** check [file watching](#applying-layout-changes). The Windows taskbar can intercept clicks along a shared edge.
 - **Data and updates:** keep `%LOCALAPPDATA%\YASB\data\scartoni.felidbar\` and the clipboard widget's `local.clipboardhistory` folder. Back up unreadable files before trying to repair them.
 - **Startup closes unexpectedly:** intermittent native crashes were seen during testing; the cause is unconfirmed. Please [report](https://github.com/scartoni/felidbar/issues/new/choose) your YASB version, steps and redacted log lines. Physical multi-monitor setups still need testing.
 

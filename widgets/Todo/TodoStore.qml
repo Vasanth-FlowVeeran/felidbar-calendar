@@ -3,7 +3,7 @@ pragma Singleton
 // Tasks shared by every Todo widget on every bar, saved as JSON with FileStore.
 import QtQuick
 import Yasb
-import "../../components"
+import "../../components/Records"
 import "../../themes/ColorSchemes"
 
 QtObject {
@@ -11,8 +11,7 @@ QtObject {
 
     readonly property var groups: ["overdue", "today", "upcoming", "none"]
 
-    // Pinned open tasks come first. Open tasks are then grouped by due date, priority (high first), and newest;
-    // completed tasks stay in the order they were completed.
+    // Completed tasks stay in the order they were completed.
     readonly property ListModel openTasks: ListModel {}
     readonly property ListModel doneTasks: ListModel {}
     readonly property int openCount: openTasks.count
@@ -25,7 +24,6 @@ QtObject {
     readonly property string filePath: persistence.path
     readonly property string error: persistence.error
     readonly property string status: persistence.status
-    readonly property bool listMode: persistence.listMode
     signal saved()
     // Set by the widget: a toast once a day for tasks due today or tomorrow
     property bool reminders: true
@@ -38,7 +36,7 @@ QtObject {
     readonly property StorePersistence _persistence: StorePersistence {
         id: persistence
         kind: "todo"
-        listMode: true
+        viewLoaded: true
         serialize: () => store._serialize()
         load: (raw, validateOnly) => store._load(raw, validateOnly ?? false)
         onSaved: store.saved()
@@ -84,34 +82,19 @@ QtObject {
             return null
         const t = model.get(i)
         return { uid: t.uid, text: t.text, due: t.due, priority: t.priority, created: t.created, reminded: t.reminded,
-            group: t.group, pinned: t.pinned, done: model === doneTasks }
+            group: t.group, done: model === doneTasks }
     }
 
-    function add(text: string): string {
+    function add(text: string, due: string, priority: int): string {
         const uid = Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
         // No reminder for a date set today
-        _insertOpen({ uid: uid, text: text, due: "", priority: 0, created: Date.now(), reminded: _today }, false)
+        _insertOpen({ uid: uid, text: text, due: due, priority: priority, created: Date.now(), reminded: _today }, false)
         _changed()
         return uid
     }
 
     function setText(uid: string, text: string) {
         _set(uid, "text", text)
-    }
-
-    function setListMode(useList: bool) {
-        persistence.setView(useList)
-    }
-
-    function togglePin(uid: string) {
-        const [model, i] = _find(uid)
-        if (i < 0 || model !== openTasks)
-            return
-        const task = model.get(i)
-        const pinned = !task.pinned
-        model.set(i, { pinned: pinned, section: pinned ? "pinned" : task.group })
-        model.move(i, _openIndex(model.get(i), false, i), 1)
-        _changed()
     }
 
     function setPriority(uid: string, priority: int) {
@@ -135,7 +118,7 @@ QtObject {
         model.setProperty(i, "reminded", _today)
         if (!t.done) {
             const group = groupOf(due)
-            openTasks.set(i, { group: group, section: t.pinned ? "pinned" : group })
+            openTasks.setProperty(i, "group", group)
             // Moved, not removed and added, so the row stays the same item
             openTasks.move(i, _openIndex(openTasks.get(i), false, i), 1)
         }
@@ -150,7 +133,6 @@ QtObject {
         if (done) {
             openTasks.remove(_find(uid)[1])
             t.group = "done"
-            t.section = "done"
             delete t.done
             doneTasks.append(t)
         } else {
@@ -191,10 +173,6 @@ QtObject {
                     uid: t.uid, text: t.text, done: done, due: t.due, priority: t.priority,
                     created: t.created, reminded: t.reminded
                 })
-                if (t.pinned)
-                    task.pinned = true
-                else if (task.pinned !== undefined)
-                    task.pinned = false
                 list.push(task)
             }
         }
@@ -220,23 +198,19 @@ QtObject {
         _changed()
     }
 
-    function _groupRank(row: var): int {
-        return (row.pinned ? 0 : groups.length) + groups.indexOf(row.group)
-    }
-
-    // Keep pinned and due-date groups together; high priority precedes low and unmarked tasks.
-    // Within the same priority, newest tasks come first (or the reopened task when top is true).
+    // ISO dates sort chronologically. Priority only breaks ties on the same day.
     function _openIndex(row: var, top: bool, self: int): int {
-        const rank = _groupRank(row)
+        const rank = groups.indexOf(row.group)
         let place = 0
         for (let i = 0; i < openTasks.count; i++) {
             if (i === self)
                 continue
             const other = openTasks.get(i)
-            const otherRank = _groupRank(other)
-            if (otherRank > rank || (otherRank === rank &&
-                    (other.priority < row.priority || (other.priority === row.priority &&
-                        (top || other.created < row.created)))))
+            const otherRank = groups.indexOf(other.group)
+            if (otherRank !== rank ? otherRank > rank
+                    : other.due !== row.due ? other.due > row.due
+                    : other.priority !== row.priority ? other.priority < row.priority
+                    : top || other.created < row.created)
                 break
             place++
         }
@@ -246,7 +220,7 @@ QtObject {
     function _insertOpen(t: var, top: bool) {
         const group = groupOf(t.due)
         const row = { uid: t.uid, text: t.text, due: t.due, priority: t.priority, created: t.created,
-            reminded: t.reminded, group: group, pinned: t.pinned === true, section: t.pinned === true ? "pinned" : group }
+            reminded: t.reminded, group: group }
         openTasks.insert(_openIndex(row, top, -1), row)
     }
 
@@ -279,7 +253,7 @@ QtObject {
             const t = Object.assign(Object.create(null), { due: "", priority: 0, created: 0, reminded: "" }, task)
             if (t.done)
                 doneTasks.append({ uid: t.uid, text: t.text, due: t.due, priority: t.priority, created: t.created,
-                    reminded: t.reminded, group: "done", pinned: t.pinned === true, section: "done" })
+                    reminded: t.reminded, group: "done" })
             else
                 _insertOpen(t, false)
         }
@@ -313,7 +287,7 @@ QtObject {
         for (let i = 0; i < openTasks.count; i++)
             rows.push(openTasks.get(i))
         const copies = rows.map(t => ({ uid: t.uid, text: t.text, due: t.due, priority: t.priority, created: t.created,
-            reminded: t.reminded, pinned: t.pinned }))
+            reminded: t.reminded }))
         openTasks.clear()
         for (const t of copies)
             _insertOpen(t, false)

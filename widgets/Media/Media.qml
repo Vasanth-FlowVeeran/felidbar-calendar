@@ -6,10 +6,10 @@ import "../../layouts" as Layouts
 import QtQuick.Controls
 import QtQuick.Effects
 import QtQuick.Layouts
+import QtQuick.Templates as Templates
 import QtQuick.Shapes
 import Yasb
 import Yasb.Bar
-import Yasb.Common
 import Yasb.Themes
 import "../../components"
 import "../../themes/ColorSchemes"
@@ -18,7 +18,6 @@ Item {
     id: media
 
     component PopupIcons: QtObject {
-        property string app
         property string cover
         property string shuffle
         property string previous
@@ -42,11 +41,9 @@ Item {
         property bool showProgressRing: false
         property bool showProgress: false
         property int maxLabelWidth: 150
-        property int popupWidth: 256
-        property int imageSize: 236
-        property int imageRadius: 20
-        // Shuffle and repeat while they are on
-        property color activeColor: theme.colors.success
+        property int popupWidth: 340
+        property int imageSize: 96
+        property int imageRadius: 16
         property color textColor: theme.colors.text
         property font font
         property font iconFont
@@ -56,7 +53,7 @@ Item {
         property color primaryGlyphColor: theme.colors.textOnAccent
         property color popupColor: theme.popup.background
         property color popupTextColor: theme.colors.text
-        property color popupCardColor: theme.colors.card
+        property color popupCardColor: Qt.tint(popupColor, Qt.alpha(accentColor, 0.09))
         property color tonalColor: Qt.tint(popupCardColor, Qt.alpha(accentColor, 0.13))
         property color buttonHoverColor: Qt.tint(popupColor, Qt.alpha(popupTextColor, 0.15))
         property real popupRadius: 24
@@ -67,8 +64,6 @@ Item {
         popupFont.family: theme.popup.font.family
         popupFont.pixelSize: 13
         readonly property PopupIcons popupIcons: PopupIcons {
-            // The player app's while it has no icon, and the album art's while there is none
-            app: "\ue405"
             cover: "\ue405"
             shuffle: "\ue043"
             previous: "\ue045"
@@ -82,34 +77,31 @@ Item {
         popupIconFont.family: theme.popup.iconFont.family
         popupIconFont.weight: theme.popup.iconFont.weight
         popupIconFont.variableAxes: theme.popup.iconFont.variableAxes
-        // Glyphs: the play button's, the other buttons', the player app's when it has no icon, and the one shown
-        // without a cover
-        property int playIconSize: 20
-        property int controlIconSize: 16
-        property int appIconSize: 16
+        property int playIconSize: 36
+        property int controlIconSize: 32
         property int coverIconSize: 40
         // The track's title and artist, and the times beside the timeline
         property font trackTitleFont
         trackTitleFont.family: theme.popup.font.family
-        trackTitleFont.pixelSize: 20
-        trackTitleFont.weight: Font.Normal
+        trackTitleFont.pixelSize: 28
+        trackTitleFont.weight: Font.Bold
         readonly property font lyricFont: Qt.font({ family: popupFont.family, pixelSize: 16 })
         readonly property font currentLyricFont: Qt.font({
             family: popupFont.family, pixelSize: 18, weight: Font.DemiBold
         })
         property font artistFont
         artistFont.family: theme.popup.font.family
-        artistFont.pixelSize: 13
+        artistFont.pixelSize: 15
         artistFont.weight: Font.Normal
         property font timeFont
         timeFont.family: theme.popup.font.family
-        timeFont.pixelSize: 11
+        timeFont.pixelSize: 12
         timeFont.weight: Font.Medium
         timeFont.features: ({ "tnum": 1 })
         property color popupSecondaryTextColor: theme.colors.textSecondary
         property color popupTertiaryTextColor: theme.colors.textTertiary
         property color popupHoverColor: theme.colors.controlHover
-        property color progressTrackColor: theme.colors.controlPressed
+        property color progressTrackColor: Qt.tint(popupColor, Qt.alpha(accentColor, 0.35))
         property color lyricUpcomingColor: Qt.tint(popupColor, Qt.alpha(lyricWordColor, 0.84))
         property color lyricWordColor: theme.colors.accent
         property color accentColor: theme.colors.accent
@@ -148,6 +140,11 @@ Item {
         if (!popup.manuallyPositioned)
             popup.place(media, edge, settings.popupGap, "center")
     }
+
+    onXChanged: if (popup.visible) Qt.callLater(placePopup)
+    onYChanged: if (popup.visible) Qt.callLater(placePopup)
+    onWidthChanged: if (popup.visible) Qt.callLater(placePopup)
+    onHeightChanged: if (popup.visible) Qt.callLater(placePopup)
 
     function openPopup() {
         audio.refreshApps()
@@ -420,12 +417,11 @@ Item {
         property bool active: false
         property bool primary: false
         property bool utility: false
-        property bool selected: false
         property bool groupStart: false
         property bool groupEnd: false
 
-        implicitWidth: utility ? actions.segmentWidth : implicitHeight
-        implicitHeight: primary ? 52 : utility ? 34 : 44
+        implicitWidth: primary ? 76 : utility ? 50 : 58
+        implicitHeight: primary ? 60 : 48
         leftPadding: 0
         rightPadding: 0
         topPadding: 0
@@ -434,21 +430,30 @@ Item {
         HoverHandler { cursorShape: button.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor }
 
         background: Rectangle {
-            radius: button.primary && player.playing ? 16 : height / 2
-            topLeftRadius: button.utility && !button.groupStart ? 5 : radius
+            radius: button.primary && player.playing ? 17 : height / 2
+            topLeftRadius: button.primary || button.groupStart ? radius : 8
             bottomLeftRadius: topLeftRadius
-            topRightRadius: button.utility && !button.groupEnd ? 5 : radius
+            topRightRadius: button.primary || button.groupEnd ? radius : 8
             bottomRightRadius: topRightRadius
             Behavior on radius { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
             color: button.primary ? Qt.tint(media.settings.accentColor,
                 Qt.alpha(media.settings.primaryGlyphColor, button.down ? 0.14 : button.hovered ? 0.08 : 0))
+                : button.active ? Qt.tint(media.settings.tonalColor, Qt.alpha(media.settings.accentColor, 0.22))
                 : button.hovered || button.down ? media.settings.buttonHoverColor
-                : button.utility ? media.settings.tonalColor
-                : "transparent"
+                : button.utility ? media.settings.popupCardColor : media.settings.tonalColor
             border.width: button.visualFocus ? 2 : 0
             border.color: button.primary ? media.settings.primaryGlyphColor : media.settings.accentColor
             scale: button.down ? 0.92 : 1
             Behavior on scale { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
+            Rectangle {
+                visible: button.active
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: parent.height - 9
+                width: 4
+                height: 4
+                radius: 2
+                color: media.settings.popupTextColor
+            }
         }
 
         contentItem: Text {
@@ -459,12 +464,10 @@ Item {
             font.variableAxes: !button.utility
                 ? Object.assign({}, media.settings.popupIconFont.variableAxes, { "FILL": 1 })
                 : media.settings.popupIconFont.variableAxes
-            font.pixelSize: button.primary ? media.settings.playIconSize + 8
-                : media.settings.controlIconSize + (button.utility ? 5 : 12)
+            font.pixelSize: button.primary ? media.settings.playIconSize
+                : button.utility ? 24 : media.settings.controlIconSize
             color: button.primary ? media.settings.primaryGlyphColor
-                : button.active ? media.settings.activeColor
-                : button.selected ? media.settings.accentColor
-                : button.utility ? media.settings.popupSecondaryTextColor : media.settings.popupTextColor
+                : button.utility && !button.active ? media.settings.popupSecondaryTextColor : media.settings.popupTextColor
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
         }
@@ -474,21 +477,16 @@ Item {
 
     MovableBackdropPopup {
         id: popup
-        dragHandle: panelHeading
+        dragHandle: showLyrics ? panelHeading : trackInfo
         Component.onCompleted: Qt.callLater(() => (media.bar as Layouts.PopupWatchingBar)?.watchPopup(popup, () => media.openPopup(),
             () => triggerHover.hovered, () => panelHover.hovered, null))
         property real reveal: 0
-        property bool volumeShown: false
-        property bool volumePinned: false
         property bool showLyrics: false
         property real requestedVolume: -1
         property int sentVolume: -1
         readonly property string volumeTarget: media.app ? `${media.app.key}:${media.app.pid}` : ""
         readonly property real appVolume: requestedVolume >= 0 ? requestedVolume : media.app?.volume ?? 0
-        readonly property bool volumeHovered: volumeButton.hovered || volumeBoxHover.hovered
         readonly property int availableHeight: Math.max(0, media.Screen.desktopAvailableHeight - media.height - 16)
-        readonly property int artworkSize: Math.min(media.settings.imageSize, width - 32,
-            Math.max(80, height - 326 - (trackTitle.lineCount > 1 ? 26 : 0)))
 
         function adjustVolume(wheel: var) {
             const pixels = wheel.pixelDelta.y || wheel.pixelDelta.x
@@ -523,14 +521,10 @@ Item {
             sentVolume = -1
         }
 
-        onVolumeTargetChanged: {
-            clearVolume()
-            volumePinned = false
-            volumeShown = false
-        }
+        onVolumeTargetChanged: clearVolume()
         title: ColorSchemes.translate("media.nowPlaying")
         width: Math.min(media.settings.popupWidth, media.Screen.width - 16)
-        height: Math.min(486, availableHeight)
+        height: Math.min(320, availableHeight)
         onHeightChanged: { if (visible) media.placePopup() }
         anchor: media
         font: media.settings.popupFont
@@ -541,16 +535,13 @@ Item {
         onVisibleChanged: {
             if (!visible) {
                 reveal = 0
-                volumeShown = false
-                volumePinned = false
-                volumeTimer.stop()
+                options.close()
                 if (volumeFlush.running)
                     flushVolume()
                 clearVolume()
                 showLyrics = false
             }
         }
-        onVolumeHoveredChanged: { if (visible && !volumePinned) volumeTimer.restart() }
 
         Rectangle {
             id: surface
@@ -568,7 +559,7 @@ Item {
             transformOrigin: media.edge === "bottom" ? Item.Bottom : Item.Top
 
             WheelHandler {
-                enabled: !popup.showLyrics && !popup.volumeHovered && !popup.volumeShown
+                enabled: !popup.showLyrics && !volumeBoxHover.hovered && !options.visible
                 onWheel: event => {
                     const delta = event.angleDelta.y || event.angleDelta.x
                     if (delta !== 0)
@@ -582,12 +573,6 @@ Item {
                 onTriggered: popup.flushVolume()
             }
 
-            Timer {
-                id: volumeTimer
-                interval: popup.volumeHovered ? 150 : 350
-                onTriggered: popup.volumeShown = popup.volumeHovered && media.app !== null
-            }
-
             ColumnLayout {
                 anchors.fill: parent
                 spacing: 0
@@ -597,52 +582,31 @@ Item {
                     Layout.leftMargin: 16
                     Layout.rightMargin: 16
                     Layout.topMargin: 15
-                    implicitHeight: popup.showLyrics ? 46 : 26
+                    visible: popup.showLyrics
+                    implicitHeight: 46
                     z: 1
 
                     Item {
                         id: panelHeading
-                        x: popup.showLyrics ? sourceButton.width : 0
+                        x: sourceButton.width
                         width: parent.width - sourceButton.width
                         height: parent.height
 
-                        Row {
-                            id: headingBars
-                            visible: !popup.showLyrics
-                            anchors.left: parent.left
-                            anchors.leftMargin: 3
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: 2
-                            Repeater {
-                                model: [7, 15, 10, 5]
-                                Rectangle {
-                                    required property int modelData
-                                    width: 2.5
-                                    height: modelData
-                                    radius: 1.25
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    color: media.settings.popupSecondaryTextColor
-                                }
-                            }
-                        }
-
                         Column {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            anchors.horizontalCenterOffset: (popup.showLyrics ? -1 : 1) * sourceButton.width / 2
+                            anchors.horizontalCenterOffset: -sourceButton.width / 2
                             anchors.verticalCenter: parent.verticalCenter
                             width: parent.width - sourceButton.width - 12
                             spacing: 2
                             Text {
                                 width: parent.width
                                 horizontalAlignment: Text.AlignHCenter
-                                text: popup.showLyrics ? player.title || ColorSchemes.translate("media.unknownTitle")
-                                    : ColorSchemes.translate(player.playing ? "media.nowPlayingHeading" : "media.pausedHeading")
+                                text: player.title || ColorSchemes.translate("media.unknownTitle")
                                 textFormat: Text.PlainText
                                 elide: Text.ElideRight
                                 font.family: media.settings.popupFont.family
-                                font.pixelSize: popup.showLyrics ? 17 : 11
+                                font.pixelSize: 17
                                 font.weight: Font.DemiBold
-                                font.letterSpacing: popup.showLyrics ? 0 : 0.3
                                 color: media.settings.popupTextColor
                             }
                             Text {
@@ -660,63 +624,186 @@ Item {
 
                     Button {
                         id: sourceButton
-                        x: popup.showLyrics ? 0 : parent.width - width
-                        height: popup.showLyrics ? 34 : 26
+                        height: 34
                         width: height
-                        enabled: popup.showLyrics || player.available
                         padding: 0
                         hoverEnabled: true
-                        Accessible.name: popup.showLyrics ? ColorSchemes.translate("media.backToCoverArt") : player.appName
+                        Accessible.name: ColorSchemes.translate("media.backToCoverArt")
                         ToolTip.visible: hovered && Accessible.name !== ""
                         ToolTip.delay: 500
                         ToolTip.text: Accessible.name
                         onClicked: {
-                            if (popup.showLyrics) {
-                                popup.showLyrics = false
-                                lyricsButton.forceActiveFocus(focusReason)
-                                return
-                            }
-                            player.openApp()
-                            popup.close()
+                            popup.showLyrics = false
+                            moreButton.forceActiveFocus(focusReason)
                         }
 
                         background: Rectangle {
-                            radius: popup.showLyrics ? 13 : 10
+                            radius: 13
                             color: sourceButton.hovered || sourceButton.down ? media.settings.popupHoverColor
-                                : popup.showLyrics ? media.settings.tonalColor : "transparent"
+                                : media.settings.tonalColor
                             border.width: sourceButton.visualFocus ? 2 : 0
                             border.color: media.settings.accentColor
                         }
 
                         contentItem: Item {
-                            Image {
-                                id: appIcon
-                                anchors.centerIn: parent
-                                width: 19
-                                height: width
-                                source: popup.visible && !popup.showLyrics ? media.app?.icon ?? "" : ""
-                                sourceSize: Qt.size(32, 32)
-                            }
                             Text {
                                 anchors.centerIn: parent
-                                visible: appIcon.status !== Image.Ready
-                                text: popup.showLyrics ? "\ue5c4" : media.settings.popupIcons.app
+                                text: "\ue5c4"
                                 color: media.settings.accentColor
                                 font.family: media.settings.popupIconFont.family
                                 font.weight: media.settings.popupIconFont.weight
                                 font.variableAxes: media.settings.popupIconFont.variableAxes
-                                font.pixelSize: popup.showLyrics ? 23 : media.settings.appIconSize
+                                font.pixelSize: 23
                             }
                         }
                     }
                 }
-                Item {
-                    Layout.alignment: Qt.AlignHCenter
-                    Layout.topMargin: 26
-                    Layout.preferredWidth: popup.artworkSize
-                    Layout.preferredHeight: Layout.preferredWidth
+                Rectangle {
+                    id: headerCard
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 12
+                    Layout.rightMargin: 12
+                    Layout.topMargin: 12
+                    Layout.preferredHeight: 122
+                    radius: 19
+                    color: media.settings.popupCardColor
                     visible: !popup.showLyrics
-                    layer.enabled: visible
+                    Item {
+                        id: trackInfo
+                        anchors.left: parent.left
+                        anchors.leftMargin: media.settings.imageSize + 30
+                        anchors.right: parent.right
+                        anchors.rightMargin: 13
+                        anchors.verticalCenter: parent.verticalCenter
+                        height: 96
+
+                        Row {
+                            anchors.top: parent.top
+                            height: 28
+                            spacing: 2
+                            Repeater {
+                                model: [7, 13, 9, 5]
+                                Rectangle {
+                                    required property int modelData
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 2.5
+                                    height: player.playing ? modelData : 4
+                                    radius: 1.25
+                                    color: media.settings.accentColor
+                                }
+                            }
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                leftPadding: 4
+                                width: Math.max(0, trackInfo.width - 56)
+                                text: player.appName || ColorSchemes.translate(player.playing ? "media.nowPlayingHeading" : "media.pausedHeading")
+                                textFormat: Text.PlainText
+                                elide: Text.ElideRight
+                                font.family: media.settings.popupFont.family
+                                font.pixelSize: 12
+                                font.weight: Font.DemiBold
+                                color: media.settings.accentColor
+                            }
+                        }
+                        Column {
+                            y: 28 + (68 - height) / 2
+                            width: parent.width
+                            spacing: 1
+                            Text {
+                                id: trackTitle
+                                width: parent.width
+                                text: player.title || ColorSchemes.translate("media.unknownTitle")
+                                textFormat: Text.PlainText
+                                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                                maximumLineCount: 2
+                                elide: Text.ElideRight
+                                color: media.settings.popupTextColor
+                                font: titleSize.advanceWidth <= width ? media.settings.trackTitleFont : compactTitle.font
+                                TextMetrics {
+                                    id: titleSize
+                                    text: trackTitle.text
+                                    font: media.settings.trackTitleFont
+                                }
+                                FontMetrics {
+                                    id: compactTitle
+                                    font.family: media.settings.trackTitleFont.family
+                                    font.weight: Font.DemiBold
+                                    font.pixelSize: 17
+                                }
+                            }
+                            Text {
+                                width: parent.width
+                                text: player.artist || ColorSchemes.translate("media.unknownArtist")
+                                textFormat: Text.PlainText
+                                elide: Text.ElideRight
+                                color: media.settings.popupSecondaryTextColor
+                                font: media.settings.artistFont
+                            }
+                        }
+                    }
+                    PlayerButton {
+                        id: moreButton
+                        anchors.right: parent.right
+                        anchors.rightMargin: 11
+                        y: 11
+                        width: 30
+                        height: 30
+                        groupStart: true
+                        groupEnd: true
+                        glyph: "\ue5d3"
+                        Accessible.name: ColorSchemes.translate("common.actionsFor").arg(player.appName)
+                        onClicked: options.visible ? options.close() : options.open()
+                        Templates.Menu {
+                            id: options
+                            popupType: Popup.Item
+                            closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
+                            x: moreButton.width - width
+                            y: moreButton.height + 4
+                            width: Math.max(152, lyricsButton.contentItem.implicitWidth + 32)
+                            height: lyricsButton.implicitHeight + 2 * padding
+                            padding: 5
+                            contentItem: ListView {
+                                model: options.contentModel
+                                currentIndex: options.currentIndex
+                                interactive: false
+                            }
+                            background: Rectangle {
+                                radius: 16
+                                color: media.settings.popupColor
+                                border.color: media.theme.popup.border
+                            }
+                            Templates.MenuItem {
+                                id: lyricsButton
+                                text: ColorSchemes.translate("media.showLyrics")
+                                implicitHeight: 36
+                                hoverEnabled: true
+                                contentItem: Text {
+                                    text: lyricsButton.text
+                                    font: media.settings.popupFont
+                                    color: media.settings.popupTextColor
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                }
+                                background: Rectangle {
+                                    radius: 12
+                                    color: lyricsButton.highlighted || lyricsButton.hovered ? media.settings.tonalColor : "transparent"
+                                }
+                                onTriggered: {
+                                    popup.showLyrics = true
+                                    sourceButton.forceActiveFocus()
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Item {
+                    parent: headerCard
+                    x: 13
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: media.settings.imageSize
+                    height: width
+                    layer.enabled: popup.visible && visible && GraphicsInfo.api !== GraphicsInfo.Software
                     layer.effect: MultiEffect {
                         maskEnabled: true
                         maskSource: coverMask
@@ -727,6 +814,7 @@ Item {
                     Rectangle {
                         anchors.fill: parent
                         visible: art.status !== Image.Ready
+                        radius: media.settings.imageRadius
                         color: media.settings.tonalColor
 
                         Text {
@@ -754,14 +842,19 @@ Item {
                         anchors.fill: parent
                         radius: media.settings.imageRadius
                         visible: false
-                        layer.enabled: true
+                        layer.enabled: popup.visible && !popup.showLyrics
                     }
 
                     MouseArea {
                         anchors.fill: parent
                         enabled: player.available
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: {
+                        onClicked: mouse => {
+                            if (mouse.button === Qt.RightButton) {
+                                options.open()
+                                return
+                            }
                             player.openApp()
                             popup.close()
                         }
@@ -850,138 +943,9 @@ Item {
                     }
                 }
 
-                Text {
-                    id: trackTitle
-                    Layout.topMargin: 13
-                    Layout.fillWidth: true
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
-                    visible: !popup.showLyrics
-                    horizontalAlignment: Text.AlignHCenter
-                    text: player.available ? player.title || ColorSchemes.translate("media.unknownTitle") : ColorSchemes.translate("media.nothingPlaying")
-                    textFormat: Text.PlainText
-                    wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-                    maximumLineCount: 2
-                    elide: Text.ElideRight
-                    color: media.settings.popupTextColor
-                    font: media.settings.trackTitleFont
-                }
-
-                Text {
-                    Layout.fillWidth: true
-                    Layout.topMargin: 2
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
-                    visible: !popup.showLyrics
-                    horizontalAlignment: Text.AlignHCenter
-                    text: player.available ? player.artist || ColorSchemes.translate("media.unknownArtist") : ""
-                    textFormat: Text.PlainText
-                    elide: Text.ElideRight
-                    color: media.settings.popupSecondaryTextColor
-                    font: media.settings.artistFont
-                }
-
                 Item {
                     visible: !popup.showLyrics
                     Layout.fillHeight: true
-                    Layout.minimumHeight: 6
-                    Layout.preferredHeight: 8
-                }
-
-                Row {
-                    id: actions
-                    readonly property int segmentWidth: player.canRepeat && player.canShuffle ? 52 : 71
-                    Layout.alignment: Qt.AlignHCenter
-                    visible: !popup.showLyrics
-                    spacing: 4
-
-                    PlayerButton {
-                        id: volumeButton
-
-                        utility: true
-                        groupStart: true
-                        enabled: media.app !== null
-                        selected: popup.volumeShown
-                        glyph: media.app?.muted ? "\ue04f" : "\ue050"
-                        Accessible.name: ColorSchemes.translate("common.volume")
-                        Accessible.expanded: popup.volumeShown
-                        Accessible.description: ColorSchemes.translate("media.rightClickToMuteOrUnmute")
-                        onClicked: {
-                            volumeTimer.stop()
-                            popup.volumePinned = !popup.volumePinned
-                            popup.volumeShown = popup.volumePinned
-                        }
-
-                        TapHandler {
-                            acceptedButtons: Qt.RightButton
-                            onTapped: {
-                                if (media.app)
-                                    audio.setAppMuted(media.app.key, !media.app.muted)
-                            }
-                        }
-
-                        WheelHandler {
-                            enabled: volumeButton.enabled
-                            target: null
-                            blocking: true
-                            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                            onWheel: event => popup.adjustVolume(event)
-                        }
-                    }
-
-                    PlayerButton {
-                        utility: true
-                        glyph: player.repeat === "track" ? media.settings.popupIcons.repeatOne : media.settings.popupIcons.repeat
-                        visible: player.canRepeat
-                        active: player.repeat !== "none"
-                        onClicked: player.cycleRepeat()
-                        Accessible.name: player.repeat === "none" ? ColorSchemes.translate("media.repeatOff")
-                        : player.repeat === "track" ? ColorSchemes.translate("media.repeatTrack") : ColorSchemes.translate("media.repeatPlaylist")
-                    }
-                    PlayerButton {
-                        utility: true
-                        glyph: media.settings.popupIcons.shuffle
-                        visible: player.canShuffle
-                        active: player.shuffle
-                        onClicked: player.toggleShuffle()
-                        Accessible.name: player.shuffle ? ColorSchemes.translate("media.shuffleOn") : ColorSchemes.translate("media.shuffle")
-                    }
-                    PlayerButton {
-                        id: lyricsButton
-                        utility: true
-                        groupEnd: true
-                        glyph: "\uec0b"
-                        Accessible.name: ColorSchemes.translate("media.showLyrics")
-                        onClicked: {
-                            volumeTimer.stop()
-                            popup.volumePinned = false
-                            popup.volumeShown = false
-                            popup.showLyrics = true
-                            sourceButton.forceActiveFocus(focusReason)
-                        }
-                    }
-                }
-
-                RowLayout {
-                    visible: !popup.showLyrics
-                    Layout.fillWidth: true
-                    Layout.topMargin: 6
-                    Layout.leftMargin: 18
-                    Layout.rightMargin: 18
-
-                    Text {
-                        text: media.time(player.duration > 0 ? Math.min(timeline.pressed ? timeline.value : player.position, player.duration) : 0)
-                        color: media.settings.popupSecondaryTextColor
-                        font: media.settings.timeFont
-                    }
-                    Item {
-                        Layout.fillWidth: true
-                    }
-                    Text {
-                        text: media.time(player.duration)
-                        color: media.settings.popupSecondaryTextColor
-                        font: media.settings.timeFont
-                    }
                 }
 
                 Slider {
@@ -989,10 +953,9 @@ Item {
                     visible: !popup.showLyrics
                     property real pendingSeek: -1
                     Layout.fillWidth: true
-                    Layout.topMargin: 1
-                    Layout.leftMargin: 12
-                    Layout.rightMargin: 12
-                    implicitHeight: 22
+                    Layout.leftMargin: 14
+                    Layout.rightMargin: 14
+                    implicitHeight: 26
                     padding: 0
                     from: 0
                     to: Math.max(player.duration, 1)
@@ -1015,12 +978,26 @@ Item {
                         id: progressTrack
 
                         readonly property real knobCenter: 6 + (width - 12) * timeline.visualPosition
-                        readonly property bool wavy: player.playing
-                        onWavyChanged: requestPaint()
+                        readonly property bool shown: popup.visible && !popup.showLyrics
+                        property real amplitude: shown && player.playing ? 4.3 : 0
+                        property real phase: 0
+                        Behavior on amplitude {
+                            enabled: progressTrack.shown
+                            NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
+                        }
+                        Timer {
+                            running: progressTrack.shown && player.playing && progressTrack.knobCenter > 13
+                            interval: 33
+                            repeat: true
+                            onTriggered: progressTrack.phase = (progressTrack.phase + 0.6) % 20
+                        }
+                        onPhaseChanged: requestPaint()
+                        onAmplitudeChanged: if (shown) requestPaint()
+                        onShownChanged: if (shown) requestPaint()
                         y: (timeline.height - height) / 2
                         width: timeline.width
-                        height: 14
-                        onKnobCenterChanged: requestPaint()
+                        height: 16
+                        onKnobCenterChanged: if (shown) requestPaint()
                         onWidthChanged: requestPaint()
 
                         onPaint: {
@@ -1040,17 +1017,20 @@ Item {
                                 pen.moveTo(remainingStart, centerY)
                                 pen.lineTo(end, centerY)
                                 pen.stroke()
+                                pen.fillStyle = media.settings.accentColor
+                                pen.beginPath()
+                                pen.arc(end, centerY, 1.8, 0, Math.PI * 2)
+                                pen.fill()
                             }
 
                             if (waveEnd > start) {
                                 pen.strokeStyle = media.settings.accentColor
                                 pen.beginPath()
                                 pen.moveTo(start, centerY)
-                                if (wavy) {
-                                    pen.lineWidth = 3
+                                if (amplitude > 0) {
                                     for (let x = start + 1; x < waveEnd; ++x) {
-                                        const amplitude = Math.min(2.7, (x - start) / 2, (waveEnd - x) / 2)
-                                        pen.lineTo(x, centerY + Math.sin((x - start) * Math.PI / 8) * amplitude)
+                                        const fade = Math.min(1, (x - start) / 8, (waveEnd - x) / 8)
+                                        pen.lineTo(x, centerY + Math.sin((x - start - phase) * Math.PI / 10) * amplitude * fade)
                                     }
                                 }
                                 pen.lineTo(waveEnd, centerY)
@@ -1068,7 +1048,7 @@ Item {
                         x: timeline.visualPosition * (timeline.width - 12)
                         y: (timeline.height - height) / 2
                         width: 12
-                        height: 19
+                        height: 23
 
                         Rectangle {
                             anchors.centerIn: parent
@@ -1088,15 +1068,48 @@ Item {
                     when: !timeline.pressed
                 }
 
+                RowLayout {
+                    visible: !popup.showLyrics
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 18
+                    Layout.rightMargin: 18
+                    Text {
+                        text: popup.visible ? media.time(player.duration > 0 ? Math.min(timeline.value, player.duration) : 0) : ""
+                        color: media.settings.popupSecondaryTextColor
+                        font: media.settings.timeFont
+                    }
+                    Item { Layout.fillWidth: true }
+                    Text {
+                        text: media.time(player.duration)
+                        color: media.settings.popupSecondaryTextColor
+                        font: media.settings.timeFont
+                    }
+                }
+
                 Row {
+                    id: actions
                     visible: !popup.showLyrics
                     Layout.alignment: Qt.AlignHCenter
-                    Layout.topMargin: 11
-                    Layout.bottomMargin: 22
-                    spacing: 25
+                    Layout.topMargin: 10
+                    Layout.bottomMargin: 61
+                    spacing: 4
+                    readonly property int sideWidth: player.canShuffle || player.canRepeat ? 112 : 74
 
                     PlayerButton {
                         anchors.verticalCenter: parent.verticalCenter
+                        utility: true
+                        groupStart: true
+                        glyph: media.settings.popupIcons.shuffle
+                        visible: player.canShuffle
+                        active: player.shuffle
+                        onClicked: player.toggleShuffle()
+                        Accessible.name: player.shuffle ? ColorSchemes.translate("media.shuffleOn") : ColorSchemes.translate("media.shuffle")
+                    }
+
+                    PlayerButton {
+                        anchors.verticalCenter: parent.verticalCenter
+                        groupStart: !player.canShuffle
+                        width: player.canShuffle ? 58 : actions.sideWidth
                         glyph: media.settings.popupIcons.previous
                         enabled: player.canPrevious
                         onClicked: player.previous()
@@ -1112,22 +1125,38 @@ Item {
                     }
                     PlayerButton {
                         anchors.verticalCenter: parent.verticalCenter
+                        groupEnd: !player.canRepeat
+                        width: player.canRepeat ? 58 : actions.sideWidth
                         glyph: media.settings.popupIcons.next
                         enabled: player.canNext
                         onClicked: player.next()
                         Accessible.name: ColorSchemes.translate("media.next")
+                    }
+                    PlayerButton {
+                        anchors.verticalCenter: parent.verticalCenter
+                        groupEnd: true
+                        utility: true
+                        glyph: player.repeat === "track" ? media.settings.popupIcons.repeatOne : media.settings.popupIcons.repeat
+                        visible: player.canRepeat
+                        active: player.repeat !== "none"
+                        onClicked: player.cycleRepeat()
+                        Accessible.name: player.repeat === "none" ? ColorSchemes.translate("media.repeatOff")
+                            : player.repeat === "track" ? ColorSchemes.translate("media.repeatTrack") : ColorSchemes.translate("media.repeatPlaylist")
                     }
                 }
             }
 
             Rectangle {
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: actions.y - height - 3
-                width: Math.min(204, parent.width - 32)
-                height: 32
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 13
+                width: parent.width - 28
+                height: 34
                 radius: height / 2
                 color: media.settings.popupCardColor
-                visible: !popup.showLyrics && popup.volumeShown && media.app !== null
+                visible: !popup.showLyrics
+                enabled: media.app !== null
+                opacity: enabled ? 1 : 0.5
 
                 HoverHandler { id: volumeBoxHover }
 
@@ -1140,10 +1169,26 @@ Item {
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: 10
+                    anchors.leftMargin: 4
                     anchors.rightMargin: 12
                     spacing: 6
 
+                    PlayerButton {
+                        id: volumeButton
+                        Layout.preferredWidth: 32
+                        Layout.preferredHeight: 32
+                        utility: true
+                        groupStart: true
+                        groupEnd: true
+                        glyph: media.app?.muted ? "\ue04f" : "\ue050"
+                        Accessible.name: ColorSchemes.translate("common.volume")
+                        Accessible.description: ColorSchemes.translate("media.rightClickToMuteOrUnmute")
+                        onClicked: if (media.app) audio.setAppMuted(media.app.key, !media.app.muted)
+                        TapHandler {
+                            acceptedButtons: Qt.RightButton
+                            onTapped: volumeButton.click()
+                        }
+                    }
                     Slider {
                         id: volumeSlider
 
@@ -1159,7 +1204,7 @@ Item {
                             x: 3
                             y: (volumeSlider.height - height) / 2
                             width: volumeSlider.width - 6
-                            height: 4
+                            height: 6
                             radius: height / 2
                             color: media.settings.progressTrackColor
                             Rectangle {
@@ -1178,7 +1223,7 @@ Item {
                         handle: Rectangle {
                             x: volumeSlider.visualPosition * (volumeSlider.width - width)
                             y: (volumeSlider.height - height) / 2
-                            width: 6
+                            width: 4
                             height: 14
                             radius: width / 2
                             color: media.settings.accentColor
@@ -1200,7 +1245,7 @@ Item {
                     Text {
                         Layout.preferredWidth: Math.max(volumeLabelWidth.advanceWidth, implicitWidth)
                         horizontalAlignment: Text.AlignRight
-                        text: media.app?.muted ? ColorSchemes.translate("common.muted") : ColorSchemes.translate("format.percent").arg(Math.round(volumeSlider.value))
+                        text: !media.app ? "—" : media.app.muted ? ColorSchemes.translate("common.muted") : ColorSchemes.translate("format.percent").arg(Math.round(volumeSlider.value))
                         color: media.settings.accentColor
                         font: media.settings.timeFont
 

@@ -6,7 +6,7 @@ ScrollBar {
 
     required property color ink
 
-    policy: ScrollBar.AsNeeded
+    policy: ScrollBar.AlwaysOff
     padding: 2
     implicitWidth: 10
     minimumSize: 0.08

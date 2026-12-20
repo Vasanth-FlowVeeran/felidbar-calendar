@@ -9,7 +9,6 @@ import Yasb.Bar
 import Yasb.Common
 import Yasb.Themes
 import "../components"
-import "../integrations"
 import "../themes/ColorSchemes"
 
 // A separate window keeps the menu above the bar and allows it to open at the click.
@@ -45,7 +44,7 @@ PopupWindow {
     }
 
     function releaseIfDone() {
-        if (!visible && !komorebiStop.running && !komorebiStart.running && !explorer.running)
+        if (!visible && !explorer.running)
             destroy()
     }
 
@@ -78,20 +77,6 @@ PopupWindow {
         id: adminTerminal
         command: ["powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden",
             "-Command", "Start-Process -FilePath wt.exe -ArgumentList '-w new' -Verb RunAs"]
-    }
-
-    KomorebiCommand {
-        id: komorebiStop
-        args: ["stop"]
-        onFinished: barMenu.releaseIfDone()
-        onFailed: barMenu.releaseIfDone()
-    }
-
-    KomorebiCommand {
-        id: komorebiStart
-        args: ["start"]
-        onFinished: barMenu.releaseIfDone()
-        onFailed: barMenu.releaseIfDone()
     }
 
     Process {
@@ -225,7 +210,7 @@ PopupWindow {
             contentHeight: barMenu.confirming ? confirmation.implicitHeight : actions.implicitHeight
             boundsBehavior: Flickable.StopAtBounds
             clip: true
-            ScrollBar.vertical: ScrollBar {}
+            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOff }
             Keys.onEscapePressed: {
                 if (barMenu.confirming && !explorer.running)
                     barMenu.dismissConfirmation()
@@ -285,24 +270,6 @@ PopupWindow {
                     text: ColorSchemes.translate("barMenu.takeScreenshot")
                     onClicked: {
                         barMenu.bar.context.screenshot()
-                        barMenu.close()
-                    }
-                }
-
-                SectionLabel { text: ColorSchemes.translate("barMenu.komorebi"); separated: true }
-                ActionButton {
-                    glyph: "\ue037"
-                    text: ColorSchemes.translate("barMenu.startKomorebi")
-                    onClicked: {
-                        komorebiStart.run()
-                        barMenu.close()
-                    }
-                }
-                ActionButton {
-                    glyph: "\ue047"
-                    text: ColorSchemes.translate("barMenu.stopKomorebi")
-                    onClicked: {
-                        komorebiStop.run()
                         barMenu.close()
                     }
                 }

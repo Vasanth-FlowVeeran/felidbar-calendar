@@ -7,9 +7,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Yasb
 import Yasb.Bar as Bars
-import Yasb.Common
 import Yasb.Themes
-import "Holidays.js" as Holidays
 import "MoonPhase.js" as MoonPhase
 import "../../components"
 import "../../themes/ColorSchemes"
@@ -40,8 +38,6 @@ Label {
         property color popupSecondaryColor: theme.colors.textSecondary
         property color popupCardColor: theme.colors.card
         property color holidayColor: theme.colors.warning
-        // Set to BR for Brazilian national holidays.
-        property string holidayRegion: ""
         property color currentDayColor: theme.colors.success
         property color reminderColor: theme.colors.critical
         property real popupRadius: 28
@@ -58,10 +54,6 @@ Label {
         popupTitleFont.family: theme.popup.font.family
         popupTitleFont.pixelSize: 18
         popupTitleFont.weight: Font.DemiBold
-        property font hourFont
-        hourFont.family: theme.popup.font.family
-        hourFont.pixelSize: 42
-        hourFont.weight: Font.DemiBold
     }
 
     required property Bars.BarBase bar
@@ -81,6 +73,12 @@ Label {
     readonly property int dividerInset: showWeatherDivider ? 7 : 0
 
     readonly property ReminderStore reminderStore: ReminderStore {}
+    readonly property HolidayStore holidays: HolidayStore {
+        year: calendar.visible ? calendar.year : calendarTip.today.getFullYear()
+        active: calendar.visible || calendarTip.visible
+        panelOpen: calendar.visible
+        onEnabledChanged: if (!enabled) calendar.holidaysExpanded = false
+    }
 
     readonly property Theme theme: bar.theme
     function filledText(fill: color): color {
@@ -153,7 +151,6 @@ Label {
         calendar.refreshNow()
         calendar.showToday()
         reminderStore.load()
-        calendar.remindersExpanded = false
         calendar.holidaysExpanded = false
         calendar.daysActive = true
         calendarScroll.contentY = 0
@@ -296,7 +293,7 @@ Label {
 
         property date today: new Date()
         property var nextReminder: null
-        readonly property var holiday: Holidays.onDate(today, clock.settings.holidayRegion)
+        readonly property var holiday: holidays.onDate(today)
         readonly property string moonPhase: MoonPhase.forDate(today)
         readonly property string alternateZone: clock.settings.timeZones.find(zone => zone !== "" && zone !== clock.timeZone) ?? ""
 
@@ -386,7 +383,7 @@ Label {
                 visible: !!calendarTip.holiday
                 glyph: "\ue153"
                 tone: clock.settings.holidayColor
-                text: calendarTip.holiday ? ColorSchemes.translate(calendarTip.holiday.nameKey) : ""
+                text: calendarTip.holiday ? holidays.name(calendarTip.holiday) : ""
             }
 
             PopupText {
@@ -524,16 +521,24 @@ Label {
     component ReminderField: TextField {
         id: field
 
+        required property string caption
         Layout.fillWidth: true
-        implicitHeight: 34
+        implicitHeight: 50
         leftPadding: 10
         rightPadding: 10
-        topPadding: 0
+        topPadding: 16
         bottomPadding: 0
         font: clock.settings.popupFont
         color: clock.settings.popupTextColor
         placeholderTextColor: clock.settings.popupSecondaryColor
         selectByMouse: true
+        PopupText {
+            x: 10
+            y: 5
+            text: field.caption
+            font.pixelSize: 11
+            color: field.activeFocus ? clock.settings.accentColor : clock.settings.popupSecondaryColor
+        }
         background: Rectangle {
             radius: 12
             color: clock.settings.popupColor
@@ -580,7 +585,7 @@ Label {
         property int month: today.getMonth()
         property int year: today.getFullYear()
         property bool holidaysExpanded: false
-        property bool remindersExpanded: false
+        readonly property bool remindersExpanded: !holidaysExpanded
         property bool editingReminder: false
         property var pendingRemoval: null
         property string editingId: ""
@@ -590,8 +595,8 @@ Label {
         readonly property int monthDays: new Date(year, month + 1, 0, 12).getDate()
         readonly property int weekCount: Math.ceil((leadingDays + monthDays) / 7)
         property bool daysActive: false
-        readonly property var monthHolidays: Holidays.forMonth(year, month, clock.settings.holidayRegion)
-        readonly property var selectedHoliday: Holidays.onDate(selected, clock.settings.holidayRegion)
+        readonly property var monthHolidays: holidays.entries.filter(item => item.month === month)
+        readonly property var selectedHoliday: holidays.onDate(selected)
         readonly property string selectedMoonPhase: MoonPhase.forDate(selected)
         readonly property var reminders: clock.reminderStore.forDate(clock.reminderStore.dateKey(selected))
         readonly property date reminderDate: Date.fromLocaleDateString(Qt.locale("C"), dateField.text, "dd/MM/yyyy")
@@ -638,6 +643,7 @@ Label {
                 clock.placePopup()
                 open()
             }
+            holidaysExpanded = false
             editingId = entry?.id ?? ""
             titleField.text = entry?.title ?? ""
             dateField.text = Qt.formatDate(entry ? clock.reminderStore.readDate(entry.date) : selected, "dd/MM/yyyy")
@@ -695,8 +701,6 @@ Label {
             selected = localDate
             month = selected.getMonth()
             year = selected.getFullYear()
-            if (reminders.length > 0 && !holidaysExpanded)
-                remindersExpanded = true
         }
 
         function showToday() {
@@ -799,58 +803,55 @@ Label {
                     width: calendarScroll.width - 24
                     spacing: 8
 
-                    Rectangle {
-                        id: clockCard
-
+                    RowLayout {
                         Layout.fillWidth: true
-                        implicitHeight: clockFace.implicitHeight + 20
-                        radius: 22
-                        color: clock.settings.popupCardColor
-
-                        RowLayout {
-                            id: clockFace
-                            anchors.fill: parent
-                            anchors.margins: 10
-                            anchors.leftMargin: 16
-                            anchors.rightMargin: 14
-                            spacing: 12
-
+                        spacing: 10
+                        Rectangle {
+                            implicitWidth: 38
+                            implicitHeight: 38
+                            radius: 13
+                            color: Qt.tint(clock.settings.popupColor, Qt.alpha(clock.settings.accentColor, 0.15))
+                            Text {
+                                anchors.centerIn: parent
+                                text: "\ue935"
+                                font.family: clock.theme.popup.iconFont.family
+                                font.pixelSize: 22
+                                color: clock.surfaceText(clock.settings.accentColor, parent.color)
+                                Accessible.ignored: true
+                            }
+                        }
+                        Item {
+                            id: clockCard
+                            Layout.fillWidth: true
+                            implicitHeight: heading.implicitHeight + subheading.implicitHeight
                             PopupText {
-                                text: calendar.currentTime
-                                font: clock.settings.hourFont
-                                // The Material theme provides the optional contrast adjustment.
-                                color: (clock.theme as Themes.FelidbarTheme)?.adjustContrast(clock.settings.currentTimeColor, clockCard.color,
-                                    clock.settings.popupTextColor) ?? clock.settings.currentTimeColor
+                                id: heading
+                                text: ColorSchemes.translate("calendar.calendar")
+                                font: clock.settings.popupTitleFont
                             }
-
-                            Rectangle {
-                                Layout.preferredWidth: 1
-                                Layout.preferredHeight: 38
-                                color: clock.theme.colors.divider
-                            }
-
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: 2
-
+                            RowLayout {
+                                id: subheading
+                                anchors.top: heading.bottom
+                                width: parent.width
                                 PopupText {
-                                    text: ColorSchemes.translate("common.now")
-                                    color: clock.settings.popupSecondaryColor
-                                    font: clock.settings.popupSmallFont
+                                    text: calendar.currentTime
+                                    color: clock.surfaceText(clock.settings.currentTimeColor, clock.settings.popupColor)
+                                    font.weight: Font.DemiBold
                                 }
                                 PopupText {
                                     Layout.fillWidth: true
-                                    text: calendar.locale.toString(calendar.today, "dddd")
-                                    font: clock.settings.popupTitleFont
+                                    text: "·  " + calendar.locale.toString(calendar.today, ColorSchemes.translate("calendar.shortToday"))
+                                    font: clock.settings.popupSmallFont
+                                    color: clock.settings.popupSecondaryColor
                                     elide: Text.ElideRight
                                 }
-                                PopupText {
-                                    Layout.fillWidth: true
-                                    text: calendar.locale.toString(calendar.today, ColorSchemes.translate("calendar.fullDateFormat"))
-                                    color: clock.settings.popupSecondaryColor
-                                    wrapMode: Text.WordWrap
-                                }
                             }
+                        }
+                        CalendarButton {
+                            implicitWidth: 68
+                            text: ColorSchemes.translate("common.today")
+                            Accessible.name: ColorSchemes.translate("calendar.backToToday")
+                            onClicked: calendar.showToday()
                         }
                     }
 
@@ -870,36 +871,6 @@ Label {
                                 Layout.fillWidth: true
                                 spacing: 4
 
-                                Rectangle {
-                                    Layout.preferredWidth: 28
-                                    Layout.preferredHeight: 28
-                                    radius: 9
-                                    color: clock.theme.colors.controlHover
-
-                                    Text {
-                                        anchors.centerIn: parent
-                                        text: "\ue935"
-                                        font.family: clock.theme.popup.iconFont.family
-                                        font.pixelSize: 17
-                                        color: clock.settings.popupTextColor
-                                        Accessible.ignored: true
-                                    }
-                                }
-
-                                PopupText {
-                                    Layout.fillWidth: true
-                                    Layout.minimumWidth: 0
-                                    text: ColorSchemes.translate("calendar.monthYear").arg(calendar.locale.standaloneMonthName(calendar.month)).arg(calendar.year)
-                                    font: clock.settings.popupTitleFont
-                                    wrapMode: Text.Wrap
-                                }
-                                CalendarButton {
-                                    text: ColorSchemes.translate("common.today")
-                                    filled: true
-                                    tone: clock.settings.currentDayColor
-                                    Accessible.name: ColorSchemes.translate("calendar.backToToday")
-                                    onClicked: calendar.showToday()
-                                }
                                 CalendarButton {
                                     text: "\ue5cb"
                                     leftPadding: 7
@@ -908,6 +879,14 @@ Label {
                                     font.pixelSize: 20
                                     Accessible.name: ColorSchemes.translate("common.previousMonth")
                                     onClicked: calendar.showMonth(-1)
+                                }
+                                PopupText {
+                                    Layout.fillWidth: true
+                                    horizontalAlignment: Text.AlignHCenter
+                                    readonly property string monthName: calendar.locale.standaloneMonthName(calendar.month)
+                                    text: ColorSchemes.translate("calendar.monthYear").arg(monthName.charAt(0).toUpperCase() + monthName.slice(1)).arg(calendar.year)
+                                    font.pixelSize: 15
+                                    font.weight: Font.DemiBold
                                 }
                                 CalendarButton {
                                     text: "\ue5cc"
@@ -929,20 +908,12 @@ Label {
 
                                 delegate: PopupText {
                                     required property string shortName
-                                    text: shortName
-                                    color: clock.settings.popupTextColor
+                                    text: shortName.charAt(0).toUpperCase() + shortName.slice(1).replace(/\.$/, "")
+                                    color: clock.settings.popupSecondaryColor
                                     font: clock.settings.popupSmallFont
                                     horizontalAlignment: Text.AlignHCenter
                                     verticalAlignment: Text.AlignVCenter
 
-                                    Rectangle {
-                                        anchors.centerIn: parent
-                                        width: parent.width - 4
-                                        height: 18
-                                        radius: height / 2
-                                        z: -1
-                                        color: clock.theme.colors.controlHover
-                                    }
                                 }
                             }
 
@@ -970,16 +941,16 @@ Label {
                                     readonly property bool inMonth: date.getMonth() === calendar.month
                                     readonly property bool today: calendar.isToday(date)
                                     readonly property bool selectedDay: date.getTime() === calendar.selected.getTime()
-                                    readonly property var holiday: inMonth ? Holidays.onDate(date, clock.settings.holidayRegion) : null
+                                    readonly property var holiday: inMonth ? holidays.onDate(date) : null
                                     readonly property bool hasReminder: inMonth
                                         && (clock.reminderStore.pendingDays[clock.reminderStore.dateKey(date)] ?? false)
-                                    readonly property color selectionTone: today
+                                    readonly property color selectionTone: holiday ? clock.settings.holidayColor : today
                                         ? clock.settings.currentDayColor : clock.settings.accentColor
                                     readonly property color selectionInk: clock.filledText(selectionTone)
 
                                     Layout.fillWidth: true
                                     Layout.minimumWidth: 0
-                                    implicitHeight: 28
+                                    implicitHeight: 32
                                     text: date.getDate()
                                     font: clock.settings.popupFont
                                     leftPadding: 0
@@ -987,16 +958,19 @@ Label {
                                     topPadding: 0
                                     bottomPadding: 0
                                     Accessible.name: calendar.locale.toString(date, ColorSchemes.translate("calendar.weekdayDateFormat"))
-                                        + (today ? ColorSchemes.translate("calendar.todaySuffix") : "") + (holiday ? `, ${ColorSchemes.translate(holiday.nameKey)}` : "")
+                                        + (today ? ColorSchemes.translate("calendar.todaySuffix") : "") + (holiday ? `, ${holidays.name(holiday)}` : "")
                                         + (hasReminder ? ColorSchemes.translate("calendar.remindersSuffix") : "")
                                     Accessible.selected: selectedDay
-                                    onClicked: calendar.selectDate(date)
+                                    onClicked: {
+                                        calendar.holidaysExpanded = false
+                                        calendar.selectDate(date)
+                                    }
                                     HoverHandler { cursorShape: Qt.PointingHandCursor }
 
                                     contentItem: PopupText {
                                         text: day.text
                                         color: day.selectedDay ? day.selectionInk
-                                            : day.holiday ? clock.settings.holidayColor : clock.settings.popupTextColor
+                                            : day.holiday ? clock.surfaceText(clock.settings.holidayColor, clock.settings.popupCardColor) : clock.settings.popupTextColor
                                         opacity: day.inMonth ? 1 : 0.40
                                         horizontalAlignment: Text.AlignHCenter
                                         verticalAlignment: Text.AlignVCenter
@@ -1005,9 +979,9 @@ Label {
                                     background: Item {
                                         Rectangle {
                                             anchors.centerIn: parent
-                                            width: Math.min(parent.width, day.selectedDay ? 38 : 30)
+                                            width: Math.min(parent.width, day.selectedDay ? 34 : 32)
                                             height: parent.height
-                                            radius: day.down ? 8 : height / 2
+                                            radius: day.down ? 8 : day.selectedDay ? 11 : height / 2
                                             color: day.selectedDay ? day.selectionTone
                                                 : day.down ? clock.theme.colors.controlPressed
                                                 : day.hovered ? clock.theme.colors.controlHover : "transparent"
@@ -1043,176 +1017,57 @@ Label {
                         }
                     }
 
-                    Rectangle {
-                        id: selectedCard
-
-                        Layout.fillWidth: true
-                        implicitHeight: dateDetails.implicitHeight + 16
-                        radius: 16
-                        color: calendar.selectedHoliday
-                            ? Qt.tint(clock.settings.popupColor, Qt.alpha(clock.settings.holidayColor, 0.14))
-                            : clock.settings.popupCardColor
-
-                        RowLayout {
-                            id: dateDetails
-                            anchors.fill: parent
-                            anchors.margins: 8
-                            anchors.leftMargin: 12
-                            anchors.rightMargin: 12
-                            spacing: 9
-
-                            Rectangle {
-                                Layout.preferredWidth: 32
-                                Layout.preferredHeight: 32
-                                radius: 10
-                                color: clock.theme.colors.controlHover
-
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: calendar.selectedHoliday ? "\ue153" : "\ue935"
-                                    font.family: clock.theme.popup.iconFont.family
-                                    font.pixelSize: 18
-                                    color: clock.settings.popupTextColor
-                                    Accessible.ignored: true
-                                }
-                            }
-
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                Layout.minimumWidth: 0
-                                spacing: 2
-
-                                PopupText {
-                                    Layout.fillWidth: true
-                                    text: calendar.locale.toString(calendar.selected, ColorSchemes.translate("calendar.weekdayDateFormat"))
-                                    font.weight: Font.DemiBold
-                                    wrapMode: Text.Wrap
-                                }
-                                PopupText {
-                                    Layout.fillWidth: true
-                                    text: calendar.selectedHoliday
-                                        ? `${ColorSchemes.translate(calendar.selectedHoliday.nameKey)} · ${ColorSchemes.translate(calendar.selectedHoliday.scopeKey)}`
-                                        : ColorSchemes.translate("calendar.noHolidayOnThisDate")
-                                    color: calendar.selectedHoliday
-                                        ? clock.surfaceText(clock.settings.holidayColor, selectedCard.color)
-                                        : clock.settings.popupSecondaryColor
-                                    font: clock.settings.popupSmallFont
-                                    wrapMode: Text.Wrap
-                                }
-                            }
-                        }
-                    }
-
-                    Rectangle {
-                        Layout.fillWidth: true
-                        implicitHeight: moonDetails.implicitHeight + 12
-                        radius: 16
-                        color: clock.settings.popupCardColor
-
-                        RowLayout {
-                            id: moonDetails
-                            anchors.fill: parent
-                            anchors.leftMargin: 12
-                            anchors.rightMargin: 12
-                            spacing: 9
-
-                            Rectangle {
-                                Layout.preferredWidth: 32
-                                Layout.preferredHeight: 32
-                                radius: 10
-                                color: clock.theme.colors.controlHover
-
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: "\ue51c"
-                                    font.family: clock.theme.popup.iconFont.family
-                                    font.pixelSize: 18
-                                    color: clock.settings.popupTextColor
-                                    Accessible.ignored: true
-                                }
-                            }
-
-                            PopupText {
-                                Layout.fillWidth: true
-                                text: ColorSchemes.translate("calendar.moonPhase")
-                                color: clock.settings.popupSecondaryColor
-                                wrapMode: Text.Wrap
-                            }
-
-                            PopupText {
-                                text: ColorSchemes.translate("calendar.moon." + calendar.selectedMoonPhase)
-                                font.weight: Font.DemiBold
-                            }
-                        }
-                    }
-
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 6
-                        uniformCellSizes: true
-
-                        CalendarButton {
-                            Layout.fillWidth: true
-                            tone: clock.settings.reminderColor
-                            text: ColorSchemes.translate("calendar.reminders").arg(calendar.reminders.length)
-                            leadingGlyph: "\ue7f5"
-                            trailingGlyph: calendar.remindersExpanded ? "\ue5ce" : "\ue5cf"
-                            font: clock.settings.popupSmallFont
-                            Accessible.expanded: calendar.remindersExpanded
-                            enabled: !calendar.editingReminder
-                            onClicked: {
-                                calendar.remindersExpanded = !calendar.remindersExpanded
-                                if (calendar.remindersExpanded) {
-                                    calendar.holidaysExpanded = false
-                                    Qt.callLater(calendar.showLowerContent)
-                                }
-                            }
-                        }
-                        CalendarButton {
-                            Layout.fillWidth: true
-                            tone: clock.settings.holidayColor
-                            visible: clock.settings.holidayRegion !== ""
-                            text: ColorSchemes.translate("calendar.holidaysThisMonth").arg(calendar.monthHolidays.length)
-                            leadingGlyph: "\ue153"
-                            trailingGlyph: calendar.holidaysExpanded ? "\ue5ce" : "\ue5cf"
-                            font: clock.settings.popupSmallFont
-                            Accessible.expanded: calendar.holidaysExpanded
-                            enabled: !calendar.editingReminder
-                            Accessible.name: calendar.holidaysExpanded
-                                ? ColorSchemes.translate("calendar.hideThisMonthsHolidays") : ColorSchemes.translate("calendar.showThisMonthsHolidays")
-                            onClicked: {
-                                calendar.holidaysExpanded = !calendar.holidaysExpanded
-                                if (calendar.holidaysExpanded) {
-                                    calendar.remindersExpanded = false
-                                    Qt.callLater(calendar.showLowerContent)
-                                }
-                            }
-                        }
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        visible: !calendar.holidaysExpanded && !calendar.editingReminder
-
+                        visible: !calendar.editingReminder
                         PopupText {
                             Layout.fillWidth: true
-                            text: calendar.reminders.length === 0 ? ColorSchemes.translate("calendar.noRemindersOnThisDay")
-                                : ColorSchemes.translate("calendar.remindersForThisDay")
-                            color: clock.settings.popupSecondaryColor
-                            font: clock.settings.popupSmallFont
+                            readonly property string dateText: calendar.locale.toString(calendar.selected, ColorSchemes.translate("calendar.weekdayDateFormat"))
+                            text: calendar.holidaysExpanded ? ColorSchemes.translate("calendar.holidayList")
+                                : dateText.charAt(0).toUpperCase() + dateText.slice(1)
+                            font.pixelSize: 15
+                            font.weight: Font.DemiBold
                             wrapMode: Text.Wrap
                         }
-                        CalendarButton {
-                            text: ColorSchemes.translate("calendar.reminder")
-                            leadingGlyph: "\ue145"
-                            Accessible.name: ColorSchemes.translate("calendar.addReminder")
-                            tone: clock.settings.reminderColor
-                            enabled: clock.reminderStore.readable
-                            onClicked: {
-                                calendar.remindersExpanded = true
-                                calendar.openReminder(null)
-                            }
+                        PopupText {
+                            Layout.maximumWidth: 128
+                            visible: calendar.holidaysExpanded || calendar.reminders.length > 0
+                            text: calendar.holidaysExpanded ? holidays.region.label : calendar.reminders.length === 1
+                                ? ColorSchemes.translate("calendar.oneReminder") : ColorSchemes.translate("calendar.reminderCount").arg(calendar.reminders.length)
+                            font: clock.settings.popupSmallFont
+                            color: clock.settings.popupSecondaryColor
+                            elide: Text.ElideRight
                         }
+                    }
+                    RowLayout {
+                        visible: calendar.remindersExpanded && !calendar.editingReminder
+                        Layout.fillWidth: true
+                        Text {
+                            text: "\ue51c"
+                            font.family: clock.theme.popup.iconFont.family
+                            font.pixelSize: 15
+                            color: clock.settings.accentColor
+                        }
+                        PopupText {
+                            text: ColorSchemes.translate("calendar.moon." + calendar.selectedMoonPhase)
+                            font: clock.settings.popupSmallFont
+                            color: clock.settings.popupSecondaryColor
+                        }
+                        PopupText {
+                            Layout.fillWidth: true
+                            visible: !!calendar.selectedHoliday
+                            text: holidays.name(calendar.selectedHoliday)
+                            color: clock.surfaceText(clock.settings.holidayColor, clock.settings.popupColor)
+                            wrapMode: Text.Wrap
+                            horizontalAlignment: Text.AlignRight
+                        }
+                    }
+                    PopupText {
+                        visible: calendar.remindersExpanded && !calendar.editingReminder && !calendar.reminders.length && !clock.reminderStore.error
+                        text: ColorSchemes.translate("calendar.noRemindersOnThisDay")
+                        color: clock.settings.popupSecondaryColor
+                        Layout.topMargin: 6
+                        Layout.bottomMargin: 6
                     }
 
                     ListView {
@@ -1244,9 +1099,16 @@ Label {
 
                                 contentItem: RowLayout {
                                     spacing: 8
-                                    PopupText {
-                                        text: reminderRow.modelData.time
-                                        color: clock.settings.reminderColor
+                                    Rectangle {
+                                        implicitWidth: 54
+                                        implicitHeight: 24
+                                        radius: 9
+                                        color: Qt.alpha(clock.settings.accentColor, 0.16)
+                                        PopupText {
+                                            anchors.centerIn: parent
+                                            text: reminderRow.modelData.time
+                                            font.weight: Font.DemiBold
+                                        }
                                     }
                                     PopupText {
                                         Layout.fillWidth: true
@@ -1323,8 +1185,8 @@ Label {
                             }
                             ReminderField {
                                 id: titleField
-                                placeholderText: ColorSchemes.translate("common.title")
-                                Accessible.name: placeholderText
+                                caption: ColorSchemes.translate("common.title")
+                                Accessible.name: caption
                                 maximumLength: 160
                                 onAccepted: calendar.saveReminder()
                             }
@@ -1332,6 +1194,7 @@ Label {
                                 Layout.fillWidth: true
                                 ReminderField {
                                     id: dateField
+                                    caption: ColorSchemes.translate("calendar.dateLabel")
                                     placeholderText: ColorSchemes.translate("calendar.ddMmYyyy")
                                     Accessible.name: ColorSchemes.translate("calendar.reminderDateDayMonthAndYear")
                                     maximumLength: 10
@@ -1339,6 +1202,7 @@ Label {
                                 }
                                 ReminderField {
                                     id: timeField
+                                    caption: ColorSchemes.translate("calendar.timeLabel")
                                     placeholderText: ColorSchemes.translate("format.hourMinutePlaceholder")
                                     Accessible.name: ColorSchemes.translate("calendar.reminderTime")
                                     maximumLength: 5
@@ -1349,12 +1213,15 @@ Label {
                                 Layout.fillWidth: true
                                 spacing: 4
 
-                                Item { Layout.fillWidth: true }
                                 CalendarButton {
+                                    Layout.fillWidth: true
+                                    leadingGlyph: "\ue5cd"
                                     text: ColorSchemes.translate("common.cancel")
                                     onClicked: calendar.closeReminderEditor()
                                 }
                                 CalendarButton {
+                                    Layout.fillWidth: true
+                                    leadingGlyph: "\ue5ca"
                                     text: ColorSchemes.translate("common.save")
                                     tone: clock.settings.currentDayColor
                                     filled: true
@@ -1374,15 +1241,11 @@ Label {
                     }
 
                     PopupText {
-                        visible: calendar.holidaysExpanded
-                        text: ColorSchemes.translate("calendar.brazilHolidays")
-                        color: clock.settings.popupSecondaryColor
-                        font: clock.settings.popupSmallFont
-                    }
-
-                    PopupText {
                         visible: calendar.holidaysExpanded && calendar.monthHolidays.length === 0
-                        text: ColorSchemes.translate("calendar.noHolidaysThisMonth")
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: ColorSchemes.translate(holidays.unavailable ? "calendar.holidaysUnavailable"
+                            : holidays.request ? "calendar.loadingHolidays" : "calendar.noHolidaysThisMonth")
                         color: clock.settings.popupSecondaryColor
                         font: clock.settings.popupSmallFont
                     }
@@ -1394,9 +1257,10 @@ Label {
                             id: holidayRow
                             required property var modelData
                             Layout.fillWidth: true
+                            implicitHeight: Math.max(34, implicitContentHeight + 10)
                             tone: clock.settings.holidayColor
                             Accessible.name: ColorSchemes.translate("calendar.day")
-                                .arg(modelData.day).arg(ColorSchemes.translate(modelData.nameKey)).arg(ColorSchemes.translate(modelData.scopeKey))
+                                .arg(modelData.day).arg(holidays.name(modelData)).arg(ColorSchemes.translate(modelData.scopeKey))
                             contentItem: RowLayout {
                                 spacing: 8
 
@@ -1404,11 +1268,13 @@ Label {
                                     Layout.preferredWidth: 24
                                     horizontalAlignment: Text.AlignHCenter
                                     text: holidayRow.modelData.day
-                                    color: holidayRow.tone
+                                    color: holidayRow.ink
                                 }
                                 PopupText {
                                     Layout.fillWidth: true
-                                    text: ColorSchemes.translate(holidayRow.modelData.nameKey)
+                                    text: holidays.name(holidayRow.modelData)
+                                    wrapMode: Text.Wrap
+                                    maximumLineCount: 3
                                     elide: Text.ElideRight
                                 }
                                 PopupText {
@@ -1417,8 +1283,39 @@ Label {
                                     font: clock.settings.popupSmallFont
                                 }
                             }
-                            onClicked: calendar.selectDate(
-                                new Date(calendar.year, modelData.month, modelData.day, 12))
+                            onClicked: {
+                                calendar.selectDate(new Date(calendar.year, modelData.month, modelData.day, 12))
+                                calendar.holidaysExpanded = false
+                            }
+                        }
+                    }
+
+                    RowLayout {
+                        visible: !calendar.editingReminder
+                        Layout.fillWidth: true
+                        Layout.topMargin: 4
+                        spacing: 8
+                        CalendarButton {
+                            visible: holidays.enabled
+                            Layout.fillWidth: true
+                            tone: clock.settings.holidayColor
+                            text: ColorSchemes.translate("calendar.holidayList")
+                            trailingGlyph: calendar.holidaysExpanded ? "\ue5ce" : "\ue5cf"
+                            Accessible.expanded: calendar.holidaysExpanded
+                            Accessible.name: ColorSchemes.translate(calendar.holidaysExpanded
+                                ? "calendar.hideThisMonthsHolidays" : "calendar.showThisMonthsHolidays")
+                            onClicked: {
+                                calendar.holidaysExpanded = !calendar.holidaysExpanded
+                                Qt.callLater(calendar.showLowerContent)
+                            }
+                        }
+                        CalendarButton {
+                            Layout.fillWidth: true
+                            text: ColorSchemes.translate("calendar.newReminder")
+                            leadingGlyph: "\ue145"
+                            filled: true
+                            enabled: clock.reminderStore.readable
+                            onClicked: calendar.openReminder(null)
                         }
                     }
                 }

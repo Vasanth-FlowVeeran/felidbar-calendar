@@ -8,17 +8,11 @@ QtObject {
     id: guideState
 
     readonly property string filePath: Storage.file("getting-started.json")
-    readonly property list<string> existingFiles: [
-        "%LOCALAPPDATA%/YASB/amnweb.notes.json",
-        "%LOCALAPPDATA%/YASB/amnweb.todo.json",
-        "%LOCALAPPDATA%/YASB/notes-view.txt",
-        "%LOCALAPPDATA%/YASB/todo-view.txt"
-    ]
     property bool appearanceChecked: false
-    property bool appearanceProfile: false
-    readonly property bool shouldAutoOpen: status === "pending" || (status === "unknown" && appearanceChecked
-        && !appearanceProfile && storage.state === "missing" && filePath !== ""
-        && !FileStore.exists(filePath) && !existingFiles.some(path => FileStore.exists(path)))
+    // Installing from the catalog can leave notes and preferences from the default bar.
+    readonly property bool shouldAutoOpen: appearanceChecked && (status === "pending"
+        || (storage.state === "missing" && filePath !== "" && !FileStore.exists(filePath)))
+    readonly property string resumePage: status === "pending" ? JSON.parse(storage.baseline).page ?? "" : ""
 
     readonly property string status: readStatus(storage.baseline)
     readonly property bool saving: storage.state === "saving"
@@ -62,9 +56,9 @@ QtObject {
         return false
     }
 
-    function save(result: string): bool {
+    function save(result: string, page = ""): bool {
         if (result === "skipped" && status === "completed")
             return true
-        return storage.save(JSON.stringify({ version: 1, status: result }))
+        return storage.save(JSON.stringify({ version: 1, status: result, page }))
     }
 }

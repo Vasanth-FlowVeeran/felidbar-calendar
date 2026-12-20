@@ -1,5 +1,5 @@
 import QtQuick
-import "../../themes" as Themes
+import "../../../themes" as Themes
 import Yasb.Themes
 
 QtObject {

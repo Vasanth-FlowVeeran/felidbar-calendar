@@ -244,8 +244,7 @@ QtObject {
     })
     property Item shortcutCapture: null
     readonly property var initialOptions: FileStore.exists(legacyPreferencePath) ? {} : ({
-        language: "en", barFormat: "pills", barOutline: true, popupOutline: true, popupRadius: 11,
-        pillLinks: ["Bluetooth|Displays", "Bluetooth|Wallpapers"]
+        language: "en", barFormat: "pills", barOutline: true, popupOutline: true, popupRadius: 11
     })
     property var options: loadOptions(readOptions(preferencePath) ?? readOptions(legacyAppearancePath) ?? initialOptions)
     property bool saveFailed: false
@@ -381,6 +380,7 @@ QtObject {
             autoBarGroupInset: saved.autoBarGroupInset !== false,
             barTooltips: saved.barTooltips !== false,
             quickLaunchBarIcon: saved.quickLaunchBarIcon !== false,
+            alwaysShowNotificationIcon: saved.alwaysShowNotificationIcon === true,
             popupOutline: typeof saved.popupOutline === "boolean" ? saved.popupOutline : saved.popupSeam === true,
             barOpacity: Number.isFinite(saved.barOpacity) ? Math.max(55, Math.min(100, saved.barOpacity)) : 100,
             popupOpacity: Number.isFinite(saved.popupOpacity) ? Math.max(55, Math.min(100, saved.popupOpacity)) : 100,
@@ -393,6 +393,7 @@ QtObject {
             windowsCheckHours: [6, 12, 24, 48].includes(saved.windowsCheckHours) ? saved.windowsCheckHours : 24,
             packageCheckHours: [1, 4, 8, 24].includes(saved.packageCheckHours) ? saved.packageCheckHours : 4,
             clockFormat: ["auto", "12h", "24h"].includes(saved.clockFormat) ? saved.clockFormat : "24h",
+            showHolidays: saved.showHolidays !== false,
             wallpaperAutoChange: saved.wallpaperAutoChange === true,
             wallpaperInterval: wallpaperIntervals.includes(saved.wallpaperInterval) ? saved.wallpaperInterval : 5,
             wallpaperFolders: normalizeWallpaperFolders(Array.isArray(saved.wallpaperFolders)
@@ -543,7 +544,6 @@ QtObject {
             options = loadOptions(parsed)
         writable = true
         saveFailed = false
-        Addon.GettingStartedState.appearanceProfile = true
         Addon.GettingStartedState.appearanceChecked = true
     }
 
@@ -578,7 +578,6 @@ QtObject {
                 firstSource = result
                 writable = true
                 saveFailed = false
-                Addon.GettingStartedState.appearanceProfile = status === "palette"
                 Addon.GettingStartedState.appearanceChecked = true
             }
         } else {
@@ -591,7 +590,6 @@ QtObject {
         saveQueued = false
         writable = false
         saveFailed = true
-        Addon.GettingStartedState.appearanceProfile = true
         Addon.GettingStartedState.appearanceChecked = true
         console.warn("Appearance preferences are read-only:", reason)
     }

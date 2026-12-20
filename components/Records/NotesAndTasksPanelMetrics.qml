@@ -2,7 +2,7 @@ import QtQuick
 
 QtObject {
     readonly property int panelWidth: 360
-    readonly property int panelHeight: 420
+    property int panelHeight: 420
     readonly property int screenInset: 8
     readonly property int margin: 12
     readonly property int gap: 6
@@ -10,12 +10,11 @@ QtObject {
     readonly property int titleSize: 22
     readonly property int controlHeight: 36
     readonly property int tabHeight: 30
-    readonly property int gridCellHeight: 132
     readonly property int listRowHeight: 52
     readonly property int cardPadding: 10
     readonly property int cardRadius: 14
     readonly property int panelRadius: 24
-    readonly property int scrollGutter: 12
+    readonly property int scrollGutter: 0
 
     function place(popup, widget) {
         if (popup.pinned || popup.manuallyPositioned)

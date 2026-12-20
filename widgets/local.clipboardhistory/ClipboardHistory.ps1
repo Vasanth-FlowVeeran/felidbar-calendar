@@ -3,7 +3,9 @@ param(
     [string]$Action = 'list',
     [string]$ItemId,
     [string]$FavoritesPath,
-    [switch]$AtCursor
+    [switch]$AtCursor,
+    [ValidateRange(0,192)]
+    [int]$PanelWidthPx = 0
 )
 
 $ErrorActionPreference = 'Stop'
@@ -102,14 +104,14 @@ function Initialize-Drawing {
     }
 }
 
-function New-Thumbnail($stream) {
+function New-Thumbnail($stream, [int]$maxWidth = 192) {
     Initialize-Drawing
     $output = [IO.MemoryStream]::new()
     try {
         $image = [Drawing.Image]::FromStream($stream)
         try {
             if ([long]$image.Width * $image.Height -gt 64000000) { return '' }
-            $scale = [Math]::Min(1.0, [Math]::Min(192 / $image.Width, 144 / $image.Height))
+            $scale = [Math]::Min(1.0, [Math]::Min($maxWidth / $image.Width, ($maxWidth * 0.75) / $image.Height))
             $width = [Math]::Max(1, [int]($image.Width * $scale))
             $height = [Math]::Max(1, [int]($image.Height * $scale))
             $thumbnail = [Drawing.Bitmap]::new($image, $width, $height)
@@ -129,7 +131,8 @@ function New-Thumbnail($stream) {
 
 function Get-Thumbnail($content) {
     $input = Open-BitmapStream $content
-    try { New-Thumbnail $input } finally { $input.Dispose() }
+    $limit = if ($PanelWidthPx) { $PanelWidthPx } else { 192 }
+    try { New-Thumbnail $input $limit } finally { $input.Dispose() }
 }
 
 function Test-Thumbnail([string]$preview) {
@@ -773,6 +776,7 @@ function Invoke-ClipboardAction {
     }
 
     $entries = @(Get-DisplayEntries $history $favorites)
+    if ($history.Status -eq 'Success') { $result.historyCount = @($history.Items).Count }
     $result.entries = @($entries | Where-Object pinned) + @($entries | Where-Object { !$_.pinned })
     $result
 }
@@ -807,6 +811,8 @@ try {
         $json = ConvertTo-Json -InputObject $result -Compress -Depth 6
     }
     [Console]::WriteLine($json)
+    # YASB retains the last jsonLines value in Process.data even after the popup closes.
+    if ($PanelWidthPx -and $result.entries) { [Console]::WriteLine('{}') }
 } catch {
     '{"status":"Error"}'
 } finally {

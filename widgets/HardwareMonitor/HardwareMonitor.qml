@@ -12,8 +12,8 @@ import Yasb.Common
 import Yasb.Themes
 import "../../components"
 import "../../themes/ColorSchemes"
-import "../Drives" as DriveUi
-import "../Drives/drives-logic.js" as DriveLogic
+import "Drives" as DriveUi
+import "Drives/drives-logic.js" as DriveLogic
 
 Item {
     id: hardware
@@ -955,7 +955,7 @@ Item {
         onVisibleChanged: {
             if (visible) {
                 if (hardware.watchDisks)
-                    HardwareInventory.refreshDisks()
+                    HardwareInventory.refreshDisks(5000)
                 HardwareInventory.readCpuName()
                 if (hardware.shareSensors)
                     diskSensorsReader.read()
@@ -1018,7 +1018,7 @@ Item {
                     contentHeight: cards.implicitHeight
                     boundsBehavior: Flickable.StopAtBounds
                     clip: true
-                    ScrollBar.vertical: ScrollBar {}
+                    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOff }
 
                     function ensureVisible(item: Item): void {
                         const y = item.mapToItem(cards, 0, 0).y

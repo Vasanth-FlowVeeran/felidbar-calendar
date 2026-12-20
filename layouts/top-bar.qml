@@ -78,6 +78,28 @@ TopBarServices {
     rightSlot.name: widgetPreview?.[2] ? "preview-right" : vertical ? "bottom" : "right"
 
     readonly property var pillLinks: appearance?.linkPreview ?? ColorSchemes.options.pillLinks
+
+    endBellLoader: {
+        let bell = null
+        const entries = rightSlot.content.children
+        for (let i = entries.length - 1; i >= 0; --i) {
+            const loader = entries[i] as Loader
+            if (!loader || !loader.visible)
+                continue
+            const name = BarConfig.preferenceKey(loader.modelData.name)
+            // The bell's width depends on this binding. Only measure its neighbors.
+            if (!bell && name === "Notifications") {
+                bell = loader
+                if (!pillFormat)
+                    break
+                continue
+            }
+            if ((vertical ? loader.height : loader.width) <= 0)
+                continue
+            return bell && !BarConfig.linked(name, "Notifications", pillLinks) ? bell : null
+        }
+        return bell
+    }
     readonly property var widgetText: BarConfig.widgetText(vertical,
         appearance?.widgetEditor.textPreview ?? ColorSchemes.options.widgetText ?? {})
     readonly property bool weatherLinked: BarConfig.linked("Clock", "Weather", pillLinks)
@@ -202,8 +224,9 @@ TopBarServices {
                 if (length <= 0)
                     continue
                 const end = start + length
-                const name = loader.modelData.name
-                if (name === "ControlCenter" || name === "PowerMenu") {
+                const name = BarConfig.preferenceKey(loader.modelData.name)
+                if (name === "ControlCenter" || name === "PowerMenu"
+                        || loader === classicBar.endBellLoader) {
                     if (name === "ControlCenter")
                         controlEnd = end
                     else
@@ -256,7 +279,7 @@ TopBarServices {
                 let start = span.start
                 for (let i = 0; i < span.members.length; ++i) {
                     const loader = span.members[i]
-                    if (loader.modelData.name !== "HardwareMonitor")
+                    if (BarConfig.preferenceKey(loader.modelData.name) !== "HardwareMonitor")
                         continue
                     const origin = (classicBar.vertical ? loader.y : loader.x) + span.offsets[i]
                     for (const gap of loader.item?.pillBreaks ?? []) {

@@ -9,23 +9,41 @@ Process {
     readonly property string readKey: readArguments.join("|")
     property var state: ({})
     property string readingGroup: ""
+    property bool reusable: false
+    property var networkReadAt: ({})
     property string actingOn: ""
     property string feedbackSource: ""
     property string feedbackTarget: ""
     property var feedback: null
     property var argumentsForJob: []
 
-    function read() {
-        if (!running && readKey) {
-            readingGroup = readKey
-            argumentsForJob = readArguments
-            run()
+    function read(force = false) {
+        if (running || !readKey)
+            return
+        let args = readArguments
+        // Network and its subpages overlap. Request only the missing parts of the snapshot.
+        if (!force && args[0] === "Connectivity") {
+            const now = Date.now()
+            const missing = args[2].split(",").filter(name => {
+                const age = now - (networkReadAt[name] ?? 0)
+                return age < 0 || age >= 3000
+            })
+            if (!missing.length)
+                return
+            args = ["Connectivity", "-Features", missing.join(",")]
         }
+        reusable = false
+        readingGroup = readKey
+        argumentsForJob = args
+        run()
     }
 
     function act(feature: string, action: string, id: string) {
         if (running)
             return
+        if (feature === "Hotspot" || feature === "Vpn")
+            networkReadAt = ({})
+        reusable = false
         feedback = null
         feedbackSource = feature
         feedbackTarget = id
@@ -38,6 +56,24 @@ Process {
 
     function complete(result: var) {
         const actionFinished = actingOn !== ""
+        const networkRead = !actionFinished && argumentsForJob[0] === "Connectivity"
+        if (networkRead) {
+            const now = Date.now()
+            for (const name of argumentsForJob[2].split(",")) {
+                const value = result?.[name]
+                // An inactive Windows service is a known state, unlike a failed read.
+                const valid = name === "vpn" ? typeof value?.profiles?.length === "number" && !value.partial
+                        && Array.from(value.profiles).every(profile => ["Connected", "Disconnected"].includes(profile.status))
+                    : name === "hotspot" ? !value?.error && (["On", "Off"].includes(value?.state)
+                        || ["serviceInactive", "noConnection", "unsupported"].includes(value?.reason))
+                    : typeof value === "boolean"
+                networkReadAt[name] = valid ? now : 0
+            }
+        }
+        reusable = !networkRead && !actionFinished && !!result
+            && (readingGroup !== "Tools" || ["Keyboard", "Magnifier", "Narrator"].every(
+                name => ["On", "Off"].includes(result.tools?.[name])))
+            && (readingGroup !== "Battery" || typeof result.batterySaver === "string")
         if (actionFinished) {
             feedback = result?.operation?.requested ? null : result?.operation ?? { error: "tileReadFailed" }
             if (!result) {
@@ -48,13 +84,23 @@ Process {
         }
         if (result)
             state = Object.assign({}, state, result)
-        else if (!actionFinished)
-            state = ({})
+        else if (networkRead) {
+            const next = Object.assign({}, state)
+            for (const name of argumentsForJob[2].split(","))
+                next[name] = null
+            state = next
+        } else if (!actionFinished) {
+            state = Object.assign({}, state, { [readingGroup === "Tools" ? "tools" : "batterySaver"]: null })
+        }
         if (readKey !== readingGroup || (!result && actionFinished))
             Qt.callLater(read)
     }
 
-    onReadKeyChanged: read()
+    onReadKeyChanged: {
+        const age = Date.now() - lastRun
+        if (!reusable || readKey !== readingGroup || age < 0 || age >= 3000)
+            read()
+    }
     command: [...baseCommand, ...argumentsForJob]
     format: "json"
     timeout: 60000

@@ -1,5 +1,6 @@
 import QtQuick
 import Yasb
+import "../../layouts/scartoni.felidbar" as Addon
 
 QtObject {
     id: integration
@@ -9,7 +10,8 @@ QtObject {
     property string runningScheme: ""
     property bool fallback: false
     property bool pending: false
-    property var palettes: null
+    readonly property string cacheFile: Addon.Storage.file("wallpaper-colors.json")
+    property var palettes: enabled ? cachedPalettes() : null
     property string status: "loading"
 
     readonly property var roles: ({
@@ -73,7 +75,14 @@ QtObject {
             const light = integration.palette(result.colors, "light")
             const dark = integration.palette(result.colors, "dark")
             if (light && dark) {
-                integration.palettes = { light: light, dark: dark }
+                const next = { light, dark }
+                if (JSON.stringify(next) !== JSON.stringify(integration.palettes))
+                    integration.palettes = next
+                if (integration.cacheFile) {
+                    const text = JSON.stringify({ scheme: integration.runningScheme, palettes: next })
+                    if (FileStore.read(integration.cacheFile) !== text)
+                        FileStore.write(integration.cacheFile, text)
+                }
                 integration.status = "ready"
             } else {
                 integration.status = "unavailable"
@@ -88,6 +97,25 @@ QtObject {
         onFinished: {
             if (integration.pending)
                 Qt.callLater(integration.generate)
+        }
+    }
+
+    // Use the last verified colors while Matugen inspects the current wallpaper.
+    function cachedPalettes(): var {
+        if (!cacheFile || !FileStore.exists(cacheFile))
+            return null
+        try {
+            const saved = JSON.parse(FileStore.read(cacheFile))
+            if (saved.scheme !== scheme)
+                return null
+            for (const variant of ["light", "dark"]) {
+                const colors = saved.palettes?.[variant]
+                if (colors?.key !== "material-you" || !Object.keys(roles).every(key => /^#[0-9a-f]{6}$/i.test(colors[key])))
+                    return null
+            }
+            return saved.palettes
+        } catch (_) {
+            return null
         }
     }
 
