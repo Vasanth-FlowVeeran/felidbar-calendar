@@ -5,7 +5,7 @@ import Yasb.Bar
 import "../themes" as Themes
 import "../themes/ColorSchemes"
 
-ToolTip {
+WindowToolTip {
     id: tip
 
     required property BarBase bar
@@ -25,7 +25,6 @@ ToolTip {
 
     parent: insidePopup ? anchorItem : bar
     visible: ColorSchemes.options.barTooltips && hoverRequested
-    popupType: Popup.Window
     delay: 400
     horizontalPadding: 9
     verticalPadding: 6

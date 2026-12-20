@@ -326,8 +326,7 @@ Item {
         }
 
         HoverHandler { enabled: control.enabled; cursorShape: Qt.PointingHandCursor }
-        ToolTip {
-            popupType: Popup.Window
+        WindowToolTip {
             visible: control.hovered && text !== "" && !control.down
             delay: 500
             text: control.hint || (control.wrapLabel && buttonLabel?.truncated ? control.text : "")
@@ -622,8 +621,7 @@ Item {
                             font: volume.settings.popupFont
 
                             HoverHandler { id: singleOutputHover }
-                            ToolTip {
-                                popupType: Popup.Window
+                            WindowToolTip {
                                 visible: singleOutputHover.hovered && singleOutput.truncated
                                 delay: 500
                                 text: singleOutput.text
@@ -802,8 +800,7 @@ Item {
                                                     font: volume.settings.popupFont
 
                                                     HoverHandler { id: appNameHover }
-                                                    ToolTip {
-                                                        popupType: Popup.Window
+                                                    WindowToolTip {
                                                         visible: appNameHover.hovered && appName.truncated
                                                         delay: 500
                                                         text: appName.text

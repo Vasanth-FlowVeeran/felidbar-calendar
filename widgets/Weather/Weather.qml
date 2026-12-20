@@ -785,7 +785,7 @@ Item {
         }
     }
 
-    ToolTip {
+    WindowToolTip {
         id: weatherTip
 
         property double openedAt: Date.now()
@@ -799,7 +799,6 @@ Item {
 
         objectName: "weatherPreview"
         parent: weather.bar
-        popupType: Popup.Window
         visible: ColorSchemes.options.barTooltips && weather.settings.tooltip && area.containsMouse && !area.pressed && !popup.visible
         delay: 400
         padding: 10
