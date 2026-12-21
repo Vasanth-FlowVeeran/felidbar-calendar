@@ -357,8 +357,10 @@ Item {
     Accessible.name: !forecast.hasLocation ? ColorSchemes.translate("weather.weatherNoLocationSet")
         : forecast.ready ? ColorSchemes.translate("weather.conditionsLabel").arg(values.location).arg(values.temp).arg(currentDescription)
         : ColorSchemes.translate("weather.locationLabel").arg(values.location)
+    Accessible.expanded: popup.visible
     Accessible.onPressAction: togglePopup()
     Keys.onReturnPressed: togglePopup()
+    Keys.onEnterPressed: togglePopup()
     Keys.onSpacePressed: togglePopup()
 
     Component.onDestruction: popup.hide()

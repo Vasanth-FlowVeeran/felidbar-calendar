@@ -68,6 +68,7 @@ Item {
     Accessible.expanded: panel.visible
     Accessible.onPressAction: toggle()
     Keys.onReturnPressed: toggle()
+    Keys.onEnterPressed: toggle()
     Keys.onSpacePressed: toggle()
     Component.onDestruction: panel.hide()
 

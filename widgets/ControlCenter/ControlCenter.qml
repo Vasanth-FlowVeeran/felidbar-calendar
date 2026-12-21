@@ -1029,8 +1029,10 @@ Item {
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
     Accessible.name: ColorSchemes.translate("controlCenter.controlCenter")
+    Accessible.expanded: popup.visible
     Accessible.onPressAction: togglePopup()
     Keys.onReturnPressed: togglePopup()
+    Keys.onEnterPressed: togglePopup()
     Keys.onSpacePressed: togglePopup()
 
     onActivePlanIdChanged: Qt.callLater(syncPowerModes)
@@ -1102,13 +1104,8 @@ Item {
         active: center.wantsAudio
         sourceComponent: AudioInput {}
     }
-    Loader {
-        id: outputService
-        active: center.wantsAudio
-        sourceComponent: AudioOutput {}
-    }
     readonly property AudioInput microphone: inputService.item as AudioInput
-    readonly property AudioOutput speakers: outputService.item as AudioOutput
+    readonly property AudioOutput speakers: wantsAudio ? SharedOutput : null
     AudioWheelLevel {
         id: speakerWheel
         actual: center.speakers?.volume ?? 0

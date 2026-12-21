@@ -495,8 +495,10 @@ Item {
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
     Accessible.name: ColorSchemes.translate("tasks.tasksOpen").arg(openCount)
+    Accessible.expanded: popup.visible
     Accessible.onPressAction: togglePopup()
     Keys.onReturnPressed: togglePopup()
+    Keys.onEnterPressed: togglePopup()
     Keys.onSpacePressed: togglePopup()
 
     Component.onCompleted: {

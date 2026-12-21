@@ -107,7 +107,9 @@ Item {
         if (popup.visible)
             popup.close()
         else {
-            audio.refreshApps()
+            if (settings.showApps)
+                audio.refreshApps()
+            contentLoader.active = true
             popup.devicesOpen = false
             popup.appsOpen = settings.appsExpanded
             placePopup()
@@ -120,15 +122,15 @@ Item {
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
     Accessible.name: audio.muted ? ColorSchemes.translate("volume.volumeMuted") : ColorSchemes.translate("volume.percentLabel").arg(audio.volume)
+    Accessible.expanded: popup.visible
     Accessible.onPressAction: togglePopup()
     Keys.onReturnPressed: togglePopup()
+    Keys.onEnterPressed: togglePopup()
     Keys.onSpacePressed: togglePopup()
 
     Component.onDestruction: popup.hide()
 
-    AudioOutput {
-        id: audio
-    }
+    readonly property AudioOutput audio: SharedOutput
 
     Connections {
         target: audio
@@ -425,7 +427,8 @@ Item {
 
     MovableBackdropPopup {
         id: popup
-        dragHandle: panelHeading
+        readonly property VolumeView view: contentLoader.item as VolumeView
+        dragHandle: view?.heading ?? null
         Component.onCompleted: Qt.callLater(() => (volume.bar as Layouts.PopupWatchingBar)?.watchPopup(popup, () => volume.togglePopup(),
             () => triggerHover.hovered, () => panelHover.hovered, null))
 
@@ -435,7 +438,7 @@ Item {
 
         title: ColorSchemes.translate("common.volume")
         width: Math.min(volume.settings.popupWidth, volume.Screen.width - 16)
-        height: Math.min(popupContent.implicitHeight + 28, volume.Screen.desktopAvailableHeight - 44)
+        height: Math.min((view?.contentHeight ?? 0) + 28, volume.Screen.desktopAvailableHeight - 44)
         anchor: volume
         font: volume.settings.popupFont
         theme: volume.theme
@@ -445,7 +448,8 @@ Item {
         onVisibleChanged: {
             if (!visible) {
                 reveal = 0
-                scroll.contentY = 0
+                if (view)
+                    view.contentY = 0
             }
         }
 
@@ -461,11 +465,17 @@ Item {
             barEdge: volume.edge
             HoverHandler { id: panelHover }
 
-            Flickable {
-                id: scroll
-
+            PanelContentLoader {
+                id: contentLoader
                 anchors.fill: parent
                 anchors.margins: 14
+                panelVisible: popup.visible
+                sourceComponent: VolumeView {}
+            }
+
+            component VolumeView: Flickable {
+                id: scroll
+                readonly property alias heading: panelHeading
                 contentHeight: popupContent.implicitHeight
                 contentWidth: width
                 clip: true

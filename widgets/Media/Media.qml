@@ -12,6 +12,7 @@ import Yasb
 import Yasb.Bar
 import Yasb.Themes
 import "../../components"
+import "../../components/Audio"
 import "../../themes/ColorSchemes"
 
 Item {
@@ -170,8 +171,10 @@ Item {
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
     Accessible.name: player.available ? `${player.appName}: ${player.title}` : ColorSchemes.translate("media.nothingPlaying")
+    Accessible.expanded: popup.visible
     Accessible.onPressAction: togglePopup()
     Keys.onReturnPressed: togglePopup()
+    Keys.onEnterPressed: togglePopup()
     Keys.onSpacePressed: togglePopup()
 
     Component.onDestruction: popup.hide()
@@ -196,7 +199,7 @@ Item {
         onResetRequested: (lyricsView.item as LyricsView)?.resetFollow()
     }
 
-    AudioOutput { id: audio }
+    readonly property AudioOutput audio: SharedOutput
 
     Connections {
         target: media.Window.window

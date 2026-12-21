@@ -422,6 +422,7 @@ Item {
 
         anchors.fill: parent
         Accessible.name: root.panelTitle
+        Accessible.expanded: popup.visible
         onClicked: root.togglePopup()
         background: Item {}
         contentItem: Item {}

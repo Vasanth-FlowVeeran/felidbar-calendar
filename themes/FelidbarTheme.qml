@@ -71,9 +71,14 @@ Theme {
         return adjustContrast(fill, colors.accent, extreme)
     }
 
+    function cardInk(value: color): color {
+        const fill = activeScheme.surface0
+        return adjustContrast(value, fill, contrastingText(fill))
+    }
+
     colors {
-        text: catppuccin.useWindowsColors ? catppuccin.nativeColors.text : catppuccin.activeScheme.text
-        textSecondary: catppuccin.useWindowsColors ? catppuccin.nativeColors.textSecondary : catppuccin.activeScheme.subtext
+        text: catppuccin.useWindowsColors ? catppuccin.nativeColors.text : catppuccin.cardInk(catppuccin.activeScheme.text)
+        textSecondary: catppuccin.useWindowsColors ? catppuccin.nativeColors.textSecondary : catppuccin.cardInk(catppuccin.activeScheme.subtext)
         textTertiary: catppuccin.useWindowsColors ? catppuccin.nativeColors.textTertiary : Qt.alpha(catppuccin.activeScheme.subtext, 0.7)
         textDisabled: catppuccin.useWindowsColors ? catppuccin.nativeColors.textDisabled : Qt.alpha(catppuccin.activeScheme.text, 0.38)
         textOnAccent: catppuccin.useSystemAccent ? catppuccin.contrastingText(catppuccin.colors.accent)

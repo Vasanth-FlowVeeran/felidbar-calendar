@@ -193,7 +193,12 @@ Item {
     implicitHeight: label.height
     Accessible.role: Accessible.Button
     Accessible.name: ColorSchemes.translate("common.wallpapers")
+    activeFocusOnTab: true
+    Accessible.expanded: !!opened
     Accessible.onPressAction: toggleGallery()
+    Keys.onReturnPressed: toggleGallery()
+    Keys.onEnterPressed: toggleGallery()
+    Keys.onSpacePressed: toggleGallery()
 
     function toggleGallery() {
         if (opened) {
