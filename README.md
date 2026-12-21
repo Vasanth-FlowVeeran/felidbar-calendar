@@ -156,7 +156,7 @@ Change conflicts in **Settings → Shortcuts**. Other widgets include the Contro
 | [Komorebi](https://github.com/LGUG2Z/komorebi) | Tiling layout and workspace controls |
 | [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) | Extra sensor readings from its local HTTP server on `localhost:8085` |
 
-Weather uses the location you select. Air quality uses Open-Meteo. The calendar uses local holiday rules for Brazil and requests public holidays by country code and year from [Nager.Date](https://date.nager.at/) for other supported countries. You can turn holidays off in Calendar settings. Opening lyrics queries LRCLIB with track details. Some Windows controls and local storage operations run PowerShell scripts; Bluetooth pairing uses a local C# helper.
+Weather uses the location you select. Air quality uses Open-Meteo. The calendar requests national holidays from [Nager.Date](https://date.nager.at/) using the country code from the Windows regional format and the year. It saves each year in `holidays.json` for offline use without expiration. You can turn holidays off in Calendar settings. Opening lyrics queries LRCLIB with track details. Some Windows controls and local storage operations run PowerShell scripts; Bluetooth pairing uses a local C# helper.
 
 ## Companion tool
 

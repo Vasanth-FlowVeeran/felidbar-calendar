@@ -11,7 +11,7 @@
       "Reuse one tooltip window per bar, release menu graphics on close and unload idle Power Menu and WHKD panels. This reduces hidden windows and pressure on Qt’s precise timers.",
       "Remove Restart Explorer and Terminal as administrator from the bar menu. The regular Terminal shortcut remains available.",
       "Manage network connections, Bluetooth, displays and energy settings from Control Center. Choose up to ten quick tiles, plus audio and media panels. Show or hide the Control Center and Power Menu buttons independently.",
-      "Add calendar holidays, an hourly weather view and an option to keep the notification bell visible.",
+      "Show national holidays from Nager.Date based on the Windows regional format and save each year for offline use. Add hourly weather and an option to keep the notification bell visible.",
       "Refresh Notes, Tasks and media controls. Release idle panels and reduce background work while preserving unsaved note and task text for ten minutes."
     ]
   },

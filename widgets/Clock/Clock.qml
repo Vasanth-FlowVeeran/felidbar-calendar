@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import "../../themes" as Themes
 import "../../layouts" as Layouts
+import "../../layouts/scartoni.felidbar" as Addon
 import QtQuick.Controls
 import QtQuick.Layouts
 import Yasb
@@ -73,12 +74,10 @@ Label {
     readonly property int dividerInset: showWeatherDivider ? 7 : 0
 
     readonly property ReminderStore reminderStore: ReminderStore {}
-    readonly property HolidayStore holidays: HolidayStore {
-        year: calendar.visible ? calendar.year : calendarTip.today.getFullYear()
-        active: calendar.visible || calendarTip.visible
-        panelOpen: calendar.visible
-        onEnabledChanged: if (!enabled) calendar.holidaysExpanded = false
-    }
+    readonly property bool showHolidays: ColorSchemes.options.showHolidays
+    readonly property int holidayYear: showHolidays && calendar.visible ? calendar.year : 0
+    onHolidayYearChanged: if (holidayYear) Addon.Holidays.load(holidayYear)
+    onShowHolidaysChanged: if (!showHolidays) calendar.holidaysExpanded = false
 
     readonly property Theme theme: bar.theme
     function filledText(fill: color): color {
@@ -293,7 +292,7 @@ Label {
 
         property date today: new Date()
         property var nextReminder: null
-        readonly property var holiday: holidays.onDate(today)
+        readonly property string holiday: clock.showHolidays ? Addon.Holidays.nameOn(today) : ""
         readonly property string moonPhase: MoonPhase.forDate(today)
         readonly property string alternateZone: clock.settings.timeZones.find(zone => zone !== "" && zone !== clock.timeZone) ?? ""
 
@@ -307,6 +306,8 @@ Label {
         text: ColorSchemes.translate("calendar.calendar")
         onAboutToShow: {
             today = clock.currentCivilDay()
+            if (clock.showHolidays)
+                Addon.Holidays.load(today.getFullYear())
             if (!clock.reminderStore.load()) {
                 nextReminder = null
                 return
@@ -383,7 +384,7 @@ Label {
                 visible: !!calendarTip.holiday
                 glyph: "\ue153"
                 tone: clock.settings.holidayColor
-                text: calendarTip.holiday ? holidays.name(calendarTip.holiday) : ""
+                text: calendarTip.holiday
             }
 
             PopupText {
@@ -595,8 +596,8 @@ Label {
         readonly property int monthDays: new Date(year, month + 1, 0, 12).getDate()
         readonly property int weekCount: Math.ceil((leadingDays + monthDays) / 7)
         property bool daysActive: false
-        readonly property var monthHolidays: holidays.entries.filter(item => item.month === month)
-        readonly property var selectedHoliday: holidays.onDate(selected)
+        readonly property var monthHolidays: holidaysExpanded ? Addon.Holidays.inMonth(year, month) : []
+        readonly property string selectedHoliday: clock.showHolidays ? Addon.Holidays.nameOn(selected) : ""
         readonly property string selectedMoonPhase: MoonPhase.forDate(selected)
         readonly property var reminders: clock.reminderStore.forDate(clock.reminderStore.dateKey(selected))
         readonly property date reminderDate: Date.fromLocaleDateString(Qt.locale("C"), dateField.text, "dd/MM/yyyy")
@@ -941,7 +942,7 @@ Label {
                                     readonly property bool inMonth: date.getMonth() === calendar.month
                                     readonly property bool today: calendar.isToday(date)
                                     readonly property bool selectedDay: date.getTime() === calendar.selected.getTime()
-                                    readonly property var holiday: inMonth ? holidays.onDate(date) : null
+                                    readonly property string holiday: inMonth && clock.showHolidays ? Addon.Holidays.nameOn(date) : ""
                                     readonly property bool hasReminder: inMonth
                                         && (clock.reminderStore.pendingDays[clock.reminderStore.dateKey(date)] ?? false)
                                     readonly property color selectionTone: holiday ? clock.settings.holidayColor : today
@@ -958,7 +959,7 @@ Label {
                                     topPadding: 0
                                     bottomPadding: 0
                                     Accessible.name: calendar.locale.toString(date, ColorSchemes.translate("calendar.weekdayDateFormat"))
-                                        + (today ? ColorSchemes.translate("calendar.todaySuffix") : "") + (holiday ? `, ${holidays.name(holiday)}` : "")
+                                        + (today ? ColorSchemes.translate("calendar.todaySuffix") : "") + (holiday ? `, ${holiday}` : "")
                                         + (hasReminder ? ColorSchemes.translate("calendar.remindersSuffix") : "")
                                     Accessible.selected: selectedDay
                                     onClicked: {
@@ -1032,7 +1033,7 @@ Label {
                         PopupText {
                             Layout.maximumWidth: 128
                             visible: calendar.holidaysExpanded || calendar.reminders.length > 0
-                            text: calendar.holidaysExpanded ? holidays.region.label : calendar.reminders.length === 1
+                            text: calendar.holidaysExpanded ? Qt.locale().nativeTerritoryName || Addon.Holidays.country : calendar.reminders.length === 1
                                 ? ColorSchemes.translate("calendar.oneReminder") : ColorSchemes.translate("calendar.reminderCount").arg(calendar.reminders.length)
                             font: clock.settings.popupSmallFont
                             color: clock.settings.popupSecondaryColor
@@ -1056,7 +1057,7 @@ Label {
                         PopupText {
                             Layout.fillWidth: true
                             visible: !!calendar.selectedHoliday
-                            text: holidays.name(calendar.selectedHoliday)
+                            text: calendar.selectedHoliday
                             color: clock.surfaceText(clock.settings.holidayColor, clock.settings.popupColor)
                             wrapMode: Text.Wrap
                             horizontalAlignment: Text.AlignRight
@@ -1244,14 +1245,14 @@ Label {
                         visible: calendar.holidaysExpanded && calendar.monthHolidays.length === 0
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
-                        text: ColorSchemes.translate(holidays.unavailable ? "calendar.holidaysUnavailable"
-                            : holidays.request ? "calendar.loadingHolidays" : "calendar.noHolidaysThisMonth")
+                        text: ColorSchemes.translate(Addon.Holidays.pending[calendar.year] ? "calendar.loadingHolidays"
+                            : Addon.Holidays.years[calendar.year] ? "calendar.noHolidaysThisMonth" : "calendar.holidaysUnavailable")
                         color: clock.settings.popupSecondaryColor
                         font: clock.settings.popupSmallFont
                     }
 
                     Repeater {
-                        model: calendar.holidaysExpanded ? calendar.monthHolidays : []
+                        model: calendar.monthHolidays
 
                         delegate: CalendarButton {
                             id: holidayRow
@@ -1260,7 +1261,7 @@ Label {
                             implicitHeight: Math.max(34, implicitContentHeight + 10)
                             tone: clock.settings.holidayColor
                             Accessible.name: ColorSchemes.translate("calendar.day")
-                                .arg(modelData.day).arg(holidays.name(modelData)).arg(ColorSchemes.translate(modelData.scopeKey))
+                                .arg(modelData.day).arg(modelData.name).arg(ColorSchemes.translate("holiday.scopeNational"))
                             contentItem: RowLayout {
                                 spacing: 8
 
@@ -1272,19 +1273,19 @@ Label {
                                 }
                                 PopupText {
                                     Layout.fillWidth: true
-                                    text: holidays.name(holidayRow.modelData)
+                                    text: holidayRow.modelData.name
                                     wrapMode: Text.Wrap
                                     maximumLineCount: 3
                                     elide: Text.ElideRight
                                 }
                                 PopupText {
-                                    text: ColorSchemes.translate(holidayRow.modelData.scopeKey)
+                                    text: ColorSchemes.translate("holiday.scopeNational")
                                     color: clock.settings.popupSecondaryColor
                                     font: clock.settings.popupSmallFont
                                 }
                             }
                             onClicked: {
-                                calendar.selectDate(new Date(calendar.year, modelData.month, modelData.day, 12))
+                                calendar.selectDate(new Date(calendar.year, calendar.month, modelData.day, 12))
                                 calendar.holidaysExpanded = false
                             }
                         }
@@ -1296,7 +1297,7 @@ Label {
                         Layout.topMargin: 4
                         spacing: 8
                         CalendarButton {
-                            visible: holidays.enabled
+                            visible: clock.showHolidays
                             Layout.fillWidth: true
                             tone: clock.settings.holidayColor
                             text: ColorSchemes.translate("calendar.holidayList")
