@@ -3,6 +3,7 @@
     "version": 2,
     "date": "2026-12-20",
     "changes": [
+      "Refresh tray icons after startup and on demand. Bring newly registered apps into view without changing the saved order, and release hidden tray rows when the panel closes.",
       "Show the widget list immediately when saved pill links exist. Keep unsaved widget edits when switching settings pages.",
       "Share one window between Getting Started, Settings and What’s New. Open any of them from the bar context menu and configure the bar in step 3.",
       "Open Getting Started even when the default YASB setup left notes or tasks behind. Resume an unfinished guide at the last page.",

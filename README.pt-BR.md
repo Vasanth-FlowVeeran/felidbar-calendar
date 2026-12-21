@@ -165,6 +165,7 @@ Se a Felidbar e a barra de tarefas do Windows ocuparem a borda inferior, o [Task
 ## Solução de problemas
 
 - **Ícones ausentes:** instale Material Symbols Rounded e reinicie o YASB. Se a barra ficar cortada em escala alta, reduza os ícones fixados na bandeja ou os indicadores de hardware.
+- **Aplicativo ausente na bandeja:** abra a bandeja ou clique com o botão direito na seta e escolha **Atualizar bandeja**. A Felidbar solicita os ícones cinco segundos após iniciar e ao abrir a bandeja, no máximo uma vez por minuto. A lista rola até o novo ícone sem alterar a ordem salva. Use Ctrl+clique ou Alt+clique para fixar ou desafixar.
 - **O layout não mudou:** confira o [monitoramento de arquivos](#como-aplicar-mudanças-de-layout). A barra de tarefas do Windows pode interceptar cliques na mesma borda.
 - **Dados e atualizações:** preserve `%LOCALAPPDATA%\YASB\data\scartoni.felidbar\` e a pasta `local.clipboardhistory` do widget da área de transferência. Faça backup antes de reparar arquivos ilegíveis.
 - **Fechamento ao iniciar:** houve falhas nativas intermitentes nos testes, ainda sem causa confirmada. [Relate](https://github.com/scartoni/felidbar/issues/new/choose) a versão do YASB, os passos e apenas os trechos do log sem dados pessoais. A validação com vários monitores físicos ainda está pendente.

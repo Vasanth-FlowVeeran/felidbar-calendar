@@ -165,6 +165,7 @@ If Felidbar and the Windows taskbar share the bottom edge, [Taskbar Hide (THide)
 ## Troubleshooting
 
 - **Missing icons:** install Material Symbols Rounded and restart YASB. If controls clip at high scaling, reduce pinned tray icons or visible hardware indicators.
+- **Missing tray app:** open the tray or right-click its arrow and choose **Refresh tray**. Felidbar requests icons five seconds after startup and on opening the tray at most once per minute. New icons scroll into view without changing the saved order. Ctrl+click or Alt+click to pin or unpin.
 - **Layout did not change:** check [file watching](#applying-layout-changes). The Windows taskbar can intercept clicks along a shared edge.
 - **Data and updates:** keep `%LOCALAPPDATA%\YASB\data\scartoni.felidbar\` and the clipboard widget's `local.clipboardhistory` folder. Back up unreadable files before trying to repair them.
 - **Startup closes unexpectedly:** intermittent native crashes were seen during testing; the cause is unconfirmed. Please [report](https://github.com/scartoni/felidbar/issues/new/choose) your YASB version, steps and redacted log lines. Physical multi-monitor setups still need testing.

@@ -12,6 +12,7 @@ import "../../components"
 import "../../themes/ColorSchemes"
 import "../../components/Preferences" as Preferences
 import "../../layouts/scartoni.felidbar" as Addon
+import "TrayRefresh.js" as TrayRefresh
 
 Item {
     id: systray
@@ -109,8 +110,9 @@ Item {
         accepts: mode => mode === "list" || mode === "blocks"
     }
     readonly property bool showBlocks: viewPreference.text.trim() === "blocks"
-    // While an icon is dragged, from the bar or the popup
-    property bool dragging: false
+    property Item dragSource: null
+    readonly property bool dragging: dragSource !== null
+    property Window refreshMenu: null
 
     function clamp(value: real, low: real, high: real): real {
         return Math.max(low, Math.min(value, high))
@@ -125,21 +127,26 @@ Item {
     }
 
     function togglePopup() {
-        if (popup.visible)
+        if (popup.visible && !popup.closing)
             popup.close()
-        else
+        else {
+            if (!startupRefresh.running && !dragging && !tray.menuOpen)
+                TrayRefresh.request(tray)
             openPopup()
+        }
     }
 
     function openPopup() {
-        iconList.positionViewAtBeginning()
         placePopup()
         popup.open()
+        Qt.callLater(iconList.revealRecent)
     }
 
     function openMenu(position: point) {
         const screen = systray.Screen
-        toggleMenu.createObject(null, {
+        if (refreshMenu?.visible)
+            return
+        refreshMenu = toggleMenu.createObject(systray, {
             position: position,
             area: Qt.rect(screen.virtualX, screen.virtualY, screen.width, screen.height)
         })
@@ -168,11 +175,13 @@ Item {
     }
 
     function dropIcon(drop: var, pinned: bool, index: int) {
-        const iconId = parseInt(drop.getDataAsString(mimeType))
+        const iconId = Number(drop.getDataAsString(mimeType))
+        if (!Number.isSafeInteger(iconId) || iconId <= 0)
+            return
         tray.moveIcon(iconId, pinned, index)
         drop.accept(Qt.MoveAction)
         // Moving to the other list destroys the dragged delegate before its Drag.onDragFinished runs
-        dragging = false
+        dragSource = null
     }
 
     // In Pills the surface needs the full tray width, including the space after the last icon.
@@ -184,7 +193,7 @@ Item {
 
     // Restore popup focus after a drop so clicks elsewhere can close it.
     onDraggingChanged: {
-        if (!dragging && popup.visible)
+        if (!dragging && popup.visible && !popup.closing && !tray.menuOpen)
             popup.window.requestActivate()
     }
 
@@ -200,9 +209,41 @@ Item {
 
         // Close the popup when the menu ends unless the popup has focus.
         onMenuOpenChanged: {
-            if (!menuOpen && popup.visible && !popup.window.active)
+            if (!menuOpen && !systray.dragging && popup.visible && !popup.window.active)
                 popup.close()
         }
+    }
+
+    Timer {
+        id: startupRefresh
+        property double readyAt: 0
+        interval: 5000
+        running: true
+        onTriggered: {
+            // Existing apps reply asynchronously to the startup broadcast.
+            readyAt = Date.now() + 1000
+            TrayRefresh.request(tray)
+        }
+    }
+
+    Connections {
+        target: tray.unpinnedIcons
+
+        function onRowsInserted(parent, first, last) {
+            if (!startupRefresh.readyAt || Date.now() < startupRefresh.readyAt || systray.dragging || tray.menuOpen)
+                return
+            iconList.recentRow = last
+            if (popup.visible)
+                Qt.callLater(iconList.revealRecent)
+        }
+
+        function onRowsRemoved(parent, first, last) {
+            if (iconList.recentRow >= first)
+                iconList.recentRow = iconList.recentRow <= last ? -1 : iconList.recentRow - (last - first + 1)
+        }
+
+        function onRowsMoved() { iconList.recentRow = -1 }
+        function onModelReset() { iconList.recentRow = -1 }
     }
 
     Connections {
@@ -219,20 +260,6 @@ Item {
         }
 
         function onYChanged() {
-            if (popup.visible)
-                systray.placePopup()
-        }
-    }
-
-    Connections {
-        target: popup
-
-        function onWidthChanged() {
-            if (popup.visible)
-                systray.placePopup()
-        }
-
-        function onHeightChanged() {
             if (popup.visible)
                 systray.placePopup()
         }
@@ -285,8 +312,6 @@ Item {
         readonly property bool highlighted: dragOver || (!systray.dragging && (hover.hovered || activeFocus))
         readonly property string appName: tip.split(/\r?\n/).map(line => line.trim()).find(line => line.length > 0)
             ?? ColorSchemes.translate("systray.trayIcon")
-        // Open the popup on drag start so it can receive the icon.
-        property bool opensPopup: false
         readonly property bool dragOver: {
             if (!dropArea || !dropArea.containsDrag)
                 return false
@@ -315,11 +340,11 @@ Item {
         Drag.imageSourceSize: Qt.size(trayImage.width, trayImage.height)
         Drag.hotSpot: Qt.point(trayImage.width / 2, trayImage.height / 2)
         Drag.onDragStarted: {
-            systray.dragging = true
-            if (opensPopup && !popup.visible)
+            systray.dragSource = button
+            if (!inPopup && (!popup.visible || popup.closing))
                 systray.openPopup()
         }
-        Drag.onDragFinished: systray.dragging = false
+        Drag.onDragFinished: if (systray.dragSource === button) systray.dragSource = null
 
         Rectangle {
             anchors.fill: parent
@@ -392,7 +417,7 @@ Item {
             acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
             onTapped: (point, mouseButton) => {
                 const leftClick = mouseButton === Qt.LeftButton
-                if (leftClick && (tap.point.modifiers & systray.pinKey))
+                if (leftClick && (tap.point.modifiers & (systray.pinKey | Qt.ControlModifier)))
                     tray.togglePinned(button.iconId)
                 else if (leftClick && tap.tapCount === 2)
                     tray.doubleClick(button.iconId)
@@ -526,7 +551,7 @@ Item {
                 bar: systray.bar
                 anchorItem: toggle
                 hoverRequested: toggleHover.hovered && !toggleTap.pressed && !systray.dragging
-                    && !popup.visible && !toggleMenu.visible
+                    && !popup.visible && !systray.refreshMenu?.visible
                 badgeGlyph: "\ue5c3"
                 text: ColorSchemes.translate("systray.systemTray")
                 detail: ColorSchemes.translate(popup.iconCount === 1 ? "systray.oneTrayIcon" : "systray.trayIcons")
@@ -571,7 +596,6 @@ Item {
 
                     delegate: TrayButton {
                         dropArea: pinnedDrop
-                        opensPopup: true
                     }
                 }
             }
@@ -643,7 +667,7 @@ Item {
 
                 MenuItem {
                     text: ColorSchemes.translate("systray.refreshTray")
-                    onTriggered: tray.refresh()
+                    onTriggered: TrayRefresh.request(tray, true)
                 }
             }
         }
@@ -679,6 +703,8 @@ Item {
         pinned: systray.dragging || tray.menuOpen
         enter: NumberAnimation { target: popup; property: "reveal"; to: 1; duration: systray.settings.popupOpenDuration; easing.type: Easing.OutCubic }
         exit: NumberAnimation { target: popup; property: "reveal"; to: 0; duration: systray.settings.popupCloseDuration; easing.type: Easing.InCubic }
+        onWidthChanged: if (visible) systray.placePopup()
+        onHeightChanged: if (visible) systray.placePopup()
         onVisibleChanged: {
             if (!visible)
                 reveal = 0
@@ -813,13 +839,24 @@ Item {
                         GridView {
                             id: iconList
 
+                            property int recentRow: -1
+
+                            // A new app can be below the fold. Never move the target under the pointer.
+                            function revealRecent() {
+                                if (recentRow < 0 || recentRow >= count || !popup.visible || popup.closing
+                                        || popup.pinned || panelHover.hovered || moving)
+                                    return
+                                positionViewAtIndex(recentRow, GridView.Contain)
+                                recentRow = -1
+                            }
+
                             anchors.fill: parent
                             clip: true
                             cellWidth: Math.max(1, Math.floor(width / popup.columns))
                             cellHeight: popup.rowPitch
                             boundsBehavior: Flickable.StopAtBounds
-                            model: tray.unpinnedIcons
-                            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOff }
+                            // Keep the native model subscribed, but release the hidden icon delegates.
+                            model: popup.visible ? tray.unpinnedIcons : null
 
                             delegate: TrayButton {
                                 width: iconList.cellWidth
