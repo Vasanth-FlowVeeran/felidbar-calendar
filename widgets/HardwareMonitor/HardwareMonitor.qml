@@ -79,7 +79,8 @@ Item {
     property var diskSensors: []
     property bool diskSensorsReached: false
     property int diskSensorFailures: 0
-    readonly property real networkPeak: Math.max(0, ...downloadHistory, ...uploadHistory)
+    readonly property real networkPeak: popup.visible && (popup.isOverview || popup.page === "network")
+        ? Math.max(0, ...downloadHistory, ...uploadHistory) : 0
     readonly property var indicatorTitles: HardwareInventory.indicatorTitles
     readonly property var shownIndicators: IndicatorPreferences.visibleKeys(indicatorLayout, gpu.available)
     readonly property bool watchBarCpuTemperature: visible && cpuTemperatureMode && shownIndicators.includes("cpu")
@@ -297,22 +298,39 @@ Item {
         onDataChanged: hardware.cpuHistory = [...hardware.cpuHistory, data.percent.total].slice(-60)
     }
 
-    LhmReader {
+    // Use the GPU stream only when it covers the same endpoint at least as often.
+    // Manual reads stay independent so opening a tooltip never waits for the next tick.
+    component SensorReader: LhmReader {
+        required property bool needed
+        readonly property bool shared: needed && active && gpuReader.polling
+            && endpoint === gpuReader.endpoint && gpuReader.interval <= interval
+        property double lastSample: 0
+        polling: needed && !shared
+        onSharedChanged: lastSample = 0
+        function consume(tree: var, now: double) {
+            if (shared && !pending && (now < lastSample || now - lastSample >= interval - gpuReader.interval / 2)) {
+                lastSample = now
+                sample(tree)
+            }
+        }
+    }
+
+    SensorReader {
         id: diskSensorsReader
         endpoint: hardware.driveSettings.lhmUrl
         // CPU tooltips can request a single reading even when periodic polling is off.
         active: endpoint !== ""
-        polling: hardware.watchDisks || (hardware.shareSensors && hardware.watchCpu)
+        needed: hardware.watchDisks || (hardware.shareSensors && hardware.watchCpu)
         interval: hardware.shareSensors && hardware.cpuPage ? hardware.diskRefresh : hardware.diskPollInterval
         timeout: 4000
         onSample: tree => hardware.acceptDiskSensors(tree)
     }
 
-    LhmReader {
+    SensorReader {
         id: cpuSensorsReader
         endpoint: hardware.settings.lhmUrl
         active: !hardware.shareSensors && endpoint !== ""
-        polling: hardware.watchCpu
+        needed: hardware.watchCpu
         interval: hardware.cpuPage ? hardware.diskRefresh : hardware.driveSettings.updateInterval
         timeout: 2500
         onSample: tree => hardware.cpuTemperature = tree !== null ? Sensors.cpuTemperature(tree) : NaN
@@ -381,8 +399,10 @@ Item {
         interval: hardware.preferences.interval || 2000
         timeout: 1800
         onSample: tree => {
-            // A live QML reload can retain the previous Sensors.js library until restart.
-            const reading = typeof Sensors.gpuSample === "function" ? Sensors.gpuSample(tree) : null
+            const now = Date.now()
+            diskSensorsReader.consume(tree, now)
+            cpuSensorsReader.consume(tree, now)
+            const reading = Sensors.gpuSample(tree)
             if (!reading || (gpu.capacity && gpu.capacity.name !== reading.name)) {
                 nativeGpu.active = true
                 return
@@ -400,7 +420,7 @@ Item {
         updateInterval: hardware.preferences.interval || 2000
         onDataChanged: {
             const adapter = data.connected ? data.adapterName : ""
-            if (adapter !== hardware.sampledAdapter || !data.connected) {
+            if (adapter !== hardware.sampledAdapter || (!data.connected && hardware.downloadHistory.length)) {
                 hardware.sampledAdapter = adapter
                 hardware.downloadHistory = []
                 hardware.uploadHistory = []
@@ -962,6 +982,8 @@ Item {
                     HardwareInventory.refreshDisks(5000)
                 if (hardware.shareSensors && (hardware.cpuPage || hardware.diskPage))
                     diskSensorsReader.read()
+                else if (hardware.cpuPage && cpuSensorsReader.shared)
+                    cpuSensorsReader.read()
             } else {
                 if (!hardware.shareSensors && !hardware.watchBarCpuTemperature)
                     hardware.cpuTemperature = NaN
@@ -1050,7 +1072,6 @@ Item {
                         spacing: 7
 
                         Loader {
-                            id: overviewLoader
                             active: popup.visible && popup.isOverview
                             visible: active
                             Layout.fillWidth: true

@@ -106,60 +106,12 @@ Item {
         property int menuOpenDuration: theme.menu.openDuration
     }
 
-    component FelidButton: Button {
-        id: viewButton
-
-        property bool primary: false
-        property bool textOnly: false
-        property string leadingGlyph: ""
-        property color fillColor: root.settings.accentColor
-        readonly property bool emphasized: checked || primary
-        readonly property color labelColor: !enabled ? root.settings.popupTertiaryTextColor
-            : emphasized ? root.settings.onAccentColor
-            : textOnly ? root.settings.accentColor : root.settings.popupTextColor
-
-        leftPadding: 16
-        rightPadding: 16
+    component FelidButton: RecordButton {
+        paletteSource: root.settings
+        iconFamily: root.theme.popup.iconFont.family
         topPadding: 7
-        bottomPadding: 7
-        implicitHeight: 42
-        font: root.settings.popupFont
-
-        background: Rectangle {
-            radius: viewButton.down ? 12 : height / 2
-            color: !viewButton.enabled ? root.settings.cardColor
-                : viewButton.emphasized ? Qt.tint(viewButton.fillColor, Qt.alpha(root.settings.onAccentColor, viewButton.hovered ? 0.12 : 0))
-                : viewButton.textOnly ? (viewButton.hovered ? root.settings.cardColor : "transparent")
-                : viewButton.hovered ? root.settings.viewHoverColor : root.settings.tonalColor
-            border.width: viewButton.visualFocus ? 2 : 0
-            border.color: viewButton.emphasized ? root.settings.onAccentColor : root.settings.accentColor
-            Behavior on radius { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-        }
-
-        contentItem: Item {
-            implicitWidth: actionLabel.implicitWidth
-            implicitHeight: actionLabel.implicitHeight
-            Row {
-                id: actionLabel
-                anchors.centerIn: parent
-                spacing: 4
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: viewButton.leadingGlyph !== ""
-                    text: viewButton.leadingGlyph
-                    font.family: root.theme.popup.iconFont.family
-                    font.pixelSize: 16
-                    color: viewButton.labelColor
-                }
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: viewButton.text
-                    textFormat: Text.PlainText
-                    font: viewButton.font
-                    color: viewButton.labelColor
-                }
-            }
-        }
+        hoverColor: root.settings.viewHoverColor
+        filled: checked
     }
 
     // A menu in the widget's look; it's drawn in the popup, so it can't show where it was last
@@ -663,20 +615,15 @@ Item {
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
             ScrollBar.vertical: ThemedScrollBar { ink: root.settings.popupSecondaryTextColor }
 
-            TextArea {
+            RecordEditor {
                 id: editField
+                paletteSource: root.settings
 
                 text: root.editDraft
                 onTextChanged: {
                     if (root.editingUid !== "" && text !== root.editDraft)
                         root.editDraft = text
                 }
-                font: root.settings.popupFont
-                color: root.settings.popupTextColor
-                selectionColor: root.settings.accentColor
-                selectedTextColor: root.settings.onAccentColor
-                textFormat: TextEdit.PlainText
-                wrapMode: TextEdit.Wrap
                 leftPadding: 10
                 rightPadding: 10
                 topPadding: 7
@@ -711,7 +658,7 @@ Item {
             }
             FelidButton {
                 Layout.preferredHeight: panelStyle.tabHeight
-                primary: true
+                filled: true
                 text: ColorSchemes.translate("common.save")
                 enabled: root.editDraft.trim() !== ""
                 onClicked: root.saveEditor()
@@ -733,16 +680,6 @@ Item {
     Component {
         id: inlineEditor
         InlineTaskEditor {}
-    }
-
-    component EmptyTasks: Text {
-        width: parent.width
-        topPadding: 30
-        bottomPadding: 25
-        horizontalAlignment: Text.AlignHCenter
-        textFormat: Text.PlainText
-        color: root.settings.popupSecondaryTextColor
-        font: root.settings.popupFont
     }
 
     component CompletedHeader: Control {
@@ -786,7 +723,11 @@ Item {
         onMovementStarted: root.closeTaskMenus()
         ScrollBar.vertical: ThemedScrollBar { ink: root.settings.popupSecondaryTextColor }
 
-        EmptyTasks {
+        RecordEmpty {
+            paletteSource: root.settings
+            width: parent.width
+            topPadding: 30
+            bottomPadding: 25
             visible: parent.count === 0
             text: parent.emptyText
         }
@@ -913,22 +854,10 @@ Item {
                     title: ColorSchemes.translate("tasks.title")
                 }
 
-                Text {
-                    Layout.fillWidth: true
-                    visible: TodoStore.error !== "" || TodoStore.status !== ""
-                    text: TodoStore.error ? TodoStore.error + "\n" + ColorSchemes.translate("storage.retry")
-                        : TodoStore.status
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                RecordStatus {
+                    store: TodoStore
                     color: root.settings.highColor
                     font: root.settings.smallFont
-                    activeFocusOnTab: TodoStore.error !== ""
-                    Accessible.name: text
-                    Accessible.role: TodoStore.error ? Accessible.Button : Accessible.StaticText
-                    Accessible.onPressAction: TodoStore.retry()
-                    Keys.onReturnPressed: TodoStore.retry()
-                    Keys.onSpacePressed: TodoStore.retry()
-                    TapHandler { enabled: TodoStore.error !== ""; onTapped: TodoStore.retry() }
                 }
 
                 // The calendar for a task's date, in place of the tasks while it shows
@@ -1176,7 +1105,7 @@ Item {
                     }
                     FelidButton {
                         text: ColorSchemes.translate("common.delete")
-                        primary: true
+                        filled: true
                         fillColor: root.settings.highColor
                         onClicked: root.deleteConfirmed()
                     }
@@ -1292,7 +1221,7 @@ Item {
                         height: quickTask.expanded ? 34 : 30
                         leftPadding: 0
                         rightPadding: 0
-                        primary: true
+                        filled: true
                         leadingGlyph: "\ue145"
                         Accessible.name: ColorSchemes.translate("tasks.addTask")
                         onClicked: quickTask.submit()
@@ -1551,7 +1480,7 @@ Item {
                             FelidButton {
                                 Layout.fillWidth: true
                                 text: ColorSchemes.translate("common.delete")
-                                primary: true
+                                filled: true
                                 fillColor: root.settings.highColor
                                 onClicked: root.deleteConfirmed()
                             }

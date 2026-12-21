@@ -339,8 +339,8 @@ Item {
             }
         }
         popup.choosing = true
-        field.text = ""
-        Qt.callLater(() => field.forceActiveFocus())
+        searchLoader.item.input.text = ""
+        Qt.callLater(() => searchLoader.item?.input.forceActiveFocus())
     }
 
     function pick(place: var) {
@@ -879,7 +879,6 @@ Item {
         onVisibleChanged: {
             if (!visible) {
                 reveal = 0
-                fieldMenu.close()
             }
         }
         onDayChanged: hourly.resetScroll()
@@ -1576,10 +1575,17 @@ Item {
                     }
                 }
 
-                ColumnLayout {
-                    objectName: "search"
+                Loader {
+                    id: searchLoader
                     Layout.fillWidth: true
-                    visible: popup.picking
+                    active: popup.visible && popup.picking
+                    visible: active
+                    sourceComponent: LocationSearch {}
+                }
+
+                component LocationSearch: ColumnLayout {
+                    objectName: "search"
+                    readonly property alias input: field
                     spacing: 0
 
                     FieldMenu {

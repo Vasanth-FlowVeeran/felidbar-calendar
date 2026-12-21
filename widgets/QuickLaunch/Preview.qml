@@ -24,7 +24,8 @@ Item {
     signal action(string id, var values)
     signal cancelled()
 
-    visible: (kind === "text" && (content.text || content.icon) || kind === "image" && content.image_data || editing)
+    visible: hasPreview
+    readonly property bool hasPreview: (kind === "text" && (content.text || content.icon) || kind === "image" && content.image_data || editing)
         && (content.shown || forced)
 
     onEditingChanged: {

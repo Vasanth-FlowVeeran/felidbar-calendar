@@ -143,56 +143,9 @@ Item {
         }
     }
 
-    component FelidButton: Button {
-        id: action
-        property bool filled: false
-        property string leadingGlyph: ""
-        property color fillColor: root.settings.accentColor
-        property color inkColor: root.settings.onAccentColor
-        readonly property color labelColor: !enabled ? root.settings.popupTertiaryTextColor
-            : filled ? inkColor : root.settings.popupTextColor
-
-        implicitHeight: 42
-        leftPadding: 16
-        rightPadding: 16
-        topPadding: 8
-        bottomPadding: 8
-        font: root.settings.popupFont
-
-        contentItem: Item {
-            implicitWidth: actionLabel.implicitWidth
-            implicitHeight: actionLabel.implicitHeight
-            Row {
-                id: actionLabel
-                anchors.centerIn: parent
-                spacing: 4
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: action.leadingGlyph !== ""
-                    text: action.leadingGlyph
-                    font.family: root.theme.popup.iconFont.family
-                    font.pixelSize: 16
-                    color: action.labelColor
-                }
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: action.text
-                    font: action.font
-                    color: action.labelColor
-                }
-            }
-        }
-
-        background: Rectangle {
-            radius: action.down ? 12 : height / 2
-            color: !action.enabled ? root.settings.cardColor
-                : action.filled ? Qt.tint(action.fillColor, Qt.alpha(action.inkColor, action.hovered ? 0.12 : 0))
-                : action.hovered ? root.settings.popupHoverColor : root.settings.tonalColor
-            border.width: action.visualFocus ? 2 : 0
-            border.color: action.filled ? action.inkColor
-                : Qt.alpha(root.settings.accentColor, action.visualFocus || action.hovered ? 1 : 0.45)
-            Behavior on radius { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-        }
+    component FelidButton: RecordButton {
+        paletteSource: root.settings
+        iconFamily: root.theme.popup.iconFont.family
     }
 
     component ViewTab: FelidButton {
@@ -815,22 +768,10 @@ Item {
                     }
                 }
 
-                Text {
-                    Layout.fillWidth: true
-                    visible: NotesStore.error !== "" || NotesStore.status !== ""
-                    text: NotesStore.error ? NotesStore.error + "\n" + ColorSchemes.translate("storage.retry")
-                        : NotesStore.status
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                RecordStatus {
+                    store: NotesStore
                     color: root.settings.popupCriticalColor
                     font: root.settings.smallFont
-                    activeFocusOnTab: NotesStore.error !== ""
-                    Accessible.name: text
-                    Accessible.role: NotesStore.error ? Accessible.Button : Accessible.StaticText
-                    Accessible.onPressAction: NotesStore.retry()
-                    Keys.onReturnPressed: NotesStore.retry()
-                    Keys.onSpacePressed: NotesStore.retry()
-                    TapHandler { enabled: NotesStore.error !== ""; onTapped: NotesStore.retry() }
                 }
 
                 // The notes board
@@ -842,16 +783,12 @@ Item {
                     color: root.settings.cardColor
                     visible: !root.editing && root.count === 0
 
-                    Text {
+                    RecordEmpty {
                         id: emptyMessage
+                        paletteSource: root.settings
                         anchors.centerIn: parent
                         width: parent.width - 32
-                        horizontalAlignment: Text.AlignHCenter
                         text: ColorSchemes.translate("notes.aSpaceForYourIdeasCreate")
-                        textFormat: Text.PlainText
-                        wrapMode: Text.Wrap
-                        color: root.settings.popupSecondaryTextColor
-                        font: root.settings.popupFont
                     }
                 }
 
@@ -1228,8 +1165,9 @@ Item {
                         Behavior on color { ColorAnimation { duration: 140 } }
                     }
 
-                    TextArea {
+                    RecordEditor {
                         id: editor
+                        paletteSource: root.settings
 
                         ContextMenu.menu: null
                         TextMenuHandlers { edit: editor }
@@ -1241,15 +1179,10 @@ Item {
                         width: editorScroll.availableWidth
                         height: Math.max(editorScroll.availableHeight, contentHeight + topPadding + bottomPadding)
                         verticalAlignment: Text.AlignTop
-                        wrapMode: TextEdit.Wrap
                         selectByMouse: true
                         persistentSelection: textMenu.edit === editor
-                        selectionColor: root.settings.accentColor
-                        selectedTextColor: root.settings.onAccentColor
                         placeholderText: ColorSchemes.translate("notes.writeYourNote")
-                        color: root.settings.popupTextColor
                         placeholderTextColor: root.settings.popupSecondaryTextColor
-                        font: root.settings.popupFont
                         background: Item {}
                         Accessible.name: ColorSchemes.translate("notes.noteContent")
                     }

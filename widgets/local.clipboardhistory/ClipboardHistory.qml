@@ -720,9 +720,14 @@ Item {
                     }
                 }
 
-                Rectangle {
+                Loader {
                     Layout.fillWidth: true
-                    visible: root.pendingAction !== ""
+                    active: root.pendingAction !== ""
+                    visible: active
+                    sourceComponent: Confirmation {}
+                }
+
+                component Confirmation: Rectangle {
                     implicitHeight: confirmation.implicitHeight + 20
                     radius: 18
                     color: Qt.tint(root.settings.popupColor, Qt.alpha(root.theme.colors.critical, 0.19))

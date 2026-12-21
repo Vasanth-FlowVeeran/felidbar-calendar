@@ -152,7 +152,8 @@ Label {
         reminderStore.load()
         calendar.holidaysExpanded = false
         calendar.daysActive = true
-        calendarScroll.contentY = 0
+        calendarLoader.active = true
+        calendar.view.contentY = 0
         placePopup()
         calendar.open()
     }
@@ -569,7 +570,8 @@ Label {
 
     MovableBackdropPopup {
         id: calendar
-        dragHandle: clockCard
+        readonly property CalendarView view: calendarLoader.item as CalendarView
+        dragHandle: view?.handle ?? null
         Component.onCompleted: Qt.callLater(() => {
             hoverPreview = (clock.bar as Layouts.PopupWatchingBar)?.watchPopup(calendar, () => clock.toggleCalendar(),
                 () => triggerHover.hovered, () => panelHover.hovered, null) ?? null
@@ -596,10 +598,10 @@ Label {
         readonly property string selectedHoliday: clock.showHolidays ? Addon.Holidays.nameOn(selected) : ""
         readonly property string selectedMoonPhase: MoonPhase.forDate(selected)
         readonly property var reminders: daysActive && remindersExpanded ? clock.reminderStore.forDate(clock.reminderStore.dateKey(selected)) : []
-        readonly property date reminderDate: Date.fromLocaleDateString(Qt.locale("C"), dateField.text, "dd/MM/yyyy")
-        readonly property bool validReminder: titleField.text.trim() !== ""
-            && clock.reminderStore.validTime(timeField.text) && Qt.formatDate(reminderDate, "dd/MM/yyyy") === dateField.text
-            && dateField.text !== ""
+        readonly property date reminderDate: Date.fromLocaleDateString(Qt.locale("C"), view?.dateInput.text ?? "", "dd/MM/yyyy")
+        readonly property bool validReminder: !!view && view.titleInput.text.trim() !== ""
+            && clock.reminderStore.validTime(view.timeInput.text) && Qt.formatDate(reminderDate, "dd/MM/yyyy") === view.dateInput.text
+            && view.dateInput.text !== ""
 
         onRemindersChanged: {
             reminderMenu.close()
@@ -629,7 +631,7 @@ Label {
 
         function showLowerContent() {
             if (visible)
-                calendarScroll.contentY = Math.max(0, calendarScroll.contentHeight - calendarScroll.height)
+                view.contentY = Math.max(0, view.contentHeight - view.height)
         }
 
         function openReminder(entry: var) {
@@ -642,15 +644,15 @@ Label {
             }
             holidaysExpanded = false
             editingId = entry?.id ?? ""
-            titleField.text = entry?.title ?? ""
-            dateField.text = Qt.formatDate(entry ? clock.reminderStore.readDate(entry.date) : selected, "dd/MM/yyyy")
-            timeField.text = entry?.time ?? "09:00"
+            view.titleInput.text = entry?.title ?? ""
+            view.dateInput.text = Qt.formatDate(entry ? clock.reminderStore.readDate(entry.date) : selected, "dd/MM/yyyy")
+            view.timeInput.text = entry?.time ?? "09:00"
             editingReminder = true
             Qt.callLater(() => {
                 if (visible && editingReminder) {
                     showLowerContent()
-                    titleField.forceActiveFocus()
-                    titleField.cursorPosition = titleField.length
+                    view.titleInput.forceActiveFocus()
+                    view.titleInput.cursorPosition = view.titleInput.length
                 }
             })
         }
@@ -659,7 +661,7 @@ Label {
             if (!validReminder)
                 return
             const key = clock.reminderStore.dateKey(reminderDate)
-            if (clock.reminderStore.save(editingId, titleField.text.trim(), key, timeField.text)) {
+            if (clock.reminderStore.save(editingId, view.titleInput.text.trim(), key, view.timeInput.text)) {
                 // Preserve the civil date when moving from the typed field to the local month grid.
                 const [year, month, day] = key.split("-").map(Number)
                 const date = new Date(2000, 0, 1, 12)
@@ -713,7 +715,7 @@ Label {
         objectName: "calendar"
         title: ColorSchemes.translate("calendar.calendar")
         width: Math.min(360, clock.Screen.width - 16)
-        height: Math.min(calendarScroll.contentHeight, clock.Screen.desktopAvailableHeight - 24
+        height: Math.min(view?.contentHeight ?? 0, clock.Screen.desktopAvailableHeight - 24
             - (clock.edge === "top" || clock.edge === "bottom" ? clock.bar.height : 0))
         anchor: clock
         font: clock.settings.popupFont
@@ -783,9 +785,19 @@ Label {
                 }
             }
 
-            Flickable {
-                id: calendarScroll
+            PanelContentLoader {
+                id: calendarLoader
                 anchors.fill: parent
+                panelVisible: calendar.visible
+                sourceComponent: CalendarView {}
+            }
+
+            component CalendarView: Flickable {
+                id: calendarScroll
+                readonly property alias handle: clockCard
+                readonly property alias titleInput: titleField
+                readonly property alias dateInput: dateField
+                readonly property alias timeInput: timeField
                 contentWidth: width
                 contentHeight: popupContent.implicitHeight + 24
                 boundsBehavior: Flickable.StopAtBounds
@@ -926,86 +938,82 @@ Label {
                                 Repeater {
                                     model: calendar.daysActive ? calendar.weekCount * 7 : 0
 
-                                    delegate: DayButton {
-                                        date: new Date(calendar.year, calendar.month, index + 1 - calendar.leadingDays, 12)
-                                    }
-                                }
+                                    delegate: Button {
+                                        id: day
+                                        required property int index
+                                        readonly property date date: new Date(calendar.year, calendar.month, index + 1 - calendar.leadingDays, 12)
+                                        readonly property bool inMonth: date.getMonth() === calendar.month
+                                        readonly property bool today: calendar.isToday(date)
+                                        readonly property bool selectedDay: date.getTime() === calendar.selected.getTime()
+                                        readonly property string holiday: inMonth && clock.showHolidays ? Addon.Holidays.nameOn(date) : ""
+                                        readonly property bool hasReminder: inMonth
+                                            && (clock.reminderStore.pendingDays[clock.reminderStore.dateKey(date)] ?? false)
+                                        readonly property color selectionTone: holiday ? clock.settings.holidayColor : today
+                                            ? clock.settings.currentDayColor : clock.settings.accentColor
+                                        readonly property color selectionInk: clock.filledText(selectionTone)
 
-                                component DayButton: Button {
-                                    id: day
-                                    required property int index
-                                    required property date date
-                                    readonly property bool inMonth: date.getMonth() === calendar.month
-                                    readonly property bool today: calendar.isToday(date)
-                                    readonly property bool selectedDay: date.getTime() === calendar.selected.getTime()
-                                    readonly property string holiday: inMonth && clock.showHolidays ? Addon.Holidays.nameOn(date) : ""
-                                    readonly property bool hasReminder: inMonth
-                                        && (clock.reminderStore.pendingDays[clock.reminderStore.dateKey(date)] ?? false)
-                                    readonly property color selectionTone: holiday ? clock.settings.holidayColor : today
-                                        ? clock.settings.currentDayColor : clock.settings.accentColor
-                                    readonly property color selectionInk: clock.filledText(selectionTone)
-
-                                    Layout.fillWidth: true
-                                    Layout.minimumWidth: 0
-                                    implicitHeight: 32
-                                    text: date.getDate()
-                                    font: clock.settings.popupFont
-                                    leftPadding: 0
-                                    rightPadding: 0
-                                    topPadding: 0
-                                    bottomPadding: 0
-                                    Accessible.name: calendar.locale.toString(date, ColorSchemes.translate("calendar.weekdayDateFormat"))
-                                        + (today ? ColorSchemes.translate("calendar.todaySuffix") : "") + (holiday ? `, ${holiday}` : "")
-                                        + (hasReminder ? ColorSchemes.translate("calendar.remindersSuffix") : "")
-                                    Accessible.selected: selectedDay
-                                    onClicked: {
-                                        calendar.holidaysExpanded = false
-                                        calendar.selectDate(date)
-                                    }
-                                    HoverHandler { cursorShape: Qt.PointingHandCursor }
-
-                                    contentItem: PopupText {
-                                        text: day.text
-                                        color: day.selectedDay ? day.selectionInk
-                                            : day.holiday ? clock.surfaceText(clock.settings.holidayColor, clock.settings.popupCardColor) : clock.settings.popupTextColor
-                                        opacity: day.inMonth ? 1 : 0.40
-                                        horizontalAlignment: Text.AlignHCenter
-                                        verticalAlignment: Text.AlignVCenter
-                                        bottomPadding: day.holiday || day.hasReminder ? 4 : 0
-                                    }
-                                    background: Item {
-                                        Rectangle {
-                                            anchors.centerIn: parent
-                                            width: Math.min(parent.width, day.selectedDay ? 34 : 32)
-                                            height: parent.height
-                                            radius: day.down ? 8 : day.selectedDay ? 11 : height / 2
-                                            color: day.selectedDay ? day.selectionTone
-                                                : day.down ? clock.theme.colors.controlPressed
-                                                : day.hovered ? clock.theme.colors.controlHover : "transparent"
-                                            border.width: day.visualFocus ? 2 : day.today && !day.selectedDay ? 1 : 0
-                                            border.color: day.selectedDay ? day.selectionInk
-                                                : day.visualFocus ? clock.settings.popupTextColor : day.selectionTone
+                                        Layout.fillWidth: true
+                                        Layout.minimumWidth: 0
+                                        implicitHeight: 32
+                                        text: date.getDate()
+                                        font: clock.settings.popupFont
+                                        leftPadding: 0
+                                        rightPadding: 0
+                                        topPadding: 0
+                                        bottomPadding: 0
+                                        Accessible.name: calendar.locale.toString(date, ColorSchemes.translate("calendar.weekdayDateFormat"))
+                                            + (today ? ColorSchemes.translate("calendar.todaySuffix") : "") + (holiday ? `, ${holiday}` : "")
+                                            + (hasReminder ? ColorSchemes.translate("calendar.remindersSuffix") : "")
+                                        Accessible.selected: selectedDay
+                                        onClicked: {
+                                            calendar.holidaysExpanded = false
+                                            calendar.selectDate(date)
                                         }
-                                        Row {
-                                            anchors.horizontalCenter: parent.horizontalCenter
-                                            anchors.bottom: parent.bottom
-                                            anchors.bottomMargin: 2
-                                            spacing: 3
+                                        HoverHandler { cursorShape: Qt.PointingHandCursor }
 
+                                        contentItem: PopupText {
+                                            text: day.text
+                                            color: day.selectedDay ? day.selectionInk
+                                                : day.holiday ? clock.surfaceText(clock.settings.holidayColor, clock.settings.popupCardColor) : clock.settings.popupTextColor
+                                            opacity: day.inMonth ? 1 : 0.40
+                                            horizontalAlignment: Text.AlignHCenter
+                                            verticalAlignment: Text.AlignVCenter
+                                            bottomPadding: day.holiday || day.hasReminder ? 4 : 0
+                                        }
+                                        background: Item {
                                             Rectangle {
-                                                visible: !!day.holiday
-                                                width: 4
-                                                height: width
-                                                radius: width / 2
-                                                color: day.selectedDay ? day.selectionInk : clock.settings.holidayColor
+                                                anchors.centerIn: parent
+                                                width: Math.min(parent.width, day.selectedDay ? 34 : 32)
+                                                height: parent.height
+                                                radius: day.down ? 8 : day.selectedDay ? 11 : height / 2
+                                                color: day.selectedDay ? day.selectionTone
+                                                    : day.down ? clock.theme.colors.controlPressed
+                                                    : day.hovered ? clock.theme.colors.controlHover : "transparent"
+                                                border.width: day.visualFocus ? 2 : day.today && !day.selectedDay ? 1 : 0
+                                                border.color: day.selectedDay ? day.selectionInk
+                                                    : day.visualFocus ? clock.settings.popupTextColor : day.selectionTone
                                             }
-                                            Rectangle {
-                                                visible: day.hasReminder
-                                                width: 6
-                                                height: 3
-                                                anchors.verticalCenter: parent.verticalCenter
-                                                radius: height / 2
-                                                color: day.selectedDay ? day.selectionInk : clock.settings.reminderColor
+                                            Row {
+                                                anchors.horizontalCenter: parent.horizontalCenter
+                                                anchors.bottom: parent.bottom
+                                                anchors.bottomMargin: 2
+                                                spacing: 3
+
+                                                Rectangle {
+                                                    visible: !!day.holiday
+                                                    width: 4
+                                                    height: width
+                                                    radius: width / 2
+                                                    color: day.selectedDay ? day.selectionInk : clock.settings.holidayColor
+                                                }
+                                                Rectangle {
+                                                    visible: day.hasReminder
+                                                    width: 6
+                                                    height: 3
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    radius: height / 2
+                                                    color: day.selectedDay ? day.selectionInk : clock.settings.reminderColor
+                                                }
                                             }
                                         }
                                     }

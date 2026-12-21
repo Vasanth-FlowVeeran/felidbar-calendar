@@ -898,11 +898,16 @@ Item {
                         color: quickLaunch.settings.popupDividerColor
                     }
 
-                    Preview {
+                    Loader {
                         id: preview
-
                         Layout.fillHeight: true
                         Layout.preferredWidth: Math.round(quickLaunch.settings.popupWidth * 0.4)
+                        active: popup.visible && list.currentIndex >= 0
+                        visible: !!item?.hasPreview
+                        sourceComponent: ResultPreview {}
+                    }
+
+                    component ResultPreview: Preview {
                         textColor: quickLaunch.settings.popupSecondaryTextColor
                         font: quickLaunch.settings.popupSmallFont
                         strongFont: quickLaunch.settings.popupStrongFont
