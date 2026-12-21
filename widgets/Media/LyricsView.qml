@@ -2,12 +2,16 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Effects
 
 ListView {
     id: lyricsList
 
     required property LyricsController controller
     required property QtObject settings
+    readonly property int focusLine: controller.synced && controller.lines[controller.lineIndex]?.text.trim()
+        ? controller.lineIndex : -1
+    readonly property bool supportsBlur: GraphicsInfo.api !== GraphicsInfo.Software
 
     clip: true
     spacing: 12
@@ -19,6 +23,7 @@ ListView {
     ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOff }
 
     onMovementStarted: focusAnimation.stop()
+    Component.onCompleted: initialLyricsFocus.restart()
     onVisibleChanged: {
         if (visible)
             initialLyricsFocus.restart()
@@ -47,6 +52,8 @@ ListView {
             resetFollow()
             return
         }
+        // The previous verse can lose a wrapped row when its font shrinks.
+        forceLayout()
         if (!itemAtIndex(index)) {
             focusAnimation.stop()
             positionViewAtIndex(index, ListView.Contain)
@@ -85,8 +92,8 @@ ListView {
         required property int index
         required property var modelData
         readonly property bool singing: current && tokenPositions.length !== 0
-        readonly property bool current: lyricsList.controller.synced && index === lyricsList.controller.lineIndex
-            && modelData.text.trim() !== ""
+        readonly property bool current: index === lyricsList.focusLine && index >= 0
+        readonly property int distance: lyricsList.focusLine < 0 ? 0 : Math.abs(index - lyricsList.focusLine)
         readonly property var tokenPositions: {
             const text = lyricLayout.text
             if (!current || lyricLayout.width <= 0 || lyricLayout.contentHeight <= 0)
@@ -117,14 +124,13 @@ ListView {
         height: modelData.text.trim() === "" ? 3 : lyricLayout.contentHeight + (current ? 14 : 8)
         Accessible.role: Accessible.StaticText
         Accessible.name: modelData.text
-        opacity: {
-            if (!lyricsList.controller.synced || lyricsList.controller.lineIndex < 0)
-                return 1
-            const distance = Math.abs(index - lyricsList.controller.lineIndex)
-            return distance <= 1 ? 1 : distance === 2 ? 0.76 : 0.56
+        opacity: distance === 0 ? 1 : Math.max(0.2, 0.68 - (distance - 1) * 0.16)
+        scale: distance === 0 ? 1 : 0.92
+        Behavior on scale {
+            NumberAnimation { duration: 380; easing.type: Easing.OutCubic }
         }
         Behavior on opacity {
-            NumberAnimation { duration: 170; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: 320; easing.type: Easing.OutCubic }
         }
 
         TextEdit {
@@ -144,6 +150,15 @@ ListView {
                 : lyricLine.current ? lyricsList.settings.lyricWordColor
                 : lyricsList.controller.synced ? lyricsList.settings.popupSecondaryTextColor : lyricsList.settings.popupTextColor
             font: lyricLine.current ? lyricsList.settings.currentLyricFont : lyricsList.settings.lyricFont
+            // Keep the animated words and the offscreen cache out of the blur pass.
+            layer.enabled: lyricsList.supportsBlur && lyricLine.distance > 0 && lyricLine.distance <= 3 && text.length > 0
+                && lyricLine.y < lyricsList.contentY + lyricsList.height
+                && lyricLine.y + lyricLine.height > lyricsList.contentY
+            layer.effect: MultiEffect {
+                blurEnabled: true
+                blurMax: 12
+                blur: Math.min(1, lyricLine.distance * 0.3)
+            }
         }
 
         Repeater {

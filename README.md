@@ -106,7 +106,7 @@ The v2 screenshots use sample data. Select an image to see it at full size.
 
 </details>
 
-**Media** — open the lyrics view to follow the song without playback controls taking up space. Use the back arrow to return. Repeat and shuffle appear when the player supports them.
+**Media** — click the lyrics icon in the upper-right corner or right-click the cover art. Synced lyrics follow the music and keep the current line in focus. Use the back arrow to return. Repeat and shuffle appear when the player supports them.
 
 ![Compact player and immersive lyrics with a sample track](.github/assets/media.png)
 

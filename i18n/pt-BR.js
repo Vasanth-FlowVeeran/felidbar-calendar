@@ -877,7 +877,6 @@ var messages = {
     "media.estimatedTimingLrclib": "Destaque estimado · LRCLIB",
     "media.instrumentalTrack": "Faixa instrumental",
     "media.lookingForLyrics": "Buscando letra…",
-    "media.lyrics": "LETRA",
     "media.next": "Próxima",
     "media.noLyricsFoundForThisTrack": "Letra não encontrada para esta faixa",
     "media.nothingPlaying": "Nada tocando",

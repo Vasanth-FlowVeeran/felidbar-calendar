@@ -877,7 +877,6 @@ var messages = {
     "media.estimatedTimingLrclib": "Estimated timing · LRCLIB",
     "media.instrumentalTrack": "Instrumental track",
     "media.lookingForLyrics": "Looking for lyrics…",
-    "media.lyrics": "LYRICS",
     "media.next": "Next",
     "media.noLyricsFoundForThisTrack": "No lyrics found for this track",
     "media.nothingPlaying": "Nothing playing",

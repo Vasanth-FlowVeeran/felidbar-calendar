@@ -6,7 +6,6 @@ import "../../layouts" as Layouts
 import QtQuick.Controls
 import QtQuick.Effects
 import QtQuick.Layouts
-import QtQuick.Templates as Templates
 import QtQuick.Shapes
 import Yasb
 import Yasb.Bar
@@ -420,6 +419,7 @@ Item {
         property bool active: false
         property bool primary: false
         property bool utility: false
+        property int iconSize: primary ? media.settings.playIconSize : utility ? 24 : media.settings.controlIconSize
         property bool groupStart: false
         property bool groupEnd: false
 
@@ -467,8 +467,7 @@ Item {
             font.variableAxes: !button.utility
                 ? Object.assign({}, media.settings.popupIconFont.variableAxes, { "FILL": 1 })
                 : media.settings.popupIconFont.variableAxes
-            font.pixelSize: button.primary ? media.settings.playIconSize
-                : button.utility ? 24 : media.settings.controlIconSize
+            font.pixelSize: button.iconSize
             color: button.primary ? media.settings.primaryGlyphColor
                 : button.utility && !button.active ? media.settings.popupSecondaryTextColor : media.settings.popupTextColor
             horizontalAlignment: Text.AlignHCenter
@@ -538,7 +537,6 @@ Item {
         onVisibleChanged: {
             if (!visible) {
                 reveal = 0
-                options.close()
                 if (volumeFlush.running)
                     flushVolume()
                 clearVolume()
@@ -561,7 +559,7 @@ Item {
             barEdge: media.edge
 
             WheelHandler {
-                enabled: !popup.showLyrics && !volumeBoxHover.hovered && !options.visible
+                enabled: !popup.showLyrics && !volumeBoxHover.hovered
                 onWheel: event => {
                     const delta = event.angleDelta.y || event.angleDelta.x
                     if (delta !== 0)
@@ -636,7 +634,7 @@ Item {
                         ToolTip.text: Accessible.name
                         onClicked: {
                             popup.showLyrics = false
-                            moreButton.forceActiveFocus(focusReason)
+                            lyricsButton.forceActiveFocus(focusReason)
                         }
 
                         background: Rectangle {
@@ -744,7 +742,7 @@ Item {
                         }
                     }
                     PlayerButton {
-                        id: moreButton
+                        id: lyricsButton
                         anchors.right: parent.right
                         anchors.rightMargin: 11
                         y: 11
@@ -752,49 +750,16 @@ Item {
                         height: 30
                         groupStart: true
                         groupEnd: true
-                        glyph: "\ue5d3"
-                        Accessible.name: ColorSchemes.translate("common.actionsFor").arg(player.appName)
-                        onClicked: options.visible ? options.close() : options.open()
-                        Templates.Menu {
-                            id: options
-                            popupType: Popup.Item
-                            closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
-                            x: moreButton.width - width
-                            y: moreButton.height + 4
-                            width: Math.max(152, lyricsButton.contentItem.implicitWidth + 32)
-                            height: lyricsButton.implicitHeight + 2 * padding
-                            padding: 5
-                            contentItem: ListView {
-                                model: options.contentModel
-                                currentIndex: options.currentIndex
-                                interactive: false
-                            }
-                            background: Rectangle {
-                                radius: 16
-                                color: media.settings.popupColor
-                                border.color: media.theme.popup.border
-                            }
-                            Templates.MenuItem {
-                                id: lyricsButton
-                                text: ColorSchemes.translate("media.showLyrics")
-                                implicitHeight: 36
-                                hoverEnabled: true
-                                contentItem: Text {
-                                    text: lyricsButton.text
-                                    font: media.settings.popupFont
-                                    color: media.settings.popupTextColor
-                                    horizontalAlignment: Text.AlignHCenter
-                                    verticalAlignment: Text.AlignVCenter
-                                }
-                                background: Rectangle {
-                                    radius: 12
-                                    color: lyricsButton.highlighted || lyricsButton.hovered ? media.settings.tonalColor : "transparent"
-                                }
-                                onTriggered: {
-                                    popup.showLyrics = true
-                                    sourceButton.forceActiveFocus()
-                                }
-                            }
+                        utility: true
+                        iconSize: 19
+                        glyph: "\uec0b"
+                        Accessible.name: ColorSchemes.translate("media.showLyrics")
+                        ToolTip.visible: hovered && visible
+                        ToolTip.delay: 500
+                        ToolTip.text: Accessible.name
+                        onClicked: {
+                            popup.showLyrics = true
+                            sourceButton.forceActiveFocus(focusReason)
                         }
                     }
                 }
@@ -854,7 +819,7 @@ Item {
                         cursorShape: Qt.PointingHandCursor
                         onClicked: mouse => {
                             if (mouse.button === Qt.RightButton) {
-                                options.open()
+                                lyricsButton.click()
                                 return
                             }
                             player.openApp()

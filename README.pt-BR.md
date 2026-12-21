@@ -106,7 +106,7 @@ As capturas da v2 usam dados de exemplo. Clique em uma imagem para vê-la em tam
 
 </details>
 
-**Mídia** — abra a letra para acompanhar a música sem os controles de reprodução ocupando espaço. Use a seta para voltar. As opções de repetir e embaralhar aparecem quando o player oferece esses recursos.
+**Mídia** — clique no ícone de letra no canto superior direito ou clique com o botão direito na capa. As letras sincronizadas acompanham a música e mantêm o verso atual em foco. Use a seta para voltar. As opções de repetir e embaralhar aparecem quando o player oferece esses recursos.
 
 ![Player compacto e letra em modo imersivo com uma faixa de exemplo](.github/assets/media.png)
 

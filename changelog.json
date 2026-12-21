@@ -15,7 +15,8 @@
       "Remove Restart Explorer and Terminal as administrator from the bar menu. The regular Terminal shortcut remains available.",
       "Manage network connections, Bluetooth, displays and energy settings from Control Center. Choose up to ten quick tiles, plus audio and media panels. Show or hide the Control Center and Power Menu buttons independently.",
       "Show national holidays from Nager.Date based on the Windows regional format and save each year for offline use. Add hourly weather and an option to keep the notification bell visible.",
-      "Refresh media controls and release idle panels. Preserve unsaved notes for ten minutes after closing the panel."
+      "Open lyrics with one click. Synced lyrics center the current line and gradually blur nearby lines on supported hardware.",
+      "Release idle panels and preserve unsaved notes for ten minutes after closing the panel."
     ]
   },
   {
