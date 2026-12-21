@@ -535,7 +535,7 @@ Item {
             text: weather.glyph
             color: weatherHover.color
             opacity: forecast.ready ? 1 : 0.55
-            font.pixelSize: weather.settings.iconSize
+            font.pixelSize: Math.round(weather.settings.iconSize * 8 / 9)
 
             BarIconHover {
                 id: weatherHover
