@@ -886,58 +886,31 @@ Item {
             scale: 0.95 + popup.reveal * 0.05
             transformOrigin: root.edge === "bottom" ? Item.Bottom : Item.Top
 
-            Timer {
-                interval: 10000
-                running: contentLoader.active && !popup.visible && !draftExpiry.running
-                onTriggered: contentLoader.active = false
-            }
-
-            Loader {
+            PanelContentLoader {
                 id: contentLoader
                 anchors.fill: parent
                 anchors.margins: panelStyle.margin
-                active: false
+                panelVisible: popup.visible
+                retain: draftExpiry.running
                 sourceComponent: TasksView {}
             }
 
             component TasksView: ColumnLayout {
-                readonly property alias heading: headerTitle
+                readonly property alias heading: recordHeading.dragHandle
                 readonly property alias quickField: quickTask
                 spacing: panelStyle.gap
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: panelStyle.headerHeight
+                RecordHeading {
+                    id: recordHeading
+                    panel: popup
+                    cardColor: root.settings.cardColor
+                    accentColor: root.settings.accentColor
+                    textColor: root.settings.popupTextColor
+                    titleFont: root.settings.popupTitleFont
                     spacing: panelStyle.gap
-
-                    Rectangle {
-                        implicitWidth: 32
-                        implicitHeight: 32
-                        radius: 11
-                        color: root.settings.cardColor
-                        Text {
-                            anchors.centerIn: parent
-                            text: root.settings.icons.todo
-                            font.family: root.theme.popup.iconFont.family
-                            font.pixelSize: 20
-                            color: root.settings.accentColor
-                        }
-                    }
-
-                    Text {
-                        id: headerTitle
-                        Layout.fillWidth: true
-                        elide: Text.ElideRight
-                        text: ColorSchemes.translate("tasks.title")
-                        color: root.settings.popupTextColor
-                        font: root.settings.popupTitleFont
-                    }
-
-                    PopupPinButton {
-                        panelWindow: popup
-                        Layout.preferredWidth: 30
-                        Layout.preferredHeight: 30
-                    }
+                    Layout.preferredHeight: panelStyle.headerHeight
+                    glyph: root.settings.icons.todo
+                    title: ColorSchemes.translate("tasks.title")
                 }
 
                 Text {

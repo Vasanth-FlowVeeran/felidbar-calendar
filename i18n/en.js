@@ -1099,7 +1099,6 @@ var messages = {
     "weather.clear": "Clear",
     "weather.cloudCover": "Cloud cover",
     "weather.cloudiness": "Cloudiness",
-    "weather.cloudy": "Cloudy",
     "weather.mostlyClear": "Mostly clear",
     "weather.partlyCloudy": "Partly cloudy",
     "weather.overcast": "Overcast",

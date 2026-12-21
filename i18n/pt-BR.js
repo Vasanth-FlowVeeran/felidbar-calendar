@@ -1099,7 +1099,6 @@ var messages = {
     "weather.clear": "Céu limpo",
     "weather.cloudCover": "Cobertura de nuvens",
     "weather.cloudiness": "Nebulosidade",
-    "weather.cloudy": "Nublado",
     "weather.mostlyClear": "Predominantemente limpo",
     "weather.partlyCloudy": "Parcialmente nublado",
     "weather.overcast": "Encoberto",

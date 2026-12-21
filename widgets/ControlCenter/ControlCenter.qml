@@ -1513,19 +1513,12 @@ Item {
             transformOrigin: center.edge === "bottom" ? Item.Bottom : Item.Top
             HoverHandler { id: panelHover }
 
-            Loader {
+            PanelContentLoader {
                 id: contentLoader
                 anchors.fill: parent
                 anchors.margins: 14
-                active: false
+                panelVisible: popup.visible
                 sourceComponent: ControlView {}
-            }
-
-            // Keep the view through the exit animation and quick reopenings.
-            Timer {
-                interval: 10000
-                running: contentLoader.active && !popup.visible
-                onTriggered: contentLoader.active = false
             }
 
             component ControlView: Flickable {

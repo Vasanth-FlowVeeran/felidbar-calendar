@@ -202,28 +202,19 @@ Item {
         return template.replace(/\{(\w+)\}/g, (match, key) => weather.values[key] ?? match)
     }
 
-    function conditionName(condition = forecast.condition): string {
-        return ({
-            sunnyDay: ColorSchemes.translate("weather.sunny"), clearNight: ColorSchemes.translate("weather.clear"),
-            cloudyDay: ColorSchemes.translate("weather.cloudy"), cloudyNight: ColorSchemes.translate("weather.cloudy"),
-            foggyDay: ColorSchemes.translate("weather.fog"), foggyNight: ColorSchemes.translate("weather.fog"),
-            drizzleDay: ColorSchemes.translate("weather.drizzle"), drizzleNight: ColorSchemes.translate("weather.drizzle"),
-            rainyDay: ColorSchemes.translate("weather.rainShowers"), rainyNight: ColorSchemes.translate("weather.rainShowers"),
-            snowyDay: ColorSchemes.translate("weather.snow"), snowyNight: ColorSchemes.translate("weather.snow"),
-            thunderstormDay: ColorSchemes.translate("weather.thunderstorm"), thunderstormNight: ColorSchemes.translate("weather.thunderstorm")
-        })[condition] ?? (condition === forecast.condition ? weather.values.condition_text : "")
-    }
+    readonly property string currentDescription: conditionDescription(forecast.current) || values.condition_text || ""
 
     function conditionDescription(data: var): string {
         const key = ({
-            0: "clear", 1: "mostlyClear", 2: "partlyCloudy", 3: "overcast", 45: "fog", 48: "rimeFog",
+            0: data?.isDay || data?.condition === "sunnyDay" ? "sunny" : "clear",
+            1: "mostlyClear", 2: "partlyCloudy", 3: "overcast", 45: "fog", 48: "rimeFog",
             51: "lightDrizzle", 53: "drizzle", 55: "heavyDrizzle", 56: "freezingDrizzle", 57: "freezingDrizzle",
             61: "lightRain", 63: "rain", 65: "heavyRain", 66: "freezingRain", 67: "freezingRain",
             71: "lightSnow", 73: "snow", 75: "heavySnow", 77: "snowGrains",
             80: "rainShowers", 81: "rainShowers", 82: "heavyRainShowers", 85: "snowShowers", 86: "snowShowers",
             95: "thunderstorm", 96: "thunderstormWithHail", 99: "thunderstormWithHail"
         })[data?.weatherCode]
-        return key ? ColorSchemes.translate("weather." + key) : data?.text || conditionName(data?.condition)
+        return key ? ColorSchemes.translate("weather." + key) : data?.text ?? ""
     }
 
     // A chance of rain or snow, empty when Open-Meteo has none
@@ -364,7 +355,7 @@ Item {
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
     Accessible.name: !forecast.hasLocation ? ColorSchemes.translate("weather.weatherNoLocationSet")
-        : forecast.ready ? ColorSchemes.translate("weather.conditionsLabel").arg(values.location).arg(values.temp).arg(conditionName())
+        : forecast.ready ? ColorSchemes.translate("weather.conditionsLabel").arg(values.location).arg(values.temp).arg(currentDescription)
         : ColorSchemes.translate("weather.locationLabel").arg(values.location)
     Accessible.onPressAction: togglePopup()
     Keys.onReturnPressed: togglePopup()
@@ -780,7 +771,7 @@ Item {
 
                         Label {
                             Layout.fillWidth: true
-                            text: weather.conditionDescription(forecast.current)
+                            text: weather.currentDescription
                             textFormat: Text.PlainText
                             elide: Text.ElideRight
                             color: weather.settings.popupSecondaryTextColor
@@ -841,7 +832,7 @@ Item {
         readonly property string error: picking ? forecast.searchError : forecast.error
         readonly property var today: forecast.days[0] ?? ({})
         readonly property var rainHours: weather.upcomingHours.slice(0, 12)
-        readonly property var overviewMetrics: [
+        readonly property var overviewMetrics: detailSection.active ? [
             [ColorSchemes.translate("weather.wind"), weather.measure(forecast.current.windSpeed, forecast.unitLabels.windSpeed ?? "", 1),
                 [weather.direction(forecast.current.windDirection),
                 ColorSchemes.translate("weather.gusts").arg(weather.measure(forecast.current.windGusts, forecast.unitLabels.windSpeed ?? "", 0))]
@@ -852,7 +843,7 @@ Item {
                 ColorSchemes.translate("weather.highestHourlyChance"), weather.settings.rainColor, "\uf176"],
             [ColorSchemes.translate("weather.uvToday"), weather.measure(today.uvIndex, "", 1),
                 weather.uvLevel(today.uvIndex), weather.settings.warmColor, "\ue518"]
-        ]
+        ] : []
         readonly property var details: detailSection.active ? [
             [ColorSchemes.translate("weather.uvIndex"), weather.measure(weather.currentHour.uvIndex, "", 1),
                 weather.uvLevel(weather.currentHour.uvIndex), weather.settings.warmColor, "\ue518"],
@@ -1054,7 +1045,7 @@ Item {
 
                                 PopupText {
                                     Layout.fillWidth: true
-                                    text: weather.conditionName()
+                                    text: weather.currentDescription
                                     color: weather.settings.popupTextColor
                                     font: weather.settings.forecastFont
                                 }
@@ -1118,9 +1109,9 @@ Item {
                                 PopupText {
                                     Layout.fillWidth: true
                                     Layout.topMargin: 5
-                                     visible: weather.conditionName(popup.today.condition ?? "") !== ""
-                                     text: ColorSchemes.translate("weather.todayCondition")
-                                         .arg(weather.conditionName(popup.today.condition ?? ""))
+                                    readonly property string description: weather.conditionDescription(popup.today)
+                                    visible: description !== ""
+                                    text: ColorSchemes.translate("weather.todayCondition").arg(description)
                                     color: weather.settings.popupSecondaryTextColor
                                     wrapMode: Text.WordWrap
                                     maximumLineCount: 2

@@ -625,12 +625,6 @@ Item {
         onTriggered: if (!popup.visible) root.closeEditor()
     }
 
-    Timer {
-        interval: 10000
-        running: contentLoader.active && !popup.visible && !draftExpiry.running && !root.editing
-        onTriggered: contentLoader.active = false
-    }
-
     Row {
         id: row
 
@@ -759,16 +753,17 @@ Item {
             scale: 0.95 + popup.reveal * 0.05
             transformOrigin: root.edge === "bottom" ? Item.Bottom : Item.Top
 
-            Loader {
+            PanelContentLoader {
                 id: contentLoader
                 anchors.fill: parent
                 anchors.margins: panelStyle.margin
-                active: false
+                panelVisible: popup.visible
+                retain: draftExpiry.running || root.editing
                 sourceComponent: NotesView {}
             }
 
             component NotesView: ColumnLayout {
-                readonly property alias heading: headerTitle
+                readonly property alias heading: recordHeading.dragHandle
                 readonly property alias listView: notesList
                 readonly property alias titleField: titleEditor
                 readonly property alias bodyField: editor
@@ -790,36 +785,17 @@ Item {
                         onActivated: root.closeEditor()
                     }
 
-                    Rectangle {
-                        visible: !root.editing
-                        implicitWidth: 32
-                        implicitHeight: 32
-                        radius: 11
-                        color: root.settings.cardColor
-                        Text {
-                            anchors.centerIn: parent
-                            text: "\ue873"
-                            font.family: root.theme.popup.iconFont.family
-                            font.pixelSize: 20
-                            color: root.settings.accentColor
-                        }
-                    }
-
-                    Text {
-                        id: headerTitle
-                        Layout.fillWidth: true
-                        elide: Text.ElideRight
-                        text: !root.editing ? ColorSchemes.translate("notes.title") : root.creatingNote ? ColorSchemes.translate("notes.newNote")
+                    RecordHeading {
+                        id: recordHeading
+                        panel: popup
+                        cardColor: root.settings.cardColor
+                        accentColor: root.settings.accentColor
+                        textColor: root.settings.popupTextColor
+                        titleFont: root.settings.popupTitleFont
+                        spacing: panelStyle.gap
+                        glyph: root.editing ? "" : "\ue873"
+                        title: !root.editing ? ColorSchemes.translate("notes.title") : root.creatingNote ? ColorSchemes.translate("notes.newNote")
                             : root.reading ? ColorSchemes.translate("notes.preview") : ColorSchemes.translate("notes.editNote")
-                        textFormat: Text.PlainText
-                        color: root.settings.popupTextColor
-                        font: root.settings.popupTitleFont
-                    }
-
-                    PopupPinButton {
-                        panelWindow: popup
-                        Layout.preferredWidth: 30
-                        Layout.preferredHeight: 30
                     }
                 }
 

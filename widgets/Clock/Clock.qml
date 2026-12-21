@@ -592,10 +592,10 @@ Label {
         readonly property int monthDays: new Date(year, month + 1, 0, 12).getDate()
         readonly property int weekCount: Math.ceil((leadingDays + monthDays) / 7)
         property bool daysActive: false
-        readonly property var monthHolidays: holidaysExpanded ? Addon.Holidays.inMonth(year, month) : []
+        readonly property var monthHolidays: daysActive && holidaysExpanded ? Addon.Holidays.inMonth(year, month) : []
         readonly property string selectedHoliday: clock.showHolidays ? Addon.Holidays.nameOn(selected) : ""
         readonly property string selectedMoonPhase: MoonPhase.forDate(selected)
-        readonly property var reminders: clock.reminderStore.forDate(clock.reminderStore.dateKey(selected))
+        readonly property var reminders: daysActive && remindersExpanded ? clock.reminderStore.forDate(clock.reminderStore.dateKey(selected)) : []
         readonly property date reminderDate: Date.fromLocaleDateString(Qt.locale("C"), dateField.text, "dd/MM/yyyy")
         readonly property bool validReminder: titleField.text.trim() !== ""
             && clock.reminderStore.validTime(timeField.text) && Qt.formatDate(reminderDate, "dd/MM/yyyy") === dateField.text

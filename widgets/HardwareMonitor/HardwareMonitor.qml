@@ -54,7 +54,9 @@ Item {
         return breaks
     }
     readonly property int diskRefresh: Math.max(5000, preferences.interval || driveSettings.popupInterval)
-    readonly property int diskPollInterval: popup.visible ? diskRefresh : driveSettings.updateInterval
+    readonly property bool diskPage: popup.visible && (popup.isOverview || popup.page === "disks")
+    readonly property bool cpuPage: popup.visible && (popup.isOverview || popup.page === "cpu")
+    readonly property int diskPollInterval: diskPage ? diskRefresh : driveSettings.updateInterval
     readonly property bool gpuAvailable: gpu.available
     readonly property var networkInterfaces: network.data.interfaces
     readonly property bool cpuTemperatureMode: preferences.cpuMetric === "temperature"
@@ -81,8 +83,9 @@ Item {
     readonly property var indicatorTitles: HardwareInventory.indicatorTitles
     readonly property var shownIndicators: IndicatorPreferences.visibleKeys(indicatorLayout, gpu.available)
     readonly property bool watchBarCpuTemperature: visible && cpuTemperatureMode && shownIndicators.includes("cpu")
-    readonly property bool watchDisks: (visible && shownIndicators.includes("disk"))
-        || (popup.visible && (popup.isOverview || popup.page === "disks"))
+    readonly property bool watchCpu: watchBarCpuTemperature || cpuPage
+    readonly property bool watchDisks: diskPage || (visible && shownIndicators.includes("disk"))
+    onCpuPageChanged: if (cpuPage) HardwareInventory.readCpuName()
     readonly property bool shareSensors: settings.lhmUrl === driveSettings.lhmUrl
     readonly property var diskReport: DriveLogic.evaluate(
         DriveLogic.join(HardwareInventory.windowsDisks, diskSensors), driveSettings, ColorSchemes.translate)
@@ -164,6 +167,10 @@ Item {
     }
 
     function acceptDiskSensors(tree: var) {
+        if (shareSensors)
+            cpuTemperature = tree !== null ? Sensors.cpuTemperature(tree) : NaN
+        if (!watchDisks)
+            return
         if (tree !== null) {
             diskSensorFailures = 0
             diskSensorsReached = true
@@ -175,8 +182,6 @@ Item {
             if (diskSensors.length)
                 diskSensors = []
         }
-        if (shareSensors)
-            cpuTemperature = tree !== null ? Sensors.cpuTemperature(tree) : NaN
     }
 
     function frequency(mhz: real): string {
@@ -297,9 +302,8 @@ Item {
         endpoint: hardware.driveSettings.lhmUrl
         // CPU tooltips can request a single reading even when periodic polling is off.
         active: endpoint !== ""
-        polling: hardware.watchDisks || (popup.visible && popup.page !== "network")
-            || (hardware.shareSensors && hardware.watchBarCpuTemperature)
-        interval: hardware.diskPollInterval
+        polling: hardware.watchDisks || (hardware.shareSensors && hardware.watchCpu)
+        interval: hardware.shareSensors && hardware.cpuPage ? hardware.diskRefresh : hardware.diskPollInterval
         timeout: 4000
         onSample: tree => hardware.acceptDiskSensors(tree)
     }
@@ -308,8 +312,8 @@ Item {
         id: cpuSensorsReader
         endpoint: hardware.settings.lhmUrl
         active: !hardware.shareSensors && endpoint !== ""
-        polling: popup.visible || hardware.watchBarCpuTemperature
-        interval: hardware.diskPollInterval
+        polling: hardware.watchCpu
+        interval: hardware.cpuPage ? hardware.diskRefresh : hardware.driveSettings.updateInterval
         timeout: 2500
         onSample: tree => hardware.cpuTemperature = tree !== null ? Sensors.cpuTemperature(tree) : NaN
     }
@@ -954,10 +958,9 @@ Item {
         onPageChanged: viewport.contentY = 0
         onVisibleChanged: {
             if (visible) {
-                if (hardware.watchDisks)
+                if (hardware.diskPage)
                     HardwareInventory.refreshDisks(5000)
-                HardwareInventory.readCpuName()
-                if (hardware.shareSensors)
+                if (hardware.shareSensors && (hardware.cpuPage || hardware.diskPage))
                     diskSensorsReader.read()
             } else {
                 if (!hardware.shareSensors && !hardware.watchBarCpuTemperature)

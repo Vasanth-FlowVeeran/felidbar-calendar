@@ -192,8 +192,8 @@ Item {
         id: lyrics
         player: media.player
         active: popup.visible && popup.showLyrics
-        onFollowRequested: Qt.callLater(() => lyricsList?.followPosition())
-        onResetRequested: lyricsList?.resetFollow()
+        onFollowRequested: Qt.callLater(() => (lyricsView.item as LyricsView)?.followPosition())
+        onResetRequested: (lyricsView.item as LyricsView)?.resetFollow()
     }
 
     AudioOutput { id: audio }
@@ -902,11 +902,14 @@ Item {
                             Layout.fillHeight: true
                             visible: lyrics.state === "ready"
 
-                            LyricsView {
-                                id: lyricsList
+                            Loader {
+                                id: lyricsView
                                 anchors.fill: parent
-                                controller: lyrics
-                                settings: media.settings
+                                active: lyrics.active && lyrics.state === "ready"
+                                sourceComponent: LyricsView {
+                                    controller: lyrics
+                                    settings: media.settings
+                                }
                             }
 
                             Rectangle {

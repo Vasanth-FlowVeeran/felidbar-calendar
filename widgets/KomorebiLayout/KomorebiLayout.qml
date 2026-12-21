@@ -60,18 +60,44 @@ Item {
         screenName: root.bar.screenName
     }
 
+    // A command can complete without a native event. The next event supersedes its snapshot.
+    property var snapshot: null
+    readonly property bool connected: komorebi.connected
+    readonly property var nativeWorkspace: komorebi.workspaces.find(ws => ws.active) ?? null
+    Connections {
+        target: komorebi
+        function onDataChanged() {
+            root.snapshot = null
+            stateQuery.obsolete = true
+        }
+    }
+
     Timer {
-        id: startupDelay
-        // Give the native subscription time to start before polling.
         interval: 3000
-        running: !komorebi.connected
+        running: !root.connected
+        onTriggered: stateQuery.refresh()
     }
 
     KomorebiCommand {
         id: stateQuery
         args: ["state"]
-        // Some commands change state without publishing a notification.
-        // While disconnected, check for the daemon before querying it.
+        property bool obsolete: false
+        property bool queued: false
+        function refresh() {
+            if (running) {
+                queued = true
+                return
+            }
+            queued = false
+            obsolete = false
+            run()
+        }
+        onRunningChanged: if (!running && queued) Qt.callLater(refresh)
+        onFinished: {
+            if (!obsolete && !queued)
+                root.snapshot = data
+        }
+        onFailed: root.snapshot = null
         command: komorebi.connected ? [executable, ...args] : [
             "powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
             "-File", FileStore.resolve(Qt.resolvedUrl("../../integrations/ReadKomorebiState.ps1").toString()),
@@ -80,37 +106,35 @@ Item {
         format: "json"
         encoding: "utf-8"
         timeout: 2500
-        active: !startupDelay.running
-        interval: data?.monitors && !error ? 1500 : 5000
     }
 
     KomorebiCommand {
         id: layoutCommand
-        onFinished: stateQuery.run()
+        onFinished: stateQuery.refresh()
     }
 
     KomorebiCommand {
         id: monocleCommand
         args: ["toggle-monocle"]
-        onFinished: stateQuery.run()
+        onFinished: stateQuery.refresh()
     }
 
     KomorebiCommand {
         id: pauseCommand
         args: ["toggle-pause"]
-        onFinished: stateQuery.run()
+        onFinished: stateQuery.refresh()
     }
 
     KomorebiCommand {
         id: tilingCommand
         args: ["toggle-tiling"]
-        onFinished: stateQuery.run()
+        onFinished: stateQuery.refresh()
     }
 
     property bool commandFailed: false
     readonly property bool busy: configQuery.running || serviceCommand.running
-    readonly property bool online: !!snapshot?.monitors
-    readonly property bool stopped: !komorebi.connected && !!snapshot && !online
+    readonly property bool online: connected || !!snapshot?.monitors
+    readonly property bool stopped: !online && !!snapshot
     readonly property string activeName: layoutOptions.model.find(option => layoutKey(option[0]) === activeLayoutKey)?.[1] ?? layoutName
     readonly property string statusLabel: online ? activeName
         : ColorSchemes.translate(stopped ? "komorebi.stopped" : "komorebi.unavailable")
@@ -139,11 +163,11 @@ Item {
         timeout: 12000
         onFinished: code => {
             root.commandFailed = code !== 0
-            stateQuery.run()
+            stateQuery.refresh()
         }
         onFailed: {
             root.commandFailed = true
-            stateQuery.run()
+            stateQuery.refresh()
         }
     }
 
@@ -159,20 +183,21 @@ Item {
         }
     }
 
-    readonly property var snapshot: stateQuery.error ? null : stateQuery.data
     readonly property var workspace: {
         const monitors = snapshot?.monitors
-        const monitor = monitors?.elements?.[monitors.focused]
+        if (!monitors)
+            return nativeWorkspace
+        const monitor = monitors.elements?.[komorebi.monitorIndex] ?? monitors.elements?.[monitors.focused]
         const workspaces = monitor?.workspaces
-        return workspaces?.elements?.[workspaces.focused] ?? null
+        return workspaces?.elements?.[workspaces.focused] ?? nativeWorkspace
     }
     readonly property string layoutName: {
         const layout = workspace?.layout
         return typeof layout === "string" ? layout : layout?.Default ?? (layout ? "Custom" : "")
     }
     readonly property string activeLayoutKey: layoutKey(layoutName)
-    readonly property bool paused: snapshot?.is_paused ?? false
-    readonly property bool monocle: !!workspace?.monocle_container
+    readonly property bool paused: snapshot?.is_paused ?? komorebi.paused
+    readonly property bool monocle: workspace?.monocle ?? !!workspace?.monocle_container
     readonly property bool tiling: workspace?.tile ?? false
 
     function layoutKey(layout: string): string {
@@ -209,6 +234,7 @@ Item {
     function openMenu() {
         if (whkdPopup?.visible)
             return
+        stateQuery.refresh()
         viewPreference.refresh()
         layoutMenu.open()
     }

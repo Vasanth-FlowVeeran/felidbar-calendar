@@ -949,7 +949,7 @@ Item {
                                 }
 
                                 Repeater {
-                                    model: notifications.mutedApps
+                                    model: popup.visible && popup.showMutedApps ? notifications.mutedApps : []
                                     delegate: RowLayout {
                                         id: mutedRow
                                         required property var modelData
