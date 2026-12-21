@@ -2,13 +2,17 @@
 
 // Saved profiles, label overrides and pill links use the original preference keys.
 const felidWidgets = new Set([
-    "FelidActiveWindow", "FelidAudioVisualizer", "FelidClock", "FelidControlCenter",
-    "FelidHardwareMonitor", "FelidKomorebiLayout", "FelidKomorebiWorkspaces", "FelidMedia", "FelidNotes",
+    "FelidActiveWindow", "FelidAudioVisualizer", "FelidClock", "FelidDay", "FelidControlCenter",
+    "FelidHardwareMonitor", "FelidKomorebiLayout", "FelidKomorebiWorkspaces", "FelidMedia",
     "FelidNotifications", "FelidPowerMenu", "FelidQuickLaunch", "FelidSystray", "FelidSystemUpdates",
-    "FelidTodo", "FelidVolume", "FelidWallpapers", "FelidWeather"
+    "FelidVolume", "FelidWallpapers", "FelidWeather"
 ])
 
 function preferenceKey(id) {
+    if (id === "NotesAndTasks" || id === "FelidNotesAndTasks" || id === "FelidNotes")
+        return "Notes"
+    if (id === "FelidTodo")
+        return "Todo"
     if (id === "FelidClipboardHistory")
         return "local.clipboardhistory"
     return felidWidgets.has(id) ? id.slice(5) : id
@@ -18,7 +22,7 @@ function textDefaults(vertical) {
     return {
         ActiveWindow: !vertical, Clock: true,
         KomorebiLayout: !vertical, Media: !vertical, Notes: false, Notifications: true,
-        SystemUpdates: false, Todo: false, Volume: !vertical, Weather: true
+        SystemUpdates: false, Volume: !vertical, Weather: true
     }
 }
 
@@ -37,8 +41,8 @@ function widgetText(vertical, overrides) {
 }
 
 // Store only exceptions to the original pairs, independent of order and position.
-const tools = ["Notes", "Todo", "local.clipboardhistory", "Wallpapers"]
-const defaultPairs = ["Clock|Weather", "KomorebiLayout|KomorebiWorkspaces", "AudioVisualizer|Media", "Media|Volume"]
+const tools = ["Notes", "local.clipboardhistory", "Wallpapers"]
+const defaultPairs = ["KomorebiLayout|KomorebiWorkspaces", "AudioVisualizer|Media", "Media|Volume"]
 
 function linkKey(a, b) {
     return a < b ? a + "|" + b : b + "|" + a
@@ -218,18 +222,35 @@ function mergeLayout(text, name, profile) {
     const selection = {}
     const seen = new Set()
     const groups = [[], [], []]
+    // Keep the primary position unless only the other widget was enabled.
+    const savedWidgets = [].concat(...profile.groups)
+    const savedClock = savedWidgets.find(item => item?.name === "Clock")
+    const savedWeather = savedWidgets.find(item => item?.name === "Weather")
+    const dayAnchor = savedWidgets.find(item => item?.name === "Day")
+        ?? (savedClock?.enabled || !savedWeather?.enabled ? savedClock ?? savedWeather : savedWeather)
+    const notes = savedWidgets.find(item => item?.name === "Notes")
+    const todo = savedWidgets.find(item => item?.name === "Todo")
+    const useTodo = !notes || (!notes.enabled && todo?.enabled)
     for (let i = 0; i < groups.length; ++i) {
         for (const saved of profile.groups[i]) {
             if (typeof saved?.name !== "string" || typeof saved.enabled !== "boolean" || seen.has(saved.name))
                 return null
             seen.add(saved.name)
-            const entry = available.get(saved.name)
+            if ((saved.name === "Notes" && useTodo) || (saved.name === "Todo" && !useTodo))
+                continue
+            if ((saved.name === "Clock" || saved.name === "Weather") && saved !== dayAnchor)
+                continue
+            const entry = available.get(saved === dayAnchor ? "Day" : saved.name === "Todo" ? "Notes" : saved.name)
             if (entry) {
                 groups[i].push(entry)
                 selection[entry.index] = saved.enabled
             }
         }
     }
+    if (dayAnchor)
+        seen.add("Day")
+    if (todo)
+        seen.add("Notes")
     // Anchor new widgets to the next surviving neighbor in their default slot.
     block.groups.forEach((group, i) => {
         const target = groups[i]

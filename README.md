@@ -51,7 +51,7 @@ New profiles start in English with Catppuccin Mocha, Lavender accents and a top 
 
 If you skip setup without making changes, Material You stays off and 18 widgets are enabled. Quick Launch is keyboard-only by default (`Alt + Space`). Show its icon under **Settings → Widgets → Options → Quick Launch**. Enable Updates under **Widgets → Organize**. You can also hide Control Center and Power Menu independently.
 
-**New in v2:** Open Control Center to manage Network, Bluetooth, Energy and Monitors. Choose up to ten quick tiles, plus audio controls and a mini player. Weather and Clock sit in the center. Right-click the clock to expand the weekday. Hardware Monitor shows CPU, GPU (when available) and RAM. Enable Drives or Network under **Widgets → Organize**.
+**New in v2:** Open Control Center to manage Network, Bluetooth, Energy and Monitors. Choose up to ten quick tiles, plus audio controls and a mini player. Click the temperature to open the forecast, or the time and date to open the calendar, holidays and reminders. Select **View forecast** on the weather card to switch views. Right-click the clock to expand the weekday. Hardware Monitor shows CPU, GPU (when available) and RAM. Enable Drives or Network under **Widgets → Organize**.
 
 **Updates** checks Windows Update, Winget and Scoop automatically and appears only when updates are available. Installation is manual. Search Settings for **Winget** to change the check intervals.
 
@@ -62,6 +62,8 @@ If you skip setup without making changes, Material You stays off and 18 widgets 
 Changing the **edge, margins, widget order or visibility, screens or update checks** edits the active `config.yaml` directly. YASB reloads the bars automatically with file watching enabled. If you disabled file watching, reload YASB after saving. Keep the block-style lists if editing by hand.
 
 ### Recovering a layout after an update
+
+**Combined widgets:** If you edit YAML by hand, replace `Notes` and `Todo` with one `NotesAndTasks` entry, and `Weather` and `Clock` with one `Day` entry. With the default YAML, saved layouts migrate automatically, including earlier v2 layouts. Each combined widget stays visible if either of its predecessors was visible.
 
 **Updating from v1:** Bluetooth and Displays are now part of Control Center. If you maintain your own YAML, remove their standalone entries. Use Hardware Monitor for drives. Apply any pending v1 exports before updating. Getting Started resumes an unfinished session and respects Skip and Finish.
 
@@ -77,7 +79,7 @@ The v2 screenshots use sample data. Select an image to see it at full size.
 
 **Weather and hourly forecast**
 
-![Current conditions and the hourly temperature chart](.github/assets/forecast.png)
+![Current conditions, hourly and seven-day forecasts](.github/assets/forecast.png)
 
 **Notifications and clipboard history**
 
@@ -108,7 +110,7 @@ The v2 screenshots use sample data. Select an image to see it at full size.
 
 ![Compact player and immersive lyrics with a sample track](.github/assets/media.png)
 
-**Notes and Tasks** — close a panel and reopen it within ten minutes to continue typing. Drafts are held in memory, so save them before restarting YASB. These examples use demo data.
+**Notes and Tasks** — switch tabs in one panel. Notes and tasks keep separate data files. Reopen the panel within ten minutes to continue an unsaved note. Submit new tasks before closing the panel. These examples use demo data.
 
 ![Notes and Tasks with sample entries](.github/assets/organizer.png)
 

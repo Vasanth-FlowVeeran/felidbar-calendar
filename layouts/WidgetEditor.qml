@@ -46,8 +46,7 @@ QtObject {
     readonly property var fixedWidgets: ["ControlCenter", "PowerMenu"]
     readonly property var widgetNames: ({
         ControlCenter: "controlCenter.controlCenter",
-        Notes: "notes.title",
-        Todo: "tasks.title",
+        Notes: "records.title",
         "local.clipboardhistory": "clipboard.clipboard",
         Wallpapers: "appearance.galleryTab",
         KomorebiLayout: "komorebi.activeLayout",
@@ -55,7 +54,8 @@ QtObject {
         ActiveWindow: "widgets.activeWindow",
         QuickLaunch: "launcher.quickLaunch",
         Weather: "weather.title",
-        Clock: "calendar.calendar",
+        Clock: "day.clock",
+        Day: "day.title",
         AudioVisualizer: "widgets.audioVisualizer",
         Media: "widgets.media",
         Systray: "systray.systemTray",

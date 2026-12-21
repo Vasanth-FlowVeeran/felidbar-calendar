@@ -1,8 +1,10 @@
 [
   {
     "version": 2,
-    "date": "2026-12-20",
+    "date": "2026-12-21",
     "changes": [
+      "Open the forecast from the temperature or the calendar from the clock. Both views share a panel, and the date follows the clock color.",
+      "Switch between Notes and Tasks in one panel. Keep separate data files and restore the position and visibility of the combined widgets from saved layouts.",
       "Refresh tray icons after startup and on demand. Bring newly registered apps into view without changing the saved order, and release hidden tray rows when the panel closes.",
       "Show the widget list immediately when saved pill links exist. Keep unsaved widget edits when switching settings pages.",
       "Share one window between Getting Started, Settings and What’s New. Open any of them from the bar context menu and configure the bar in step 3.",
@@ -13,7 +15,7 @@
       "Remove Restart Explorer and Terminal as administrator from the bar menu. The regular Terminal shortcut remains available.",
       "Manage network connections, Bluetooth, displays and energy settings from Control Center. Choose up to ten quick tiles, plus audio and media panels. Show or hide the Control Center and Power Menu buttons independently.",
       "Show national holidays from Nager.Date based on the Windows regional format and save each year for offline use. Add hourly weather and an option to keep the notification bell visible.",
-      "Refresh Notes, Tasks and media controls. Release idle panels and reduce background work while preserving unsaved note and task text for ten minutes."
+      "Refresh media controls and release idle panels. Preserve unsaved notes for ten minutes after closing the panel."
     ]
   },
   {

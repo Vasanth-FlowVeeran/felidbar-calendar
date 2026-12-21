@@ -107,7 +107,6 @@ TopBarServices {
     }
     readonly property var widgetText: BarConfig.widgetText(vertical,
         appearance?.widgetEditor.textPreview ?? ColorSchemes.options.widgetText ?? {})
-    readonly property bool weatherLinked: BarConfig.linked("Clock", "Weather", pillLinks)
 
     component WidgetPreview: Repeater {
         id: preview
@@ -242,9 +241,7 @@ TopBarServices {
                 if (current && BarConfig.linked(current.last, name, classicBar.pillLinks)) {
                     const key = BarConfig.linkKey(current.last, name)
                     custom = custom || classicBar.pillLinks.includes(key)
-                    // Match the horizontal gap before the divider to the calendar icon's inset.
-                    const inset = key === "Clock|Weather" ? (classicBar.vertical ? 0 : 3)
-                        : Math.min(classicBar.compactPairInset, pills.inset)
+                    const inset = Math.min(classicBar.compactPairInset, pills.inset)
                     current.start += inset
                     current.trim += inset
                     current.end = end - current.trim

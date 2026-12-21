@@ -1,6 +1,5 @@
 pragma Singleton
 
-// Tasks shared by every Todo widget on every bar, saved as JSON with FileStore.
 import QtQuick
 import Yasb
 import "../../components/Records"
@@ -16,7 +15,6 @@ QtObject {
     readonly property ListModel doneTasks: ListModel {}
     readonly property int openCount: openTasks.count
     readonly property int doneCount: doneTasks.count
-    readonly property int count: openTasks.count + doneTasks.count
     readonly property int overdueCount: _overdueCount
     readonly property string today: _today
     readonly property string tomorrow: _dayAfter(_today, 1)

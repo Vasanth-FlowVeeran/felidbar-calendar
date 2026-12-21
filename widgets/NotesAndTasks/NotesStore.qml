@@ -1,6 +1,5 @@
 pragma Singleton
 
-// Notes shared by every Notes widget on every bar, saved as JSON.
 import QtQuick
 import "../../components/Records"
 
@@ -12,7 +11,6 @@ QtObject {
     readonly property ListModel notes: ListModel {}
     readonly property int count: notes.count
     readonly property int pinnedCount: _pinnedCount
-    readonly property string filePath: persistence.path
     readonly property string error: persistence.error
     readonly property string status: persistence.status
     readonly property bool listMode: persistence.queuedView ?? persistence.listMode

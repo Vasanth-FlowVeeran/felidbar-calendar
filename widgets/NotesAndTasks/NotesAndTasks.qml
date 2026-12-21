@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 
-// Quick notes from the bar, shared by every bar through NotesStore.
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -34,6 +33,7 @@ Item {
         property string hotkey: ""
         // Keys that open the popup on a new note; "" for none
         property string newNoteHotkey: ""
+        property string taskHotkey: ""
         property string dateFormat: "d MMM, HH:mm"
         property string dateLocale: ColorSchemes.localeName
         // Lines of a note shown under its first line in the list
@@ -75,10 +75,6 @@ Item {
         property font popupFont
         popupFont.family: theme.popup.font.family
         popupFont.pixelSize: 14
-        property font popupTitleFont
-        popupTitleFont.family: theme.popup.font.family
-        popupTitleFont.pixelSize: panelStyle.titleSize
-        popupTitleFont.weight: 700
         property font noteTitleFont
         noteTitleFont.family: theme.popup.font.family
         noteTitleFont.pixelSize: 15
@@ -148,32 +144,98 @@ Item {
         iconFamily: root.theme.popup.iconFont.family
     }
 
-    component ViewTab: FelidButton {
-        id: tab
-        required property bool useList
+    component PageButton: Button {
+        id: page
+        required property int total
+        required property string glyph
+        required property bool selected
+        readonly property color ink: selected ? root.settings.onAccentColor : root.settings.popupSecondaryTextColor
         Layout.fillWidth: true
-        Layout.preferredHeight: panelStyle.tabHeight
+        Layout.fillHeight: true
+        Layout.minimumWidth: 0
+        leftPadding: 12
+        rightPadding: 8
         topPadding: 0
         bottomPadding: 0
-        filled: root.listMode === useList
         Accessible.role: Accessible.PageTab
-        Accessible.selected: filled
-        text: ColorSchemes.translate(useList ? "common.list" : "common.grid")
-        leadingGlyph: useList ? "\ue8ef" : "\ue9b0"
-        font.family: root.settings.popupFont.family
-        font.pixelSize: 13
-        font.weight: filled ? Font.DemiBold : Font.Medium
-        onClicked: {
-            root.closeNoteMenus()
-            if (!filled)
-                NotesStore.setListMode(useList)
+        Accessible.selected: selected
+        Accessible.name: text + " " + total
+        HoverHandler { cursorShape: Qt.PointingHandCursor }
+        contentItem: RowLayout {
+            spacing: 7
+            Text {
+                text: page.glyph
+                font.family: root.theme.popup.iconFont.family
+                font.pixelSize: 18
+                color: page.ink
+            }
+            Text {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                text: page.text
+                font.family: root.settings.popupFont.family
+                font.pixelSize: 14
+                font.weight: Font.DemiBold
+                color: page.ink
+                elide: Text.ElideRight
+            }
+            Rectangle {
+                implicitWidth: Math.max(21, badge.implicitWidth + 10)
+                implicitHeight: 20
+                radius: 10
+                color: Qt.alpha(page.ink, 0.13)
+                Text {
+                    id: badge
+                    anchors.centerIn: parent
+                    text: page.total
+                    color: page.ink
+                    font: root.settings.smallFont
+                }
+            }
         }
         background: Rectangle {
-            radius: tab.down ? 10 : height / 2
-            color: tab.filled ? root.settings.accentColor : tab.hovered ? root.settings.tonalColor : "transparent"
+            radius: page.down ? 11 : height / 2
+            color: page.selected ? root.settings.accentColor : page.hovered ? root.settings.tonalColor : "transparent"
+            border.width: page.visualFocus ? 2 : 0
+            border.color: page.ink
+            Behavior on radius { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
+        }
+    }
+
+    component ViewTab: Button {
+        id: tab
+        required property bool useList
+        readonly property bool selected: root.listMode === useList
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        leftPadding: 0
+        rightPadding: 0
+        topPadding: 0
+        bottomPadding: 0
+        Accessible.name: ColorSchemes.translate(useList ? "common.list" : "common.grid")
+        Accessible.selected: selected
+        ToolTip.visible: hovered || visualFocus
+        ToolTip.delay: 500
+        ToolTip.text: Accessible.name
+        HoverHandler { cursorShape: Qt.PointingHandCursor }
+        onClicked: {
+            root.closeNoteMenus()
+            if (!selected)
+                NotesStore.setListMode(useList)
+        }
+        contentItem: Text {
+            text: tab.useList ? "\ue8ef" : "\ue9b0"
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            font.family: root.theme.popup.iconFont.family
+            font.pixelSize: 17
+            color: tab.selected ? root.settings.popupTextColor : root.settings.popupSecondaryTextColor
+        }
+        background: Rectangle {
+            radius: height / 2
+            color: tab.selected ? root.settings.tonalColor : tab.hovered ? root.settings.popupHoverColor : "transparent"
             border.width: tab.visualFocus ? 1 : 0
-            border.color: tab.filled ? root.settings.onAccentColor : root.settings.accentColor
-            Behavior on color { ColorAnimation { duration: 140 } }
+            border.color: root.settings.popupTextColor
         }
     }
 
@@ -264,7 +326,35 @@ Item {
     }
 
     readonly property string edge: bar.edge
+    property bool tasksSelected: false
     readonly property int count: NotesStore.count
+    readonly property string taskSummary: tasks.overdueCount > 0
+        ? ColorSchemes.translate("tasks.openOverdue").arg(tasks.openCount).arg(tasks.overdueCount)
+        : ColorSchemes.translate("tasks.tasksOpen").arg(tasks.openCount)
+
+    function selectPage(showTasks: bool) {
+        if (tasksSelected !== showTasks) {
+            closeNoteMenus()
+            textMenu.close()
+            readTextMenu.close()
+            pendingDeleteUid = ""
+            tasks.closeTaskMenus()
+            tasks.dismissDelete()
+            tasksSelected = showTasks
+            if (popup.visible)
+                (showTasks ? tasksTab : notesTab).forceActiveFocus(Qt.OtherFocusReason)
+        }
+        if (!showTasks)
+            contentLoader.active = true
+    }
+
+    function openPage(showTasks: bool) {
+        const same = tasksSelected === showTasks
+        selectPage(showTasks)
+        if (!popup.visible || same)
+            togglePopup()
+    }
+
     readonly property bool configuredCount: bar.widgetText.Notes
     property bool showCount: configuredCount
     onConfiguredCountChanged: showCount = configuredCount
@@ -286,7 +376,7 @@ Item {
     readonly property color paperInk: popupAppearance?.adjustContrast(paperTone,
         Qt.tint(settings.popupColor, Qt.alpha(paperTone, 0.21)), settings.popupTextColor) ?? settings.popupTextColor
     property string pendingDeleteUid: ""
-    NotesAndTasksPanelMetrics { id: panelStyle; panelHeight: 520 }
+    NotesAndTasksPanelMetrics { id: panelStyle; panelHeight: 520 + popup.composerExtra }
 
     TextEdit {
         id: copyBuffer
@@ -377,7 +467,7 @@ Item {
     }
 
     function activatePopup() {
-        contentLoader.active = true
+        selectPage(false)
         pendingDeleteUid = ""
         popup.hoverPreview?.dismissForClick(popup)
         if (!popup.visible) {
@@ -387,7 +477,7 @@ Item {
     }
 
     function focusTitle() {
-        if (popup.visible && editingForm)
+        if (popup.visible && !tasksSelected && editingForm)
             popup.view.titleField.forceActiveFocus()
     }
 
@@ -495,7 +585,8 @@ Item {
     }
 
     function togglePopup() {
-        contentLoader.active = true
+        if (!tasksSelected)
+            contentLoader.active = true
         panelStyle.toggle(popup, root)
     }
 
@@ -524,7 +615,7 @@ Item {
     implicitHeight: row.implicitHeight + sideLabel.implicitHeight
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
-    Accessible.name: ColorSchemes.translate("notes.accessibleSummary").arg(count)
+    Accessible.name: ColorSchemes.translate("notes.accessibleSummary").arg(count) + " · " + taskSummary
     Accessible.expanded: popup.visible
     Accessible.onPressAction: togglePopup()
     Keys.onReturnPressed: togglePopup()
@@ -546,7 +637,12 @@ Item {
 
     Hotkey {
         keys: root.settings.hotkey
-        onActivated: root.togglePopup()
+        onActivated: root.openPage(false)
+    }
+
+    Hotkey {
+        keys: root.settings.taskHotkey
+        onActivated: root.openPage(true)
     }
 
     Hotkey {
@@ -591,7 +687,7 @@ Item {
             id: noteIcon
 
             anchors.verticalCenter: parent.verticalCenter
-            anchors.verticalCenterOffset: 1
+            anchors.verticalCenterOffset: 2
             text: root.settings.icons.note
             textFormat: Text.PlainText
             color: noteHover.color
@@ -648,9 +744,9 @@ Item {
         anchorItem: noteIcon
         hoverRequested: root.settings.tooltip && area.containsMouse && !area.pressed && !popup.visible
         tonalDetail: true
-        badgeTone: root.settings.pinnedAccent
+        badgeTone: tasks.overdueCount ? root.theme.colors.warning : root.settings.pinnedAccent
         text: root.count === 1 ? ColorSchemes.translate("notes.value1Note") : ColorSchemes.translate("notes.count").arg(root.count)
-        detail: ColorSchemes.translate("notes.pinnedCount").arg(NotesStore.pinnedCount)
+        detail: root.taskSummary
     }
 
     HoverHandler { id: triggerHover }
@@ -658,7 +754,12 @@ Item {
     MovableBackdropPopup {
         id: popup
         readonly property NotesView view: contentLoader.item as NotesView
-        dragHandle: view?.heading ?? null
+        dragHandle: grip
+        property int composerExtra: root.tasksSelected && tasks.expanded ? 44 : 0
+        Behavior on composerExtra {
+            enabled: popup.visible
+            NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
+        }
         property Layouts.PopupHoverPreview hoverPreview
         Component.onCompleted: Qt.callLater(() => {
             const watchingBar = root.bar as Layouts.PopupWatchingBar
@@ -668,7 +769,7 @@ Item {
 
         property real reveal: 0
 
-        title: ColorSchemes.translate("notes.title")
+        title: ColorSchemes.translate("records.title")
         width: panelStyle.fitWidth(root.Screen.width, root.settings.popupWidth)
         height: panelStyle.fitHeight(popup.monitorHeight, root.edge, root.bar.height, root.settings.popupGap)
         anchor: root
@@ -683,6 +784,7 @@ Item {
                 root.boardDate = new Date()
                 draftExpiry.stop()
             } else {
+                tasks.resetPanel()
                 if (root.hasDraft())
                     draftExpiry.restart()
                 else
@@ -707,17 +809,76 @@ Item {
             progress: popup.reveal
             barEdge: root.edge
 
+            Item {
+                id: grip
+                width: parent.width
+                height: panelStyle.margin
+            }
+
+            RowLayout {
+                id: header
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: panelStyle.margin
+                height: 40
+                spacing: 8
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    color: root.settings.cardColor
+                    radius: height / 2
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.margins: 3
+                        uniformCellSizes: true
+                        spacing: 2
+                        PageButton {
+                            id: notesTab
+                            text: ColorSchemes.translate("notes.title")
+                            glyph: "\ue873"
+                            total: root.count
+                            selected: !root.tasksSelected
+                            onClicked: root.selectPage(false)
+                        }
+                        PageButton {
+                            id: tasksTab
+                            text: ColorSchemes.translate("tasks.title")
+                            glyph: "\ue6b1"
+                            total: tasks.openCount
+                            selected: root.tasksSelected
+                            onClicked: root.selectPage(true)
+                        }
+                    }
+                }
+                PopupPinButton { panelWindow: popup }
+            }
+
+            TasksPage {
+                id: tasks
+                anchors.fill: contentLoader
+                theme: root.theme
+                visible: root.tasksSelected
+                panelVisible: popup.visible
+                composerExtra: popup.composerExtra
+            }
+
             PanelContentLoader {
                 id: contentLoader
-                anchors.fill: parent
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: header.bottom
+                anchors.bottom: parent.bottom
                 anchors.margins: panelStyle.margin
-                panelVisible: popup.visible
+                anchors.topMargin: panelStyle.gap
+                visible: !root.tasksSelected
+                panelVisible: popup.visible && !root.tasksSelected
                 retain: draftExpiry.running || root.editing
                 sourceComponent: NotesView {}
             }
 
             component NotesView: ColumnLayout {
-                readonly property alias heading: recordHeading.dragHandle
                 readonly property alias listView: notesList
                 readonly property alias titleField: titleEditor
                 readonly property alias bodyField: editor
@@ -725,7 +886,8 @@ Item {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: panelStyle.headerHeight
+                    visible: root.editing
+                    Layout.preferredHeight: 32
                     spacing: panelStyle.gap
 
                     IconButton {
@@ -739,33 +901,42 @@ Item {
                         onActivated: root.closeEditor()
                     }
 
-                    RecordHeading {
-                        id: recordHeading
-                        panel: popup
-                        cardColor: root.settings.cardColor
-                        accentColor: root.settings.accentColor
-                        textColor: root.settings.popupTextColor
-                        titleFont: root.settings.popupTitleFont
-                        spacing: panelStyle.gap
-                        glyph: root.editing ? "" : "\ue873"
-                        title: !root.editing ? ColorSchemes.translate("notes.title") : root.creatingNote ? ColorSchemes.translate("notes.newNote")
+                    Text {
+                        Layout.fillWidth: true
+                        text: root.creatingNote ? ColorSchemes.translate("notes.newNote")
                             : root.reading ? ColorSchemes.translate("notes.preview") : ColorSchemes.translate("notes.editNote")
+                        color: root.settings.popupTextColor
+                        font: root.settings.noteTitleFont
+                        elide: Text.ElideRight
                     }
                 }
 
-                Rectangle {
+                RowLayout {
                     Layout.fillWidth: true
                     visible: !root.editing
-                    Layout.preferredHeight: panelStyle.tabHeight + 6
-                    radius: height / 2
-                    color: Qt.tint(root.settings.popupColor, Qt.alpha(root.settings.accentColor, 0.065))
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.margins: 3
-                        uniformCellSizes: true
-                        spacing: 2
-                        ViewTab { useList: true }
-                        ViewTab { useList: false }
+                    Layout.preferredHeight: 32
+                    Text {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 3
+                        text: root.count === 0 ? "" : notesList.firstVisiblePinned ? ColorSchemes.translate("common.pinnedGroup") : ColorSchemes.translate("common.recent")
+                        color: root.settings.popupTextColor
+                        font.family: root.settings.smallFont.family
+                        font.pixelSize: 13
+                        font.weight: Font.DemiBold
+                    }
+                    Rectangle {
+                        implicitWidth: 78
+                        implicitHeight: 32
+                        radius: height / 2
+                        color: root.settings.cardColor
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.margins: 3
+                            uniformCellSizes: true
+                            spacing: 2
+                            ViewTab { useList: true }
+                            ViewTab { useList: false }
+                        }
                     }
                 }
 
@@ -800,6 +971,8 @@ Item {
                     readonly property int columns: root.listMode ? 1 : 2
                     readonly property int pins: NotesStore.pinnedCount
                     readonly property int pinnedRows: Math.ceil(pins / columns)
+                    readonly property bool firstVisiblePinned: pins > 0
+                        && (pins === root.count || contentY - originY < pinnedRows * (root.listMode ? panelStyle.listRowHeight : 104))
                     // A pin move changes the item at an index without changing the row count.
                     property int orderRevision: 0
                     Connections {
@@ -826,7 +999,7 @@ Item {
                         width: ListView.view.width
 
                         RowLayout {
-                            visible: boardRow.index === 0 || boardRow.index === notesList.pinnedRows
+                            visible: boardRow.index > 0 && boardRow.index === notesList.pinnedRows
                             x: 3
                             width: parent.width - 6
                             height: 22
@@ -841,7 +1014,7 @@ Item {
                             Text {
                                 id: sectionTitle
                                 text: ColorSchemes.translate(boardRow.pinned ? "common.pinnedGroup" : "common.recent")
-                                color: boardRow.pinned ? root.settings.pinnedAccent : root.settings.popupSecondaryTextColor
+                                color: root.settings.popupSecondaryTextColor
                                 font.family: root.settings.smallFont.family
                                 font.pixelSize: 13
                                 font.weight: Font.DemiBold
@@ -1013,7 +1186,7 @@ Item {
                     Text {
                         Layout.fillWidth: true
                         Layout.leftMargin: 3
-                        text: root.count === 1 ? ColorSchemes.translate("notes.value1Note") : ColorSchemes.translate("notes.count").arg(root.count)
+                        text: ColorSchemes.translate("notes.pinnedCount").arg(NotesStore.pinnedCount)
                         color: root.settings.popupSecondaryTextColor
                         font: root.settings.popupFont
                     }

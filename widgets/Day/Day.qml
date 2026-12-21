@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import "../../themes" as Themes
-import "../../layouts" as Layouts
 import "../../layouts/scartoni.felidbar" as Addon
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -13,7 +12,7 @@ import "MoonPhase.js" as MoonPhase
 import "../../components"
 import "../../themes/ColorSchemes"
 
-Label {
+Item {
     id: clock
 
     component Settings: QtObject {
@@ -25,7 +24,6 @@ Label {
                 && Qt.locale().timeFormat(Locale.ShortFormat).replace(/'[^']*'/g, "").includes("h"))
             return twelveHour ? "h:mm AP" : "HH:mm"
         }
-        property string format: "ddd, dd MMM " + timePattern
         property string alternateFormat: "dddd, dd MMM " + timePattern
         property string locale: ColorSchemes.localeName
         property var timeZones: []
@@ -60,18 +58,15 @@ Label {
     required property Bars.BarBase bar
     readonly property bool showText: bar.widgetText.Clock
     property string formattedTime: ""
-    readonly property bool showWeatherDivider: {
-        if (clock.bar.pillFormat === true && clock.bar.weatherLinked === false)
-            return false
-        const widgets = (clock.bar as Layouts.TopBarServices)?.widgetPreview?.[1]
-            ?? (clock.bar as Bars.Bar)?.centerSlot.widgets ?? []
-        for (let index = 1; index < widgets.length; ++index) {
-            if (widgets[index].name === "Clock" && widgets[index - 1].name === "Weather")
-                return true
-        }
-        return false
-    }
-    readonly property int dividerInset: showWeatherDivider ? 7 : 0
+    readonly property string shortDate: vertical || showAlternate || bar.compactLabels ? "" : dateStamp
+    property string dateStamp: ""
+    property bool forecastOpen: false
+    readonly property bool vertical: bar.vertical
+    readonly property int gap: vertical ? 6 : 8
+    implicitWidth: vertical ? Math.max(sky.implicitWidth, timeLabel.implicitWidth)
+        : sky.implicitWidth + gap + 1 + gap + timeLabel.implicitWidth
+    implicitHeight: vertical ? sky.implicitHeight + gap + 1 + gap + timeLabel.implicitHeight
+        : Math.max(sky.implicitHeight, timeLabel.implicitHeight)
 
     readonly property ReminderStore reminderStore: ReminderStore {}
     readonly property bool showHolidays: ColorSchemes.options.showHolidays
@@ -97,8 +92,8 @@ Label {
     property int timeZoneIndex: 0
     property bool keyboardActivation: false
 
-    readonly property string activeFormat: bar.compactLabels ? (showAlternate ? "dd MMM" : settings.timePattern)
-        : showAlternate ? settings.alternateFormat : settings.format
+    readonly property string activeFormat: showAlternate
+        ? (bar.compactLabels ? "dd MMM" : settings.alternateFormat) : settings.timePattern
     readonly property string timeZone: settings.timeZones.length > 0
         ? settings.timeZones[timeZoneIndex % settings.timeZones.length] : ""
     readonly property string edge: bar.edge
@@ -127,6 +122,7 @@ Label {
     function refresh() {
         const verticalFormat = showAlternate ? "dd\nMM" : settings.timePattern.replace(":", "\n").replace(" AP", "\nAP")
         formattedTime = zones.format(timeZone, bar.vertical ? verticalFormat : activeFormat, settings.locale)
+        dateStamp = zones.format(timeZone, "ddd dd", settings.locale).replace(/\./g, "").toUpperCase()
         if (calendar.visible)
             calendar.refreshNow()
         tick.interval = nextTick()
@@ -143,19 +139,37 @@ Label {
     }
 
     function toggleCalendar() {
-        if (calendar.visible) {
+        showPage(false, true)
+    }
+
+    function showPage(forecast: bool, toggle = false) {
+        if (toggle && calendar.visible && forecastOpen === forecast) {
             calendar.close()
             return
         }
-        calendar.refreshNow()
-        calendar.showToday()
-        reminderStore.load()
-        calendar.holidaysExpanded = false
-        calendar.daysActive = true
-        calendarLoader.active = true
-        calendar.view.contentY = 0
-        placePopup()
-        calendar.open()
+        const opening = !calendar.visible
+        if (calendarTip.visible || sky.tipVisible)
+            calendarTip.presenter?.close()
+        reminderMenu.close()
+        forecastOpen = forecast
+        if (forecast) {
+            weatherLoader.active = true
+            weatherLoader.item.reset()
+        } else {
+            calendarLoader.active = true
+            if (opening || !calendar.daysActive) {
+                calendar.refreshNow()
+                calendar.showToday()
+                reminderStore.load()
+                calendar.holidaysExpanded = false
+                calendar.daysActive = true
+                calendar.view.contentY = 0
+            }
+        }
+        if (opening) {
+            placePopup()
+            calendar.open()
+        }
     }
 
     function restoreBarActivation() {
@@ -165,7 +179,7 @@ Label {
     }
 
     function placePopup() {
-        if (calendar.manuallyPositioned)
+        if (calendar.pinned || calendar.manuallyPositioned)
             return
         const start = mapToGlobal(0, 0)
         const center = bar.mapToGlobal(bar.width / 2, bar.height / 2)
@@ -175,55 +189,47 @@ Label {
         calendar.placeOnMonitor(clock, edge, settings.popupGap, "center")
     }
 
-    color: clockHover.color
-    text: showText ? formattedTime : "\ue935"
-    font: showText ? clock.settings.font : theme.bar.iconFont
-    verticalAlignment: Text.AlignVCenter
-    horizontalAlignment: bar.vertical ? Text.AlignHCenter : Text.AlignLeft
-    leftPadding: bar.vertical ? 0 : (showText ? 22 : 0) + dividerInset
-    topPadding: bar.vertical ? dividerInset : 0
-    activeFocusOnTab: true
-    Accessible.role: Accessible.Button
-    Accessible.name: ColorSchemes.translate("format.dotSeparated")
-        .arg(ColorSchemes.translate("calendar.calendar")).arg(formattedTime)
-    Accessible.expanded: calendar.visible
-    Accessible.onPressAction: toggleCalendar()
-    Keys.onReturnPressed: toggleCalendar()
-    Keys.onEnterPressed: toggleCalendar()
-    Keys.onSpacePressed: toggleCalendar()
-
-    Rectangle {
-        anchors.fill: parent
-        anchors.leftMargin: clock.bar.vertical ? 0 : clock.dividerInset
-        anchors.topMargin: 3
-        anchors.bottomMargin: 3
-        visible: clock.activeFocus && clock.Window.active
-        color: "transparent"
-        radius: height / 2
-        border.color: clock.theme.colors.text
-        border.width: 1
+    WeatherStrip {
+        id: sky
+        bar: clock.bar
+        panel: calendar
+        anchorItem: clock
+        selected: clock.forecastOpen
+        width: clock.vertical ? parent.width : implicitWidth
+        height: clock.vertical ? implicitHeight : parent.height
+        onRequested: clock.showPage(true, true)
+        onBackRequested: clock.showPage(false)
     }
 
     Rectangle {
-        anchors.left: clock.bar.vertical ? undefined : parent.left
-        anchors.horizontalCenter: clock.bar.vertical ? parent.horizontalCenter : undefined
-        anchors.top: clock.bar.vertical ? parent.top : undefined
-        anchors.verticalCenter: clock.bar.vertical ? undefined : parent.verticalCenter
-        visible: clock.showWeatherDivider
-        width: clock.bar.vertical ? 16 : 1
-        height: clock.bar.vertical ? 1 : 16
+        id: divider
+        x: clock.vertical ? (parent.width - width) / 2 : sky.width + clock.gap
+        y: clock.vertical ? sky.height + clock.gap : (parent.height - height) / 2
+        width: clock.vertical ? 16 : 1
+        height: clock.vertical ? 1 : 16
         color: Qt.alpha(clock.settings.accentColor, 0.30)
     }
 
-    Text {
-        anchors.left: parent.left
-        anchors.leftMargin: clock.dividerInset
-        anchors.verticalCenter: parent.verticalCenter
-        text: "\ue935"
-        visible: !clock.bar.vertical && clock.showText
+    Label {
+        id: timeLabel
+        x: clock.vertical ? 0 : divider.x + 1 + clock.gap
+        y: clock.vertical ? divider.y + 1 + clock.gap : 0
+        width: clock.vertical ? parent.width : implicitWidth
+        height: clock.vertical ? implicitHeight : parent.height
+        rightPadding: dateLabel.visible ? dateLabel.implicitWidth + 7 : 0
+        verticalAlignment: Text.AlignVCenter
+        horizontalAlignment: clock.vertical ? Text.AlignHCenter : Text.AlignLeft
+        text: clock.showText ? clock.formattedTime : "\ue935"
+        font: clock.showText ? clock.settings.font : clock.theme.bar.iconFont
         color: clockHover.color
-        font: clock.theme.bar.iconFont
-        Accessible.ignored: true
+        activeFocusOnTab: true
+        Accessible.role: Accessible.Button
+        Accessible.name: ColorSchemes.translate("calendar.calendar") + " · " + clock.formattedTime + " " + clock.shortDate
+        Accessible.expanded: calendar.visible && !clock.forecastOpen
+        Accessible.onPressAction: clock.toggleCalendar()
+        Keys.onReturnPressed: clock.toggleCalendar()
+        Keys.onEnterPressed: clock.toggleCalendar()
+        Keys.onSpacePressed: clock.toggleCalendar()
 
         BarIconHover {
             id: clockHover
@@ -231,10 +237,49 @@ Label {
             baseColor: clock.settings.accentColor
             hovered: clockArea.containsMouse
         }
+        Text {
+            id: dateLabel
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            text: clock.shortDate
+            visible: clock.showText && text !== ""
+            font.family: timeLabel.font.family
+            font.pixelSize: 11
+            font.weight: Font.DemiBold
+            color: timeLabel.color
+            Accessible.ignored: true
+        }
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: 1
+            color: "transparent"
+            visible: timeLabel.activeFocus && timeLabel.Window.active
+            border.color: clock.theme.colors.text
+            radius: 8
+        }
+        MouseArea {
+            id: clockArea
+
+            anchors.fill: parent
+            anchors.leftMargin: clock.vertical ? 0 : -clock.gap
+            anchors.topMargin: clock.vertical ? -clock.gap : 0
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+            onClicked: mouse => {
+                if (mouse.button === Qt.LeftButton)
+                    clock.toggleCalendar()
+                else if (mouse.button === Qt.MiddleButton)
+                    clock.nextTimeZone()
+                else
+                    clock.toggleFormat()
+            }
+        }
     }
 
     Component.onCompleted: refresh()
     onActiveFormatChanged: refresh()
+    onVerticalChanged: if (zones && tick) refresh()
     onTimeZoneChanged: refresh()
     Component.onDestruction: {
         restoreBarActivation()
@@ -271,23 +316,6 @@ Label {
         function onHeightChanged() { if (calendar.visible) clock.placePopup() }
     }
 
-    MouseArea {
-        id: clockArea
-
-        anchors.fill: parent
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
-        acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
-        onClicked: mouse => {
-            if (mouse.button === Qt.LeftButton)
-                clock.toggleCalendar()
-            else if (mouse.button === Qt.MiddleButton)
-                clock.nextTimeZone()
-            else
-                clock.toggleFormat()
-        }
-    }
-
     BarInfoToolTip {
         id: calendarTip
 
@@ -298,7 +326,8 @@ Label {
         readonly property string alternateZone: clock.settings.timeZones.find(zone => zone !== "" && zone !== clock.timeZone) ?? ""
 
         bar: clock.bar
-        anchorItem: clockArea
+        anchorItem: clock
+        width: Math.min(264, clock.Screen.width - 16)
         hoverRequested: clockArea.containsMouse && !clockArea.pressed && !calendar.visible
         horizontalPadding: 10
         verticalPadding: 8
@@ -313,17 +342,18 @@ Label {
             }
             const now = zones.format(clock.timeZone, "yyyy-MM-dd HH:mm", "C")
                 || Qt.formatDateTime(new Date(), "yyyy-MM-dd HH:mm")
-            nextReminder = clock.reminderStore.entries.filter(entry => !entry.done && `${entry.date} ${entry.time}` >= now)
-                .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`))[0] ?? null
+            let next = null
+            for (const entry of clock.reminderStore.entries) {
+                if (entry.done || `${entry.date} ${entry.time}` < now)
+                    continue
+                if (!next || entry.date < next.date || (entry.date === next.date && entry.time < next.time))
+                    next = entry
+            }
+            nextReminder = next
         }
 
         contentItem: ColumnLayout {
             spacing: 4
-
-            PopupText {
-                text: calendarTip.text
-                font.weight: Font.DemiBold
-            }
 
             RowLayout {
                 Layout.fillWidth: true
@@ -397,8 +427,14 @@ Label {
 
             PopupText {
                 Layout.fillWidth: true
-                visible: text !== ""
-                text: calendarTip.nextReminder?.title ?? clock.reminderStore.error
+                visible: !!calendarTip.nextReminder
+                text: ColorSchemes.translate("day.nextReminder")
+                font: clock.settings.popupSmallFont
+                color: clock.settings.accentColor
+            }
+            PopupText {
+                Layout.fillWidth: true
+                text: calendarTip.nextReminder?.title ?? (clock.reminderStore.error || ColorSchemes.translate("calendar.noUpcomingReminders"))
                 elide: Text.ElideRight
                 font.weight: calendarTip.nextReminder ? Font.DemiBold : Font.Normal
             }
@@ -416,8 +452,6 @@ Label {
         }
     }
 
-    HoverHandler { id: triggerHover }
-
     Hotkey {
         keys: "ctrl+alt+shift+b"
         onActivated: {
@@ -431,7 +465,7 @@ Label {
                 window.flags &= ~Qt.WindowDoesNotAcceptFocus
             }
             window.requestActivate()
-            clock.forceActiveFocus(Qt.ShortcutFocusReason)
+            timeLabel.forceActiveFocus(Qt.ShortcutFocusReason)
             verifyKeyboardActivation.restart()
         }
     }
@@ -571,12 +605,8 @@ Label {
     MovableBackdropPopup {
         id: calendar
         readonly property CalendarView view: calendarLoader.item as CalendarView
-        dragHandle: view?.handle ?? null
-        Component.onCompleted: Qt.callLater(() => {
-            hoverPreview = (clock.bar as Layouts.PopupWatchingBar)?.watchPopup(calendar, () => clock.toggleCalendar(),
-                () => triggerHover.hovered, () => panelHover.hovered, null) ?? null
-        })
-        property Layouts.PopupHoverPreview hoverPreview
+        dragHandle: clock.forecastOpen ? weatherView?.handle ?? null : view?.handle ?? null
+        readonly property Item weatherView: weatherLoader.item
         property real reveal: 0
         property string currentTime: ""
         property date today: new Date()
@@ -637,11 +667,6 @@ Label {
         function openReminder(entry: var) {
             reminderMenu.close()
             pendingRemoval = null
-            if (hoverPreview?.openedByHover) {
-                hoverPreview.dismissForClick(calendar)
-                clock.placePopup()
-                open()
-            }
             holidaysExpanded = false
             editingId = entry?.id ?? ""
             view.titleInput.text = entry?.title ?? ""
@@ -713,10 +738,10 @@ Label {
         }
 
         objectName: "calendar"
-        title: ColorSchemes.translate("calendar.calendar")
+        title: ColorSchemes.translate("day.title")
         width: Math.min(360, clock.Screen.width - 16)
-        height: Math.min(view?.contentHeight ?? 0, calendar.monitorHeight - 24
-            - (clock.edge === "top" || clock.edge === "bottom" ? clock.bar.height : 0))
+        height: Math.min(clock.forecastOpen ? weatherView?.implicitHeight ?? 0 : view?.contentHeight ?? 0,
+            calendar.monitorHeight - 24 - (clock.edge === "top" || clock.edge === "bottom" ? clock.bar.height : 0))
         anchor: clock
         font: clock.settings.popupFont
         theme: clock.theme
@@ -737,7 +762,6 @@ Label {
 
         PanelSurface {
             id: surface
-            HoverHandler { id: panelHover }
             anchors.fill: parent
             radius: (clock.theme as Themes.FelidbarTheme)?.popupCornerRadius ?? clock.settings.popupRadius
             border.width: (clock.theme as Themes.FelidbarTheme)?.popupOutline ? 1 : 0
@@ -785,9 +809,19 @@ Label {
             }
 
             PanelContentLoader {
+                id: weatherLoader
+                anchors.fill: parent
+                visible: clock.forecastOpen
+                panelVisible: calendar.visible && visible
+                sourceComponent: sky.page
+            }
+
+            PanelContentLoader {
                 id: calendarLoader
                 anchors.fill: parent
-                panelVisible: calendar.visible
+                visible: !clock.forecastOpen
+                panelVisible: calendar.visible && visible
+                retain: calendar.visible && calendar.daysActive
                 sourceComponent: CalendarView {}
             }
 
@@ -813,54 +847,48 @@ Label {
 
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 10
-                        Rectangle {
-                            implicitWidth: 38
-                            implicitHeight: 38
-                            radius: 13
-                            color: Qt.tint(clock.settings.popupColor, Qt.alpha(clock.settings.accentColor, 0.15))
-                            Text {
-                                anchors.centerIn: parent
-                                text: "\ue935"
-                                font.family: clock.theme.popup.iconFont.family
-                                font.pixelSize: 22
-                                color: clock.surfaceText(clock.settings.accentColor, parent.color)
-                                Accessible.ignored: true
-                            }
-                        }
+                        Layout.preferredHeight: 47
+                        spacing: 8
                         Item {
                             id: clockCard
                             Layout.fillWidth: true
-                            implicitHeight: heading.implicitHeight + subheading.implicitHeight
-                            PopupText {
-                                id: heading
-                                text: ColorSchemes.translate("calendar.calendar")
-                                font: clock.settings.popupTitleFont
-                            }
+                            Layout.fillHeight: true
                             RowLayout {
-                                id: subheading
-                                anchors.top: heading.bottom
-                                width: parent.width
+                                anchors.fill: parent
+                                spacing: 14
                                 PopupText {
                                     text: calendar.currentTime
                                     color: clock.surfaceText(clock.settings.currentTimeColor, clock.settings.popupColor)
+                                    font.pixelSize: text.length > 5 ? 25 : 36
                                     font.weight: Font.DemiBold
                                 }
-                                PopupText {
+                                ColumnLayout {
                                     Layout.fillWidth: true
-                                    text: "·  " + calendar.locale.toString(calendar.today, ColorSchemes.translate("calendar.shortToday"))
-                                    font: clock.settings.popupSmallFont
-                                    color: clock.settings.popupSecondaryColor
-                                    elide: Text.ElideRight
+                                    spacing: 1
+                                    PopupText {
+                                        Layout.fillWidth: true
+                                        readonly property string weekday: calendar.locale.toString(calendar.today, "dddd")
+                                        text: weekday.charAt(0).toUpperCase() + weekday.slice(1)
+                                        font.weight: Font.DemiBold
+                                        elide: Text.ElideRight
+                                    }
+                                    PopupText {
+                                        Layout.fillWidth: true
+                                        text: calendar.locale.toString(calendar.today, ColorSchemes.translate("day.date"))
+                                        color: clock.settings.popupSecondaryColor
+                                        elide: Text.ElideRight
+                                    }
                                 }
                             }
                         }
-                        CalendarButton {
-                            implicitWidth: 68
-                            text: ColorSchemes.translate("common.today")
-                            Accessible.name: ColorSchemes.translate("calendar.backToToday")
-                            onClicked: calendar.showToday()
-                        }
+                        PopupPinButton { panelWindow: calendar }
+                    }
+
+                    Loader {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 94
+                        objectName: "weatherCard"
+                        sourceComponent: sky.summary
                     }
 
                     Rectangle {
@@ -879,6 +907,19 @@ Label {
                                 Layout.fillWidth: true
                                 spacing: 4
 
+                                PopupText {
+                                    Layout.fillWidth: true
+                                    elide: Text.ElideRight
+                                    readonly property string monthName: calendar.locale.standaloneMonthName(calendar.month)
+                                    text: ColorSchemes.translate("calendar.monthYear").arg(monthName.charAt(0).toUpperCase() + monthName.slice(1)).arg(calendar.year)
+                                    font.pixelSize: 15
+                                    font.weight: Font.DemiBold
+                                }
+                                CalendarButton {
+                                    text: ColorSchemes.translate("common.today")
+                                    Accessible.name: ColorSchemes.translate("calendar.backToToday")
+                                    onClicked: calendar.showToday()
+                                }
                                 CalendarButton {
                                     text: "\ue5cb"
                                     leftPadding: 7
@@ -887,14 +928,6 @@ Label {
                                     font.pixelSize: 20
                                     Accessible.name: ColorSchemes.translate("common.previousMonth")
                                     onClicked: calendar.showMonth(-1)
-                                }
-                                PopupText {
-                                    Layout.fillWidth: true
-                                    horizontalAlignment: Text.AlignHCenter
-                                    readonly property string monthName: calendar.locale.standaloneMonthName(calendar.month)
-                                    text: ColorSchemes.translate("calendar.monthYear").arg(monthName.charAt(0).toUpperCase() + monthName.slice(1)).arg(calendar.year)
-                                    font.pixelSize: 15
-                                    font.weight: Font.DemiBold
                                 }
                                 CalendarButton {
                                     text: "\ue5cc"
@@ -1026,45 +1059,36 @@ Label {
                         visible: !calendar.editingReminder
                         PopupText {
                             Layout.fillWidth: true
-                            readonly property string dateText: calendar.locale.toString(calendar.selected, ColorSchemes.translate("calendar.weekdayDateFormat"))
                             text: calendar.holidaysExpanded ? ColorSchemes.translate("calendar.holidayList")
-                                : dateText.charAt(0).toUpperCase() + dateText.slice(1)
-                            font.pixelSize: 15
+                                : calendar.isToday(calendar.selected) ? (calendar.reminders.length > 1
+                                    ? ColorSchemes.translate("calendar.reminders").arg(calendar.reminders.length)
+                                    : ColorSchemes.translate("day.reminders"))
+                                : calendar.locale.toString(calendar.selected, ColorSchemes.translate("calendar.shortToday"))
                             font.weight: Font.DemiBold
-                            wrapMode: Text.Wrap
-                        }
-                        PopupText {
-                            Layout.maximumWidth: 128
-                            visible: calendar.holidaysExpanded || calendar.reminders.length > 0
-                            text: calendar.holidaysExpanded ? Qt.locale().nativeTerritoryName || Addon.Holidays.country : calendar.reminders.length === 1
-                                ? ColorSchemes.translate("calendar.oneReminder") : ColorSchemes.translate("calendar.reminderCount").arg(calendar.reminders.length)
-                            font: clock.settings.popupSmallFont
-                            color: clock.settings.popupSecondaryColor
                             elide: Text.ElideRight
                         }
-                    }
-                    RowLayout {
-                        visible: calendar.remindersExpanded && !calendar.editingReminder
-                        Layout.fillWidth: true
                         Text {
+                            visible: !calendar.holidaysExpanded
                             text: "\ue51c"
                             font.family: clock.theme.popup.iconFont.family
                             font.pixelSize: 15
                             color: clock.settings.accentColor
                         }
                         PopupText {
-                            text: ColorSchemes.translate("calendar.moon." + calendar.selectedMoonPhase)
+                            Layout.maximumWidth: 164
+                            text: calendar.holidaysExpanded ? Qt.locale().nativeTerritoryName || Addon.Holidays.country
+                                : ColorSchemes.translate("calendar.moon." + calendar.selectedMoonPhase)
                             font: clock.settings.popupSmallFont
                             color: clock.settings.popupSecondaryColor
+                            elide: Text.ElideRight
                         }
-                        PopupText {
-                            Layout.fillWidth: true
-                            visible: !!calendar.selectedHoliday
-                            text: calendar.selectedHoliday
-                            color: clock.surfaceText(clock.settings.holidayColor, clock.settings.popupColor)
-                            wrapMode: Text.Wrap
-                            horizontalAlignment: Text.AlignRight
-                        }
+                    }
+                    PopupText {
+                        Layout.fillWidth: true
+                        visible: calendar.remindersExpanded && !calendar.editingReminder && !!calendar.selectedHoliday
+                        text: calendar.selectedHoliday
+                        color: clock.surfaceText(clock.settings.holidayColor, clock.settings.popupColor)
+                        wrapMode: Text.Wrap
                     }
                     PopupText {
                         visible: calendar.remindersExpanded && !calendar.editingReminder && !calendar.reminders.length && !clock.reminderStore.error

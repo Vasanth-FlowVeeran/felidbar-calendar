@@ -27,16 +27,14 @@ bars:
       left:
         - ControlCenter
         - QuickLaunch
-        - Notes
-        - Todo
+        - NotesAndTasks
         - local.clipboardhistory
         - Wallpapers
         - KomorebiLayout
         - KomorebiWorkspaces
         - ActiveWindow
       center:
-        - Weather
-        - Clock
+        - Day
       right:
         - AudioVisualizer
         - Media

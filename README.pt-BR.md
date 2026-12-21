@@ -51,7 +51,7 @@ Novos perfis começam em inglês, com Catppuccin Mocha, destaque Lavender e barr
 
 Se você pular o guia sem fazer alterações, o Material You ficará desligado e 18 widgets estarão ativos. Por padrão, o Iniciador rápido só abre com `Alt + Espaço`. Ative o ícone em **Configurações → Widgets → Ajustes → Iniciador rápido**. Ative Atualizações em **Widgets → Organizar**. Você também pode ocultar a Central e o Menu de energia separadamente.
 
-**Novidade da v2:** abra a Central de controle para gerenciar Rede, Bluetooth, Energia e Monitores. Escolha até dez cartões rápidos, além dos controles de áudio e do mini player. Clima e Relógio ficam no centro. Clique com o botão direito no relógio para ver o dia da semana por extenso. O Monitor de hardware exibe CPU, GPU (quando disponível) e RAM. Ative Discos ou Rede em **Widgets → Organizar**.
+**Novidade da v2:** abra a Central de controle para gerenciar Rede, Bluetooth, Energia e Monitores. Escolha até dez cartões rápidos, além dos controles de áudio e do mini player. Clique na temperatura para abrir a previsão ou na hora e data para ver o calendário, os feriados e os lembretes. Selecione **Ver previsão** no cartão do clima para alternar de tela. Clique com o botão direito no relógio para ver o dia da semana por extenso. O Monitor de hardware exibe CPU, GPU (quando disponível) e RAM. Ative Discos ou Rede em **Widgets → Organizar**.
 
 **Atualizações** verifica Windows Update, Winget e Scoop automaticamente e só aparece quando há atualizações disponíveis. A instalação é manual. Busque **Winget** nas Configurações para ajustar os intervalos de verificação.
 
@@ -62,6 +62,8 @@ Se você pular o guia sem fazer alterações, o Material You ficará desligado e
 Alterações de **posição, margens, ordem ou visibilidade de widgets, telas e verificação de atualizações** editam diretamente o `config.yaml` ativo. Com o monitoramento de arquivos ligado, o YASB recarrega as barras automaticamente. Se desativou o monitoramento, recarregue o YASB após salvar. Se editar manualmente, preserve as listas em blocos e a indentação.
 
 ### Recuperar o layout após uma atualização
+
+**Widgets unificados:** se editar o YAML à mão, substitua `Notes` e `Todo` por uma entrada `NotesAndTasks`, e `Weather` e `Clock` por uma entrada `Day`. Com o YAML padrão, a migração dos layouts salvos é automática, inclusive nas versões anteriores da v2. Cada widget unificado permanece visível se pelo menos um dos anteriores estava visível.
 
 **Atualização da v1:** Bluetooth e Monitores agora ficam na Central de controle. Se mantém um YAML próprio, remova as entradas avulsas `Bluetooth` e `Displays`. Para discos, use o Monitor de hardware. Aplique eventuais exportações pendentes da v1 antes de atualizar. O guia retoma a etapa anterior e respeita as opções Pular e Concluir.
 
@@ -77,7 +79,7 @@ As capturas da v2 usam dados de exemplo. Clique em uma imagem para vê-la em tam
 
 **Clima e previsão por hora**
 
-![Condições atuais e gráfico de temperatura por hora](.github/assets/forecast.png)
+![Condições atuais e previsões por hora e para sete dias](.github/assets/forecast.png)
 
 **Notificações e histórico da área de transferência**
 
@@ -108,7 +110,7 @@ As capturas da v2 usam dados de exemplo. Clique em uma imagem para vê-la em tam
 
 ![Player compacto e letra em modo imersivo com uma faixa de exemplo](.github/assets/media.png)
 
-**Notas e Tarefas** — reabra o painel em até dez minutos para continuar digitando. Os rascunhos ficam na memória, então salve-os antes de reiniciar o YASB. Os exemplos usam dados fictícios.
+**Notas e Tarefas** — alterne entre as abas do mesmo painel. Os dados continuam em arquivos separados. Reabra o painel em até dez minutos para continuar uma nota em rascunho. Salve as novas tarefas antes de fechar o painel. Os exemplos usam dados fictícios.
 
 ![Notas e Tarefas com exemplos](.github/assets/organizer.png)
 

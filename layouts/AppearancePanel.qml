@@ -114,9 +114,9 @@ PopupWindow {
         widgetNames: panel.widgetEditor.widgetNames
     }
     readonly property var widgetGlyphs: ({
-        ControlCenter: "\ue429", Notes: "\ue745", Todo: "\ue065", "local.clipboardhistory": "\ue14f",
+        ControlCenter: "\ue429", Notes: "\ue745", "local.clipboardhistory": "\ue14f",
         Wallpapers: "\ue413", KomorebiLayout: "\ue871", KomorebiWorkspaces: "\ue3a6", ActiveWindow: "\ue051",
-        QuickLaunch: "\ue5c3", Weather: "\ue81a", Clock: "\ue935", AudioVisualizer: "\ue01d", Media: "\ue405",
+        QuickLaunch: "\ue5c3", Day: "\ue81a", Weather: "\ue81a", Clock: "\ue935", AudioVisualizer: "\ue01d", Media: "\ue405",
         Systray: "\ue5ce", HardwareMonitor: "\ue322",
         SystemUpdates: "\uf090", Volume: "\ue050", Notifications: "\ue7f4", PowerMenu: "\ue8ac",
         cpu: "\ue30d", ram: "\uf7a3", gpu: "\ue30a", disk: "\ue1db", network: "\ue9e4"
@@ -136,6 +136,11 @@ PopupWindow {
                 const enabled = widgetEditor.widgetSelection[item.index] ?? item.enabled
                 if (name === "HardwareMonitor")
                     showHardware = enabled || route === "text"
+                if (route === "text" && name === "Day") {
+                    for (const part of ["Weather", "Clock"])
+                        entries.push({ name: part, label: ColorSchemes.translate(widgetEditor.widgetNames[part]) })
+                    continue
+                }
                 if (route === "links" ? !enabled || widgetEditor.fixedWidgets.includes(name)
                         : supportsText[name] === undefined)
                     continue

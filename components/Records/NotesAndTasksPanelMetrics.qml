@@ -6,8 +6,6 @@ QtObject {
     readonly property int screenInset: 8
     readonly property int margin: 12
     readonly property int gap: 6
-    readonly property int headerHeight: 42
-    readonly property int titleSize: 22
     readonly property int controlHeight: 36
     readonly property int tabHeight: 30
     readonly property int listRowHeight: 52

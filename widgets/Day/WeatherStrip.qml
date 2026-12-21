@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import "../../themes" as Themes
-import "../../layouts" as Layouts
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Shapes
@@ -64,14 +63,10 @@ Item {
         })
         // Hotkey that opens the popup, such as "alt+shift+w"
         property string hotkey: ""
-        property int popupWidth: 360
         readonly property int panelInset: 12
-        // Left/right align to the widget; center aligns to the bar.
-        property string popupAlignment: "center"
         property bool showHourly: true
         // The narrowest an hour gets; the hours share out the rest of the width
         property int hourWidth: 54
-        property int maxListHeight: 390
         // The days' temperature bars run from cold to warm across the week's coldest and warmest; the hourly graph is cold
         property color coldColor: theme.colors.accent
         property color warmColor: theme.colors.warning
@@ -90,8 +85,6 @@ Item {
         property color currentWeatherColor: (theme as Themes.FelidbarTheme)?.weatherAccent ?? theme.colors.accent
         property color popupTextColor: theme.colors.text
         property color popupSecondaryTextColor: theme.colors.textSecondary
-        property real popupRadius: 28
-        property real popupGap: theme.popup.gap
         property font popupFont
         popupFont.family: theme.popup.font.family
         popupFont.pixelSize: 13
@@ -105,9 +98,6 @@ Item {
         popupIconFont.family: theme.popup.iconFont.family
         popupIconFont.weight: theme.popup.iconFont.weight
         popupIconFont.variableAxes: theme.popup.iconFont.variableAxes
-        property int popupOpenDuration: theme.popup.openDuration
-        property int popupCloseDuration: theme.popup.closeDuration
-        // The right-click menu of the place search: the theme's, unless set here
         property int menuWidth: 200
         property color menuColor: theme.menu.background
         property color menuTextColor: theme.colors.text
@@ -123,16 +113,6 @@ Item {
         property color popupDividerColor: theme.colors.divider
         property color popupTertiaryTextColor: theme.colors.textTertiary
         property color popupHoverColor: theme.colors.hover
-        property font popupTitleFont
-        popupTitleFont.family: theme.popup.font.family
-        popupTitleFont.pixelSize: 27
-        popupTitleFont.weight: Font.Bold
-        // The temperature now at the top; the sky, each day's name and temperatures and each hour's value; each
-        // reading's value; each hour's time, and the hour now
-        property font temperatureFont
-        temperatureFont.family: theme.popup.font.family
-        temperatureFont.pixelSize: 58
-        temperatureFont.weight: Font.DemiBold
         property font forecastFont
         forecastFont.family: theme.popup.font.family
         forecastFont.pixelSize: 14
@@ -157,7 +137,6 @@ Item {
 
     property bool showAlternate: false
 
-    readonly property string edge: bar.edge
     // YASB's own picture for each condition, where settings.pictures has none
     readonly property var builtinPictures: ({
         sunnyDay: Qt.resolvedUrl("icons/sunny-day.svg"),
@@ -178,7 +157,7 @@ Item {
     })
 
     readonly property var values: forecast.values
-    readonly property var allHours: [].concat(...forecast.hours)
+    readonly property var allHours: selected && panel.visible ? [].concat(...forecast.hours) : []
     readonly property int currentHourIndex: {
         const hourKey = (forecast.current.time ?? "").slice(0, 13)
         return allHours.findIndex(hour => hour.time.slice(0, 13) === hourKey)
@@ -291,64 +270,20 @@ Item {
         return Qt.tint(settings.coldColor, Qt.alpha(settings.warmColor, position))
     }
 
-    function placePopup() {
-        if (popup.manuallyPositioned)
-            return
-        const start = mapToGlobal(0, 0)
-        const center = bar.mapToGlobal(bar.width / 2, bar.height / 2)
-        const alignment = bar.vertical ? "center" : settings.popupAlignment
-        const alignToWidget = alignment === "left" || alignment === "right"
-        // Only centered popups use the center of the bar instead of the widget.
-        popup.horizontalOffset = bar.vertical || alignToWidget ? 0 : center.x - start.x - width / 2
-        popup.verticalOffset = bar.vertical ? center.y - start.y - height / 2 : 0
-        popup.placeOnMonitor(weather, edge, settings.popupGap, alignment)
-    }
+    required property BackdropPopup panel
+    required property Item anchorItem
+    required property bool selected
+    readonly property bool tipVisible: weatherTip.visible
+    signal requested()
+    signal backRequested()
 
-    function togglePopup() {
-        popup.hoverPreview?.dismissForClick(popup)
-        if (popup.visible) {
-            popup.close()
-            return
-        }
-        openPopup()
+    readonly property Component summary: DayBanner {
+        settings: weather.settings
+        forecast: weather.forecastService
+        description: weather.currentDescription
+        onClicked: weather.requested()
     }
-
-    function openPopup(preview = false) {
-        popup.day = 0
-        popup.choosing = false
-        hourly.resetScroll()
-        forecastScroll.contentY = 0
-        placePopup()
-        // BackdropPopup.open() requests focus, which passive previews cannot accept.
-        if (preview) {
-            popup.window.show()
-            popup.enter.restart()
-        } else {
-            popup.open()
-        }
-        if (popup.picking)
-            chooseLocation(false)
-    }
-
-    function chooseLocation(activate = true) {
-        if (activate) {
-            popup.hoverPreview?.dismissForClick(popup)
-            if (!popup.visible) {
-                placePopup()
-                popup.open()
-            }
-        }
-        popup.choosing = true
-        searchLoader.item.input.text = ""
-        Qt.callLater(() => searchLoader.item?.input.forceActiveFocus())
-    }
-
-    function pick(place: var) {
-        forecast.setLocation(place)
-        popup.choosing = false
-        popup.day = 0
-        forecastScroll.contentY = 0
-    }
+    readonly property alias forecastService: forecast
 
     implicitWidth: row.implicitWidth
     implicitHeight: bar.vertical ? row.height + verticalTemp.implicitHeight : row.implicitHeight
@@ -357,13 +292,20 @@ Item {
     Accessible.name: !forecast.hasLocation ? ColorSchemes.translate("weather.weatherNoLocationSet")
         : forecast.ready ? ColorSchemes.translate("weather.conditionsLabel").arg(values.location).arg(values.temp).arg(currentDescription)
         : ColorSchemes.translate("weather.locationLabel").arg(values.location)
-    Accessible.expanded: popup.visible
-    Accessible.onPressAction: togglePopup()
-    Keys.onReturnPressed: togglePopup()
-    Keys.onEnterPressed: togglePopup()
-    Keys.onSpacePressed: togglePopup()
+    Accessible.expanded: panel.visible && selected
+    Accessible.onPressAction: requested()
+    Keys.onReturnPressed: requested()
+    Keys.onEnterPressed: requested()
+    Keys.onSpacePressed: requested()
 
-    Component.onDestruction: popup.hide()
+    Rectangle {
+        anchors.fill: parent
+        anchors.margins: 1
+        visible: weather.activeFocus && weather.Window.active
+        color: "transparent"
+        border.color: weather.theme.colors.text
+        radius: 8
+    }
 
     WeatherForecast {
         id: forecast
@@ -378,39 +320,9 @@ Item {
 
     Hotkey {
         keys: weather.settings.hotkey
-        onActivated: weather.togglePopup()
+        onActivated: weather.requested()
     }
 
-    Connections {
-        target: weather.Window.window
-
-        function onVisibleChanged() {
-            if (!weather.Window.window?.visible)
-                popup.hide()
-        }
-
-        function onXChanged() {
-            if (popup.visible)
-                weather.placePopup()
-        }
-
-        function onYChanged() {
-            if (popup.visible)
-                weather.placePopup()
-        }
-    }
-
-    // Keep the popup anchored when its height changes
-    Connections {
-        target: popup
-
-        function onHeightChanged() {
-            if (popup.visible)
-                weather.placePopup()
-        }
-    }
-
-    // An item of the place search context menu.
     component FieldMenuItem: FieldMenu.Entry {
         id: action
 
@@ -509,13 +421,6 @@ Item {
         Layout.rightMargin: weather.settings.panelInset
         radius: 20
         color: weather.settings.popupCardColor
-    }
-
-    Connections {
-        target: weather.bar
-
-        function onWidthChanged() { if (popup.visible) weather.placePopup() }
-        function onHeightChanged() { if (popup.visible) weather.placePopup() }
     }
 
     component ActionButton: WeatherActionButton {
@@ -665,12 +570,14 @@ Item {
         id: area
 
         anchors.fill: parent
+        anchors.rightMargin: weather.bar.vertical ? 0 : -9
+        anchors.bottomMargin: weather.bar.vertical ? -7 : 0
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onClicked: mouse => {
             if (mouse.button === Qt.LeftButton)
-                weather.togglePopup()
+                weather.requested()
             else
                 weather.showAlternate = !weather.showAlternate
         }
@@ -685,12 +592,12 @@ Item {
             || openedAt - forecast.updated?.getTime() > 2 * forecast.updateInterval)
         readonly property bool showStatus: forecast.hasLocation && (!ready || cached)
         cornerRadius: (weather.theme as Themes.FelidbarTheme)?.popupCornerRadius
-            ?? weather.settings.popupRadius
+            ?? weather.theme.popup.radius
 
         objectName: "weatherPreview"
         bar: weather.bar
-        anchorItem: area
-        hoverRequested: weather.settings.tooltip && area.containsMouse && !area.pressed && !popup.visible
+        anchorItem: weather.anchorItem
+        hoverRequested: weather.settings.tooltip && area.containsMouse && !area.pressed && !weather.panel.visible
         horizontalPadding: 10
         verticalPadding: 10
         surfaceColor: weather.settings.popupColor
@@ -812,20 +719,59 @@ Item {
         }
     }
 
-    HoverHandler { id: triggerHover }
+    component HeaderButton: ActionButton {
+        implicitWidth: 34
+        implicitHeight: 34
+        leftPadding: 0
+        rightPadding: 0
+        font.family: weather.settings.popupIconFont.family
+        font.pixelSize: 18
+    }
 
-    MovableBackdropPopup {
+    readonly property Component page: Item {
         id: popup
-        dragHandle: panelHeading
-        property Layouts.PopupHoverPreview hoverPreview
-        Component.onCompleted: Qt.callLater(() => {
-            hoverPreview = (weather.bar as Layouts.PopupWatchingBar)?.watchPopup(popup, () => weather.openPopup(true),
-                () => !weather.settings.tooltip && triggerHover.hovered, () => panelHover.hovered, null) ?? null
-        })
+        readonly property alias handle: panelHeading
+        readonly property bool showing: weather.panel.visible && weather.selected
+        property bool expanded: false
+        implicitHeight: picking || !forecast.ready ? popupContent.implicitHeight : 552
 
-        property real reveal: 0
-        readonly property string section: forecastScroll.contentY + 12 >= detailSection.y ? "details"
-            : forecastScroll.contentY + 12 >= forecastStart.y ? "forecast" : "now"
+        function reset() {
+            day = 0
+            choosing = false
+            expanded = false
+            forecastScroll.contentY = 0
+            if (!forecast.hasLocation)
+                Qt.callLater(focusSearch)
+        }
+
+        function focusSearch() {
+            if (showing && picking)
+                searchLoader.item?.input.forceActiveFocus()
+        }
+
+        function pick(place: var) {
+            forecast.setLocation(place)
+            reset()
+        }
+
+        function back() {
+            if (choosing && forecast.hasLocation) {
+                choosing = false
+            } else if (expanded) {
+                expanded = false
+                forecastScroll.contentY = 0
+            } else {
+                weather.backRequested()
+            }
+        }
+
+        onDayChanged: {
+            hoursView.positionViewAtBeginning()
+            if (detailSection.item)
+                detailSection.item.resetHours()
+        }
+        readonly property var hours: !showing || picking || !weather.settings.showHourly ? []
+            : (day === 0 ? weather.upcomingHours : forecast.hours[day] ?? []).filter(hour => Number.isFinite(hour.temperature))
         // The day whose hours the graph shows
         property int day: 0
         // While a new place is being searched for
@@ -833,7 +779,7 @@ Item {
         readonly property bool picking: choosing || !forecast.hasLocation
         readonly property string error: picking ? forecast.searchError : forecast.error
         readonly property var today: forecast.days[0] ?? ({})
-        readonly property var rainHours: weather.upcomingHours.slice(0, 12)
+        readonly property var rainHours: detailSection.active ? weather.upcomingHours.slice(0, 12) : []
         readonly property var overviewMetrics: detailSection.active ? [
             [ColorSchemes.translate("weather.wind"), weather.measure(forecast.current.windSpeed, forecast.unitLabels.windSpeed ?? "", 1),
                 [weather.direction(forecast.current.windDirection),
@@ -867,445 +813,181 @@ Item {
                 ColorSchemes.translate("weather.latestReading")]
         ] : []
 
-        objectName: "popup"
-        title: ColorSchemes.translate("weather.title")
-        width: Math.min(weather.settings.popupWidth, weather.Screen.width - 16)
-        // Never taller than the screen; the days scroll instead
-        height: Math.min(popupContent.implicitHeight, popup.monitorHeight - 52)
-        anchor: weather
-        font: weather.settings.popupFont
-        theme: weather.theme
-        backdropItem: surface
-        enter: NumberAnimation { target: popup; property: "reveal"; to: 1; duration: weather.settings.popupOpenDuration; easing.type: Easing.OutCubic }
-        exit: NumberAnimation { target: popup; property: "reveal"; to: 0; duration: weather.settings.popupCloseDuration; easing.type: Easing.InCubic }
-        onVisibleChanged: {
-            if (!visible) {
-                reveal = 0
-            }
-        }
-        onDayChanged: hourly.resetScroll()
-
-        PanelSurface {
-            id: surface
-            HoverHandler { id: panelHover }
-
+        ColumnLayout {
+            id: popupContent
             anchors.fill: parent
-            radius: (weather.theme as Themes.FelidbarTheme)?.popupCornerRadius ?? weather.settings.popupRadius
-            border.width: (weather.theme as Themes.FelidbarTheme)?.popupOutline ? 1 : 0
-            border.color: weather.theme.popup.border
-            color: ColorSchemes.popupSurface(weather.settings.popupColor)
-            progress: popup.reveal
-            barEdge: weather.edge
-
-            ColumnLayout {
-                id: popupContent
-
-                anchors.fill: parent
-                spacing: 0
-
-                RowLayout {
+            spacing: 0
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.margins: 12
+                Layout.preferredHeight: 42
+                spacing: 6
+                HeaderButton {
+                    objectName: "back"
+                    text: "\ue5c4"
+                    Accessible.name: ColorSchemes.translate("day.back")
+                    onClicked: popup.back()
+                }
+                Column {
                     Layout.fillWidth: true
-                    Layout.leftMargin: weather.settings.panelInset + 2
-                    Layout.rightMargin: weather.settings.panelInset
-                    Layout.topMargin: 16
-                    Layout.bottomMargin: 10
-                    spacing: 8
+                    Layout.minimumWidth: 0
+                    spacing: 1
+                    PopupText {
+                        id: panelHeading
+                        width: parent.width
+                        text: popup.picking ? ColorSchemes.translate("weather.chooseALocation")
+                            : forecast.location.name ?? ""
+                        font.pixelSize: 17
+                        font.weight: Font.DemiBold
+                        elide: Text.ElideRight
+                    }
+                    PopupText {
+                        width: parent.width
+                        visible: !popup.picking && text !== ""
+                        text: forecast.location.region ?? ""
+                        muted: true
+                        font: weather.settings.popupSmallFont
+                        elide: Text.ElideRight
+                    }
+                }
+                HeaderButton {
+                    objectName: "changeLocation"
+                    visible: !popup.picking
+                    text: "\uef7a"
+                    Accessible.name: ColorSchemes.translate("weather.changeLocation")
+                    onClicked: {
+                        popup.choosing = true
+                        Qt.callLater(popup.focusSearch)
+                    }
+                }
+                HeaderButton {
+                    objectName: "refresh"
+                    visible: !popup.picking
+                    enabled: !forecast.loading
+                    text: weather.settings.popupIcons.refresh
+                    Accessible.name: ColorSchemes.translate("weather.refresh")
+                    onClicked: forecast.refresh()
+                }
+                PopupPinButton { panelWindow: weather.panel }
+            }
+            // The header's bottom line, which the loading bar runs along
+            LoadingLine {
+                Layout.fillWidth: true
+                visible: running
+                running: popup.showing && (popup.picking ? forecast.searching : forecast.loading)
+                trackColor: weather.settings.popupDividerColor
+            }
 
-                    Column {
+            PopupText {
+                objectName: "error"
+                Layout.fillWidth: true
+                Layout.leftMargin: weather.settings.panelInset
+                Layout.rightMargin: weather.settings.panelInset
+                Layout.topMargin: 6
+                visible: popup.error !== ""
+                text: popup.error
+                wrapMode: Text.WordWrap
+                horizontalAlignment: Text.AlignHCenter
+                color: weather.settings.errorColor
+                font: weather.settings.popupSmallFont
+            }
+
+            PopupText {
+                objectName: "placeholder"
+                Layout.fillWidth: true
+                Layout.topMargin: 24
+                Layout.bottomMargin: 24
+                visible: !popup.picking && !forecast.ready
+                    text: forecast.loading ? ColorSchemes.translate("weather.loadingForecast") : ColorSchemes.translate("weather.forecastUnavailable")
+                horizontalAlignment: Text.AlignHCenter
+                muted: true
+            }
+
+            Flickable {
+                id: forecastScroll
+                objectName: "forecast"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.minimumHeight: 0
+                visible: !popup.picking && forecast.ready
+                clip: true
+                contentWidth: width
+                contentHeight: forecastColumn.implicitHeight
+                flickableDirection: Flickable.VerticalFlick
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: ThemedScrollBar { ink: weather.settings.popupSecondaryTextColor }
+
+                ColumnLayout {
+                    id: forecastColumn
+                    width: forecastScroll.width
+                    spacing: 10
+
+                    DayBanner {
                         Layout.fillWidth: true
-                        spacing: 3
-
-                        PopupText {
-                            width: parent.width
-                            text: ColorSchemes.translate("weather.heading")
-                            color: weather.settings.accentColor
-                            font: weather.settings.nowFont
-                        }
-
-                        PopupText {
-                            id: panelHeading
-                            width: parent.width
-                            text: popup.picking ? ColorSchemes.translate("weather.chooseALocation") : forecast.location.name ?? ""
-                            font: weather.settings.popupTitleFont
-                        }
-
-                        PopupText {
-                            width: parent.width
-                            visible: !popup.picking && text !== ""
-                            text: forecast.location.region ?? ""
-                            muted: true
-                            font: weather.settings.popupSmallFont
-                        }
+                        Layout.leftMargin: 12
+                        Layout.rightMargin: 12
+                        visible: !popup.expanded
+                        settings: weather.settings
+                        forecast: weather.forecastService
+                        description: weather.currentDescription
+                        overview: false
                     }
-
-                    ActionButton {
-                        objectName: "refresh"
-                        visible: !popup.picking
-                        enabled: !forecast.loading
-                        text: weather.settings.popupIcons.refresh
-                        font.family: weather.settings.popupIconFont.family
-                        font.pixelSize: 16
-                        Accessible.name: ColorSchemes.translate("weather.refresh")
-                        onClicked: forecast.refresh()
-                    }
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.leftMargin: weather.settings.panelInset
-                    Layout.rightMargin: weather.settings.panelInset
-                    Layout.topMargin: 5
-                    Layout.bottomMargin: 12
-                    spacing: 5
-                    uniformCellSizes: true
-                    visible: !popup.picking && forecast.ready
-
-                    Repeater {
-                        model: [["now", ColorSchemes.translate("common.now")], ["forecast", ColorSchemes.translate("weather.forecast")], ["details", ColorSchemes.translate("weather.details")]]
-                        delegate: ActionButton {
-                            required property var modelData
-                            Layout.fillWidth: true
-                            text: modelData[1]
-                            emphasized: popup.section === modelData[0]
-                            Accessible.checkable: true
-                            Accessible.checked: emphasized
-                            onClicked: {
-                                const y = modelData[0] === "details" ? detailSection.y
-                                    : modelData[0] === "forecast" ? forecastStart.y : 0
-                                forecastScroll.contentY = Math.min(y, Math.max(0, forecastScroll.contentHeight - forecastScroll.height))
+                    Card {
+                        implicitHeight: 82
+                        visible: !popup.expanded && popup.hours.length > 0
+                        ListView {
+                            id: hoursView
+                            anchors.fill: parent
+                            anchors.margins: 4
+                            clip: true
+                            orientation: ListView.Horizontal
+                            boundsBehavior: Flickable.StopAtBounds
+                            model: popup.hours
+                            delegate: Item {
+                                id: hourCell
+                                required property var modelData
+                                width: hoursView.width / 6
+                                height: hoursView.height
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: 12
+                                    visible: parent.modelData.now === true
+                                    color: weather.settings.popupTonalColor
+                                }
+                                Column {
+                                    anchors.centerIn: parent
+                                    spacing: 3
+                                    PopupText {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        text: hourCell.modelData.now ? ColorSchemes.translate("common.now") : hourCell.modelData.timeText
+                                        font: weather.settings.hourFont
+                                    }
+                                    ConditionIcon {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        width: 21; height: 21
+                                        condition: hourCell.modelData.condition
+                                    }
+                                    PopupText {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        text: weather.whole(hourCell.modelData.temperature)
+                                        font.weight: Font.DemiBold
+                                    }
+                                }
+                            }
+                            WheelHandler {
+                                onWheel: event => hoursView.contentX = Math.max(0, Math.min(hoursView.contentWidth - hoursView.width,
+                                    hoursView.contentX - Math.sign(event.angleDelta.y) * hoursView.width / 6))
                             }
                         }
                     }
-                }
-
-                // The header's bottom line, which the loading bar runs along
-                LoadingLine {
-                    Layout.fillWidth: true
-                    running: popup.visible && (popup.picking ? forecast.searching : forecast.loading)
-                    trackColor: weather.settings.popupDividerColor
-                }
-
-                PopupText {
-                    objectName: "error"
-                    Layout.fillWidth: true
-                    Layout.leftMargin: weather.settings.panelInset
-                    Layout.rightMargin: weather.settings.panelInset
-                    Layout.topMargin: 6
-                    visible: popup.error !== ""
-                    text: popup.error
-                    wrapMode: Text.WordWrap
-                    horizontalAlignment: Text.AlignHCenter
-                    color: weather.settings.errorColor
-                    font: weather.settings.popupSmallFont
-                }
-
-                PopupText {
-                    objectName: "placeholder"
-                    Layout.fillWidth: true
-                    Layout.topMargin: 24
-                    Layout.bottomMargin: 24
-                    visible: !popup.picking && !forecast.ready
-                        text: forecast.loading ? ColorSchemes.translate("weather.loadingForecast") : ColorSchemes.translate("weather.forecastUnavailable")
-                    horizontalAlignment: Text.AlignHCenter
-                    muted: true
-                }
-
-                Flickable {
-                    id: forecastScroll
-                    objectName: "forecast"
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    // Open on complete cards, with the next section just below the viewport.
-                    Layout.preferredHeight: Math.min(contentHeight, weather.settings.maxListHeight,
-                        overviewGrid.y + overviewGrid.implicitHeight + 4)
-                    Layout.minimumHeight: 0
-                    visible: !popup.picking && forecast.ready
-                    clip: true
-                    contentWidth: width
-                    contentHeight: forecastColumn.implicitHeight
-                    flickableDirection: Flickable.VerticalFlick
-                    boundsBehavior: Flickable.StopAtBounds
-                    ScrollBar.vertical: ThemedScrollBar { ink: weather.settings.popupSecondaryTextColor }
-
-                    ColumnLayout {
-                        id: forecastColumn
-                        width: forecastScroll.width
-                        spacing: 10
-
-                        Card {
-                            implicitHeight: hero.implicitHeight + 26
-                            radius: 24
-                            color: Qt.tint(weather.theme.colors.backgroundSecondary, Qt.alpha(weather.settings.currentWeatherColor, 0.20))
-
-                            ColumnLayout {
-                                id: hero
-                                anchors.fill: parent
-                                anchors.margins: 13
-                                spacing: 4
-
-                                PopupText {
-                                    Layout.fillWidth: true
-                                    text: weather.currentDescription
-                                    color: weather.settings.popupTextColor
-                                    font: weather.settings.forecastFont
-                                }
-
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 10
-
-                                    PopupText {
-                                        objectName: "temperature"
-                                        Layout.fillWidth: true
-                                    text: weather.measure(forecast.current.temperature, forecast.unitLabels.temperature ?? "°",
-                                        weather.settings.hideDecimal ? 0 : 1)
-                                        color: weather.settings.popupTextColor
-                                        font: weather.settings.temperatureFont
-                                        fontSizeMode: Text.HorizontalFit
-                                        minimumPixelSize: 40
-                                    }
-
-                                    Item {
-                                        Layout.preferredWidth: 80
-                                        Layout.preferredHeight: 76
-                                        Shape {
-                                            anchors.centerIn: parent
-                                            width: 96
-                                            height: 96
-                                            scale: 0.79
-                                            preferredRendererType: Shape.CurveRenderer
-                                            ShapePath {
-                                                strokeWidth: 0
-                                                strokeColor: "transparent"
-                                                fillColor: Qt.alpha(weather.settings.currentWeatherColor, 0.17)
-                                                PathSvg {
-                                                    path: "M48 3 C59 3 63 13 73 15 C90 16 83 30 91 38 C100 48 89 56 88 64 C89 80 76 79 66 86 C55 96 48 91 39 89 C23 94 20 81 13 75 C2 69 8 58 4 48 C1 37 12 33 15 24 C19 10 30 15 39 7 C42 4 45 3 48 3 Z"
-                                                }
-                                            }
-                                        }
-                                        ConditionIcon {
-                                            anchors.centerIn: parent
-                                            width: 56
-                                            height: 56
-                                            condition: forecast.condition
-                                        }
-                                    }
-                                }
-
-                                RowLayout {
-                                    spacing: 6
-                                    Repeater {
-                                        model: [[ColorSchemes.translate("weather.feelsLikeTemperature").arg(weather.whole(forecast.current.feelsLike)), weather.settings.popupTextColor],
-                                            [ColorSchemes.translate("weather.highTemperature").arg(weather.whole(popup.today.high)), weather.settings.warmColor],
-                                            [ColorSchemes.translate("weather.lowTemperature").arg(weather.whole(popup.today.low)), weather.settings.accentColor]]
-                                        delegate: Chip {
-                                            required property var modelData
-                                            text: modelData[0]
-                                            color: Qt.alpha(modelData[1], 0.16)
-                                        }
-                                    }
-                                }
-
-                                PopupText {
-                                    Layout.fillWidth: true
-                                    Layout.topMargin: 5
-                                    readonly property string description: weather.conditionDescription(popup.today)
-                                    visible: description !== ""
-                                    text: ColorSchemes.translate("weather.todayCondition").arg(description)
-                                    color: weather.settings.popupSecondaryTextColor
-                                    wrapMode: Text.WordWrap
-                                    maximumLineCount: 2
-                                }
-                            }
-                        }
-
-                        GridLayout {
-                            id: overviewGrid
-                            Layout.fillWidth: true
-                            Layout.leftMargin: weather.settings.panelInset
-                            Layout.rightMargin: weather.settings.panelInset
-                            columns: 2
-                            columnSpacing: 8
-                            rowSpacing: 8
-                            uniformCellWidths: true
-                            Repeater {
-                                model: popup.overviewMetrics
-                                delegate: MetricTile {
-                                    required property var modelData
-                                    metric: modelData
-                                }
-                            }
-                        }
-
-                        Card {
-                            visible: popup.rainHours.some(hour => Number.isFinite(hour.precipitationChance))
-                            implicitHeight: rainColumn.implicitHeight + 28
-
-                            ColumnLayout {
-                                id: rainColumn
-                                anchors.fill: parent
-                                anchors.margins: 14
-                                spacing: 7
-
-                                PopupText {
-                                    Layout.fillWidth: true
-                                    text: ColorSchemes.translate("weather.chanceOfPrecipitation")
-                                    color: weather.settings.accentColor
-                                    font: weather.settings.forecastFont
-                                }
-
-                                PopupText {
-                                    Layout.fillWidth: true
-                                    text: ColorSchemes.translate("weather.hourlyForecastNextH").arg(popup.rainHours.length)
-                                    color: weather.settings.popupSecondaryTextColor
-                                    font: weather.settings.popupSmallFont
-                                }
-
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    uniformCellSizes: true
-                                    spacing: 4
-
-                                    Repeater {
-                                        model: popup.visible ? popup.rainHours : []
-                                        delegate: Rectangle {
-                                            id: barTrack
-                                            required property var modelData
-                                            readonly property bool available: Number.isFinite(modelData.precipitationChance)
-                                            Layout.fillWidth: true
-                                            implicitHeight: 46
-                                            radius: 6
-                                            color: weather.settings.popupTonalColor
-                                            Accessible.role: Accessible.StaticText
-                                            Accessible.name: `${modelData.timeText}: ${weather.chance(modelData.precipitationChance) || "—"}`
-
-                                            Rectangle {
-                                                anchors.bottom: parent.bottom
-                                                width: parent.width
-                                                height: barTrack.available
-                                                    ? parent.height * Math.max(0, Math.min(100, barTrack.modelData.precipitationChance)) / 100 : 0
-                                                radius: Math.min(height / 2, 6)
-                                                color: weather.settings.rainColor
-                                            }
-                                        }
-                                    }
-                                }
-
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    PopupText {
-                                        Layout.fillWidth: true
-                                        text: popup.rainHours[0]?.now ? ColorSchemes.translate("common.now") : popup.rainHours[0]?.timeText ?? ""
-                                        muted: true
-                                    }
-                                    PopupText {
-                                        text: popup.rainHours[popup.rainHours.length - 1]?.timeText ?? ""
-                                        muted: true
-                                    }
-                                }
-                            }
-                        }
-
-                        Component {
-                            id: detailContent
-
-                            ColumnLayout {
-                                spacing: 10
-
-                                SectionTitle { text: ColorSchemes.translate("weather.weatherDetails") }
-
-                                GridLayout {
-                                    Layout.fillWidth: true
-                                    Layout.leftMargin: weather.settings.panelInset
-                                    Layout.rightMargin: weather.settings.panelInset
-                                    columns: 2
-                                    columnSpacing: 8
-                                    rowSpacing: 8
-                                    uniformCellWidths: true
-                                    Repeater {
-                                        model: popup.details
-                                        delegate: MetricTile {
-                                            required property var modelData
-                                            metric: modelData
-                                        }
-                                    }
-                                }
-
-                        Card {
-                            implicitHeight: sunColumn.implicitHeight + 28
-                            color: Qt.tint(weather.settings.popupColor, Qt.alpha(weather.settings.warmColor, 0.12))
-                            ColumnLayout {
-                                id: sunColumn
-                                anchors.fill: parent
-                                anchors.margins: 14
-                                spacing: 8
-                                PopupText {
-                                    text: ColorSchemes.translate("weather.sun")
-                                    color: weather.settings.warmColor
-                                    font: weather.settings.forecastFont
-                                }
-                                Item {
-                                    id: solarArc
-
-                                    readonly property real progress: ForecastMath.solarProgress(forecast.current.time,
-                                        popup.today.sunrise, popup.today.sunset)
-                                    visible: Number.isFinite(popup.today.daylight) && popup.today.daylight > 0
-                                    Layout.fillWidth: true
-                                    Layout.preferredHeight: 54
-
-                                    Shape {
-                                        anchors.fill: parent
-                                        preferredRendererType: Shape.CurveRenderer
-                                        ShapePath {
-                                            strokeColor: weather.settings.warmColor
-                                            strokeWidth: 2
-                                            capStyle: ShapePath.RoundCap
-                                            fillColor: "transparent"
-                                            startX: 6
-                                            startY: 47
-                                            PathQuad {
-                                                controlX: solarArc.width / 2
-                                                controlY: -27
-                                                x: solarArc.width - 6
-                                                y: 47
-                                            }
-                                        }
-                                    }
-
-                                    Rectangle {
-                                        visible: solarArc.progress >= 0
-                                        width: 12
-                                        height: width
-                                        radius: width / 2
-                                        x: (solarArc.width - width) * solarArc.progress
-                                        y: 41 - 148 * solarArc.progress * (1 - solarArc.progress)
-                                        color: weather.settings.warmColor
-                                    }
-                                }
-                                 RowLayout {
-                                     Layout.fillWidth: true
-                                     Chip { text: ColorSchemes.translate("weather.sunrise").arg(popup.today.sunriseText ?? "—") }
-                                     Chip { text: ColorSchemes.translate("weather.sunset").arg(popup.today.sunsetText ?? "—") }
-                                 }
-                                 PopupText {
-                                     Layout.fillWidth: true
-                                     wrapMode: Text.Wrap
-                                     font: weather.settings.popupSmallFont
-                                     muted: true
-                                     text: ColorSchemes.translate("weather.solarReading")
-                                 }
-                            }
-                        }
-                            }
-                        }
-
                     SectionTitle {
-                        id: forecastStart
+                        visible: !popup.expanded
                         text: ColorSchemes.translate("weather.nextDays").arg(forecast.days.length)
                     }
 
                     Card {
                         id: dayList
+                        visible: !popup.expanded
 
                         readonly property bool compact: width < 300
                         // The coldest and warmest of the days, which every bar is measured against
@@ -1327,7 +1009,7 @@ Item {
 
                             Repeater {
                                 objectName: "days"
-                                model: popup.visible ? forecast.days : []
+                                model: popup.showing && !popup.expanded && !popup.picking ? forecast.days : []
 
                                 delegate: Item {
                                     id: dayRow
@@ -1338,7 +1020,7 @@ Item {
                                     readonly property bool selected: weather.settings.showHourly && popup.day === index
 
                                      width: dayColumn.width
-                                     height: 38
+                                     height: 27
                                      activeFocusOnTab: weather.settings.showHourly
                                     Accessible.role: Accessible.Button
                                     Accessible.name: `${weather.dayName(index, modelData.weekday, Locale.LongFormat)}, `
@@ -1464,317 +1146,498 @@ Item {
                         }
                     }
 
-                    SectionTitle {
-                        visible: hourly.visible
-                        text: popup.day === 0 ? ColorSchemes.translate("weather.nextHoursCount").arg(hourly.hours.length)
-                            : ColorSchemes.translate("weather.hourly").arg(weather.dayName(popup.day, forecast.days[popup.day]?.weekday ?? 0, Locale.LongFormat))
-                    }
-
-                    HourlyForecast {
-                        id: hourly
-                        settings: weather.settings
-                        hours: popup.visible && weather.settings.showHourly
-                            ? (popup.day === 0 ? weather.upcomingHours : forecast.hours[popup.day] ?? [])
-                                .filter(hour => Number.isFinite(hour.temperature)) : []
-
-                        hourDelegate: Item {
-                            id: hour
-
-                            required property var modelData
-                            required property int index
-                            readonly property real lineY: hourly.points[index]?.y ?? hourly.graphBottom
-                            readonly property string dateKey: modelData.time.slice(0, 10)
-                            readonly property bool dayStart: index === 0
-                                || hourly.hours[index - 1].time.slice(0, 10) !== dateKey
-
-                            x: index * hourly.hourWidth
-                            width: hourly.hourWidth
-                            height: hourly.plotHeight
-                            Accessible.role: Accessible.StaticText
-                            Accessible.name: [modelData.now ? ColorSchemes.translate("common.now") : modelData.timeText, weather.conditionDescription(modelData),
-                                modelData.temperatureText, hourly.chances
-                                    ? (weather.chance(hourly.values[index]) || ColorSchemes.translate("weather.noHourlyData"))
-                                    : weather.chance(modelData.precipitationChance)]
-                                .filter(part => part).join(", ")
-
-                            Rectangle {
-                                visible: hour.dayStart && hour.index > 0
-                                width: 1
-                                height: parent.height - 12
-                                y: 5
-                                color: weather.settings.popupDividerColor
-                            }
-                            PopupText {
-                                visible: hour.dayStart || hour.index === hourly.firstVisibleHour
-                                width: parent.width
-                                y: 3
-                                horizontalAlignment: Text.AlignHCenter
-                                text: ColorSchemes.locale.toString(new Date(hour.dateKey + "T12:00:00"), "dd MMM")
-                                font: weather.settings.hourFont
-                            }
-
-                            PopupText {
-                                width: parent.width
-                                y: hour.lineY - height - 3
-                                horizontalAlignment: Text.AlignHCenter
-                                text: hourly.chances ? (weather.chance(hourly.values[hour.index]) || "—")
-                                    : weather.whole(hour.modelData.temperature)
-                                font: weather.settings.forecastFont
-                            }
-
-                            ConditionIcon {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                y: 81
-                                width: 24
-                                height: 24
-                                condition: hour.modelData.condition
-                            }
-
-                            // The chance of rain or snow under the temperatures, the temperature under the chances
-                            Item {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                y: 107
-                                width: hourly.chances ? hourTemperature.implicitWidth : hourChance.width
-                                height: 14
-
-                                Chance {
-                                    id: hourChance
-
-                                    anchors.centerIn: parent
-                                    visible: !hourly.chances && Number.isFinite(value)
-                                    value: hour.modelData.precipitationChance
-                                }
-
-                                PopupText {
-                                    id: hourTemperature
-
-                                    anchors.centerIn: parent
-                                    visible: hourly.chances
-                                    text: weather.whole(hour.modelData.temperature)
-                                    muted: true
-                                    font: weather.settings.popupSmallFont
-                                }
-                            }
-
-                            PopupText {
-                                width: parent.width
-                                y: 123
-                                horizontalAlignment: Text.AlignHCenter
-                                text: hour.modelData.now ? ColorSchemes.translate("common.now") : hour.modelData.timeText
-                                muted: !hour.modelData.now
-                                font: hour.modelData.now ? weather.settings.nowFont : weather.settings.hourFont
-                            }
-                        }
-                    }
-
                     Loader {
                         id: detailSection
-                        active: popup.visible && forecast.ready
                         Layout.fillWidth: true
-                        sourceComponent: detailContent
-                    }
-                    }
-                }
+                        visible: active
+                        active: popup.showing && popup.expanded && forecast.ready && !popup.picking
+                        sourceComponent: ColumnLayout {
+                            spacing: 10
+                            function resetHours() { hourly.resetScroll() }
+                            PopupText {
+                                Layout.fillWidth: true
+                                Layout.leftMargin: weather.settings.panelInset
+                                Layout.rightMargin: weather.settings.panelInset
+                                readonly property string description: weather.conditionDescription(popup.today)
+                                visible: description !== ""
+                                text: ColorSchemes.translate("weather.todayCondition").arg(description)
+                                wrapMode: Text.Wrap
+                            }
+                            SectionTitle {
+                                visible: hourly.visible
+                                text: popup.day === 0 ? ColorSchemes.translate("weather.nextHoursCount").arg(hourly.hours.length)
+                                    : ColorSchemes.translate("weather.hourly").arg(weather.dayName(popup.day, forecast.days[popup.day]?.weekday ?? 0, Locale.LongFormat))
+                            }
 
-                Loader {
-                    id: searchLoader
-                    Layout.fillWidth: true
-                    active: popup.visible && popup.picking
-                    visible: active
-                    sourceComponent: LocationSearch {}
-                }
+                            HourlyForecast {
+                                id: hourly
+                                settings: weather.settings
+                                hours: popup.hours
 
-                component LocationSearch: ColumnLayout {
-                    objectName: "search"
-                    readonly property alias input: field
-                    spacing: 0
-
-                    FieldMenu {
-                        id: fieldMenu
-                        settings: weather.settings
-                        outlined: (weather.theme as Themes.FelidbarTheme)?.popupOutline ?? false
-                        outlineColor: weather.theme.colors.cardBorder
-                        padding: 6
-                        spacing: 2
-
-                        FieldMenuItem { operation: "undo" }
-                        FieldMenuItem { operation: "redo" }
-                        MenuSeparator {}
-                        FieldMenuItem { operation: "cut" }
-                        FieldMenuItem { operation: "copy" }
-                        FieldMenuItem { operation: "paste" }
-                        FieldMenuItem { operation: "delete" }
-                        MenuSeparator {}
-                        FieldMenuItem { operation: "selectAll" }
-                    }
-
-                    FieldMenu.Input {
-                        id: field
-                        editMenu: fieldMenu
-
-                        objectName: "field"
-                        Layout.fillWidth: true
-                        Layout.leftMargin: weather.settings.panelInset
-                        Layout.rightMargin: weather.settings.panelInset
-                        Layout.topMargin: 12
-                        Layout.preferredHeight: 46
-                        leftPadding: 14
-                        rightPadding: 14
-                        placeholderText: ColorSchemes.translate("weather.searchCity")
-                        // The popup follows the bar's theme, which can differ from the system's
-                        color: weather.settings.popupTextColor
-                        placeholderTextColor: weather.settings.popupTertiaryTextColor
-                        font: weather.settings.popupFont
-                        renderType: TextInput.NativeRendering
-                        selectionColor: weather.settings.accentColor
-                        selectedTextColor: weather.settings.onAccentColor
-                        background: Rectangle {
-                            radius: 16
-                            color: weather.settings.popupCardColor
-                            border.width: field.activeFocus ? 1 : 0
-                            border.color: weather.settings.accentColor
-                        }
-                        Accessible.name: ColorSchemes.translate("weather.searchCity")
-                        onTextChanged: forecast.search(text)
-                        Keys.onReturnPressed: {
-                            if (forecast.searchResults.length > 0)
-                                weather.pick(forecast.searchResults[0])
-                        }
-                    }
-
-                    PopupText {
-                        objectName: "hint"
-                        Layout.fillWidth: true
-                        Layout.margins: 16
-                        visible: places.count === 0 && text !== ""
-                        text: field.text.split(",")[0].trim().length < 2
-                            ? ColorSchemes.translate("weather.enterACityYouCanAdd")
-                            : forecast.searching ? ColorSchemes.translate("weather.searching") : forecast.searchError !== "" ? "" : ColorSchemes.translate("weather.noLocationsFound")
-                        wrapMode: Text.WordWrap
-                        horizontalAlignment: Text.AlignHCenter
-                        muted: true
-                        font: weather.settings.popupSmallFont
-                    }
-
-                    Flickable {
-                        id: results
-
-                        objectName: "results"
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        Layout.minimumHeight: 0
-                        Layout.preferredHeight: Math.min(contentHeight, 250)
-                        Layout.leftMargin: weather.settings.panelInset
-                        Layout.rightMargin: weather.settings.panelInset
-                        Layout.topMargin: 6
-                        Layout.bottomMargin: 6
-                        visible: places.count > 0
-                        clip: true
-                        contentHeight: resultColumn.implicitHeight
-                        boundsBehavior: Flickable.StopAtBounds
-                        ScrollBar.vertical: ThemedScrollBar { ink: weather.settings.popupSecondaryTextColor }
-
-                        Column {
-                            id: resultColumn
-
-                            width: results.width
-                            spacing: 2
-
-                            Repeater {
-                                id: places
-
-                                model: forecast.searchResults
-
-                                delegate: Item {
-                                    id: place
+                                hourDelegate: Item {
+                                    id: hour
 
                                     required property var modelData
+                                    required property int index
+                                    readonly property real lineY: hourly.points[index]?.y ?? hourly.graphBottom
+                                    readonly property string dateKey: modelData.time.slice(0, 10)
+                                    readonly property bool dayStart: index === 0
+                                        || hourly.hours[index - 1].time.slice(0, 10) !== dateKey
 
-                                     width: resultColumn.width
-                                     height: 44
-                                     activeFocusOnTab: true
-                                     Accessible.role: Accessible.Button
-                                     Accessible.name: [modelData.name, modelData.region].filter(part => part).join(", ")
-                                     Accessible.onPressAction: weather.pick(modelData)
-                                     Keys.onReturnPressed: weather.pick(modelData)
-                                     Keys.onSpacePressed: weather.pick(modelData)
-                                     onActiveFocusChanged: {
-                                         if (activeFocus)
-                                             results.contentY = Math.max(y + height - results.height, Math.min(y, results.contentY))
-                                     }
+                                    x: index * hourly.hourWidth
+                                    width: hourly.hourWidth
+                                    height: hourly.plotHeight
+                                    Accessible.role: Accessible.StaticText
+                                    Accessible.name: [modelData.now ? ColorSchemes.translate("common.now") : modelData.timeText, weather.conditionDescription(modelData),
+                                        modelData.temperatureText, hourly.chances
+                                            ? (weather.chance(hourly.values[index]) || ColorSchemes.translate("weather.noHourlyData"))
+                                            : weather.chance(modelData.precipitationChance)]
+                                        .filter(part => part).join(", ")
 
                                     Rectangle {
-                                        anchors.fill: parent
-                                        radius: 12
-                                         color: place.activeFocus || placeArea.containsMouse ? weather.settings.popupHoverColor : "transparent"
-                                         border.width: place.activeFocus ? 1 : 0
-                                         border.color: weather.settings.accentColor
+                                        visible: hour.dayStart && hour.index > 0
+                                        width: 1
+                                        height: parent.height - 12
+                                        y: 5
+                                        color: weather.settings.popupDividerColor
+                                    }
+                                    PopupText {
+                                        visible: hour.dayStart || hour.index === hourly.firstVisibleHour
+                                        width: parent.width
+                                        y: 3
+                                        horizontalAlignment: Text.AlignHCenter
+                                        text: ColorSchemes.locale.toString(new Date(hour.dateKey + "T12:00:00"), "dd MMM")
+                                        font: weather.settings.hourFont
                                     }
 
-                                    Column {
-                                        x: 12
-                                        anchors.verticalCenter: parent.verticalCenter
-                                         width: parent.width - 34
+                                    PopupText {
+                                        width: parent.width
+                                        y: hour.lineY - height - 3
+                                        horizontalAlignment: Text.AlignHCenter
+                                        text: hourly.chances ? (weather.chance(hourly.values[hour.index]) || "—")
+                                            : weather.whole(hour.modelData.temperature)
+                                        font: weather.settings.forecastFont
+                                    }
 
-                                        PopupText {
-                                            width: parent.width
-                                            text: place.modelData.name
+                                    ConditionIcon {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        y: 81
+                                        width: 24
+                                        height: 24
+                                        condition: hour.modelData.condition
+                                    }
+
+                                    // The chance of rain or snow under the temperatures, the temperature under the chances
+                                    Item {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        y: 107
+                                        width: hourly.chances ? hourTemperature.implicitWidth : hourChance.width
+                                        height: 14
+
+                                        Chance {
+                                            id: hourChance
+
+                                            anchors.centerIn: parent
+                                            visible: !hourly.chances && Number.isFinite(value)
+                                            value: hour.modelData.precipitationChance
                                         }
 
                                         PopupText {
-                                            width: parent.width
-                                            visible: text !== ""
-                                            text: place.modelData.region
+                                            id: hourTemperature
+
+                                            anchors.centerIn: parent
+                                            visible: hourly.chances
+                                            text: weather.whole(hour.modelData.temperature)
                                             muted: true
                                             font: weather.settings.popupSmallFont
                                         }
                                     }
 
-                                    MouseArea {
-                                        id: placeArea
-
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: weather.pick(place.modelData)
+                                    PopupText {
+                                        width: parent.width
+                                        y: 123
+                                        horizontalAlignment: Text.AlignHCenter
+                                        text: hour.modelData.now ? ColorSchemes.translate("common.now") : hour.modelData.timeText
+                                        muted: !hour.modelData.now
+                                        font: hour.modelData.now ? weather.settings.nowFont : weather.settings.hourFont
                                     }
+                                }
+                            }
+                            GridLayout {
+                                Layout.fillWidth: true
+                                Layout.leftMargin: weather.settings.panelInset
+                                Layout.rightMargin: weather.settings.panelInset
+                                columns: 2
+                                columnSpacing: 8
+                                rowSpacing: 8
+                                uniformCellWidths: true
+                                Repeater {
+                                    model: popup.overviewMetrics
+                                    delegate: MetricTile {
+                                        required property var modelData
+                                        metric: modelData
+                                    }
+                                }
+                            }
+
+                            Card {
+                                visible: popup.rainHours.some(hour => Number.isFinite(hour.precipitationChance))
+                                implicitHeight: rainColumn.implicitHeight + 28
+
+                                ColumnLayout {
+                                    id: rainColumn
+                                    anchors.fill: parent
+                                    anchors.margins: 14
+                                    spacing: 7
+
+                                    PopupText {
+                                        Layout.fillWidth: true
+                                        text: ColorSchemes.translate("weather.chanceOfPrecipitation")
+                                        color: weather.settings.accentColor
+                                        font: weather.settings.forecastFont
+                                    }
+
+                                    PopupText {
+                                        Layout.fillWidth: true
+                                        text: ColorSchemes.translate("weather.hourlyForecastNextH").arg(popup.rainHours.length)
+                                        color: weather.settings.popupSecondaryTextColor
+                                        font: weather.settings.popupSmallFont
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        uniformCellSizes: true
+                                        spacing: 4
+
+                                        Repeater {
+                                            model: popup.showing ? popup.rainHours : []
+                                            delegate: Rectangle {
+                                                id: barTrack
+                                                required property var modelData
+                                                readonly property bool available: Number.isFinite(modelData.precipitationChance)
+                                                Layout.fillWidth: true
+                                                implicitHeight: 46
+                                                radius: 6
+                                                color: weather.settings.popupTonalColor
+                                                Accessible.role: Accessible.StaticText
+                                                Accessible.name: `${modelData.timeText}: ${weather.chance(modelData.precipitationChance) || "—"}`
+
+                                                Rectangle {
+                                                    anchors.bottom: parent.bottom
+                                                    width: parent.width
+                                                    height: barTrack.available
+                                                        ? parent.height * Math.max(0, Math.min(100, barTrack.modelData.precipitationChance)) / 100 : 0
+                                                    radius: Math.min(height / 2, 6)
+                                                    color: weather.settings.rainColor
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        PopupText {
+                                            Layout.fillWidth: true
+                                            text: popup.rainHours[0]?.now ? ColorSchemes.translate("common.now") : popup.rainHours[0]?.timeText ?? ""
+                                            muted: true
+                                        }
+                                        PopupText {
+                                            text: popup.rainHours[popup.rainHours.length - 1]?.timeText ?? ""
+                                            muted: true
+                                        }
+                                    }
+                                }
+                            }
+
+                            SectionTitle { text: ColorSchemes.translate("weather.weatherDetails") }
+
+                            GridLayout {
+                                Layout.fillWidth: true
+                                Layout.leftMargin: weather.settings.panelInset
+                                Layout.rightMargin: weather.settings.panelInset
+                                columns: 2
+                                columnSpacing: 8
+                                rowSpacing: 8
+                                uniformCellWidths: true
+                                Repeater {
+                                    model: popup.details
+                                    delegate: MetricTile {
+                                        required property var modelData
+                                        metric: modelData
+                                    }
+                                }
+                                    }
+
+                            Card {
+                                implicitHeight: sunColumn.implicitHeight + 28
+                                color: Qt.tint(weather.settings.popupColor, Qt.alpha(weather.settings.warmColor, 0.12))
+                                ColumnLayout {
+                                    id: sunColumn
+                                    anchors.fill: parent
+                                    anchors.margins: 14
+                                    spacing: 8
+                                    PopupText {
+                                        text: ColorSchemes.translate("weather.sun")
+                                        color: weather.settings.warmColor
+                                        font: weather.settings.forecastFont
+                                    }
+                                    Item {
+                                        id: solarArc
+
+                                        readonly property real progress: ForecastMath.solarProgress(forecast.current.time,
+                                            popup.today.sunrise, popup.today.sunset)
+                                        visible: Number.isFinite(popup.today.daylight) && popup.today.daylight > 0
+                                        Layout.fillWidth: true
+                                        Layout.preferredHeight: 54
+
+                                        Shape {
+                                            anchors.fill: parent
+                                            preferredRendererType: Shape.CurveRenderer
+                                            ShapePath {
+                                                strokeColor: weather.settings.warmColor
+                                                strokeWidth: 2
+                                                capStyle: ShapePath.RoundCap
+                                                fillColor: "transparent"
+                                                startX: 6
+                                                startY: 47
+                                                PathQuad {
+                                                    controlX: solarArc.width / 2
+                                                    controlY: -27
+                                                    x: solarArc.width - 6
+                                                    y: 47
+                                                }
+                                            }
+                                        }
+
+                                        Rectangle {
+                                            visible: solarArc.progress >= 0
+                                            width: 12
+                                            height: width
+                                            radius: width / 2
+                                            x: (solarArc.width - width) * solarArc.progress
+                                            y: 41 - 148 * solarArc.progress * (1 - solarArc.progress)
+                                            color: weather.settings.warmColor
+                                        }
+                                    }
+                                     RowLayout {
+                                         Layout.fillWidth: true
+                                         Chip { text: ColorSchemes.translate("weather.sunrise").arg(popup.today.sunriseText ?? "—") }
+                                         Chip { text: ColorSchemes.translate("weather.sunset").arg(popup.today.sunsetText ?? "—") }
+                                     }
+                                     PopupText {
+                                         Layout.fillWidth: true
+                                         wrapMode: Text.Wrap
+                                         font: weather.settings.popupSmallFont
+                                         muted: true
+                                         text: ColorSchemes.translate("weather.solarReading")
+                                     }
+                                }
+                            }
+
+                            PopupText {
+                                Layout.alignment: Qt.AlignHCenter
+                                visible: weather.updated !== ""
+                                text: ColorSchemes.translate("weather.updatedAt").arg(weather.updated)
+                                muted: true
+                                font: weather.settings.popupSmallFont
+                            }
+                        }
+                    }
+                }
+            }
+            ActionButton {
+                objectName: "details"
+                visible: forecast.ready && !popup.picking && !popup.expanded
+                Layout.fillWidth: true
+                Layout.leftMargin: 12
+                Layout.rightMargin: 12
+                Layout.topMargin: 6
+                Layout.bottomMargin: 12
+                text: ColorSchemes.translate("weather.details")
+                contentItem: RowLayout {
+                    spacing: 6
+                    Glyph { text: "\uefd8"; font.pixelSize: 17; color: weather.settings.accentColor }
+                    PopupText { text: weather.measure(forecast.current.windSpeed, forecast.unitLabels.windSpeed ?? "", 1) }
+                    Glyph { text: "\ue798"; font.pixelSize: 16; color: weather.settings.moistureColor }
+                    PopupText { Layout.fillWidth: true; text: weather.values.humidity ?? "—" }
+                    PopupText { text: ColorSchemes.translate("weather.details"); color: weather.settings.accentColor }
+                    Glyph { text: "\ue5cc"; font.pixelSize: 18; color: weather.settings.accentColor }
+                }
+                onClicked: {
+                    popup.expanded = true
+                    forecastScroll.contentY = 0
+                }
+            }
+            Loader {
+                id: searchLoader
+                Layout.fillWidth: true
+                active: popup.showing && popup.picking
+                visible: active
+                sourceComponent: LocationSearch { onPlaceChosen: place => popup.pick(place) }
+            }
+
+            component LocationSearch: ColumnLayout {
+                id: searchPane
+                signal placeChosen(var place)
+                objectName: "search"
+                readonly property alias input: field
+                spacing: 0
+
+                FieldMenu {
+                    id: fieldMenu
+                    settings: weather.settings
+                    outlined: (weather.theme as Themes.FelidbarTheme)?.popupOutline ?? false
+                    outlineColor: weather.theme.colors.cardBorder
+                    padding: 6
+                    spacing: 2
+
+                    FieldMenuItem { operation: "undo" }
+                    FieldMenuItem { operation: "redo" }
+                    MenuSeparator {}
+                    FieldMenuItem { operation: "cut" }
+                    FieldMenuItem { operation: "copy" }
+                    FieldMenuItem { operation: "paste" }
+                    FieldMenuItem { operation: "delete" }
+                    MenuSeparator {}
+                    FieldMenuItem { operation: "selectAll" }
+                }
+
+                FieldMenu.Input {
+                    id: field
+                    editMenu: fieldMenu
+
+                    objectName: "field"
+                    Layout.fillWidth: true
+                    Layout.leftMargin: weather.settings.panelInset
+                    Layout.rightMargin: weather.settings.panelInset
+                    Layout.topMargin: 12
+                    Layout.preferredHeight: 46
+                    leftPadding: 14
+                    rightPadding: 14
+                    placeholderText: ColorSchemes.translate("weather.searchCity")
+                    // The popup follows the bar's theme, which can differ from the system's
+                    color: weather.settings.popupTextColor
+                    placeholderTextColor: weather.settings.popupTertiaryTextColor
+                    font: weather.settings.popupFont
+                    renderType: TextInput.NativeRendering
+                    selectionColor: weather.settings.accentColor
+                    selectedTextColor: weather.settings.onAccentColor
+                    background: Rectangle {
+                        radius: 16
+                        color: weather.settings.popupCardColor
+                        border.width: field.activeFocus ? 1 : 0
+                        border.color: weather.settings.accentColor
+                    }
+                    Accessible.name: ColorSchemes.translate("weather.searchCity")
+                    onTextChanged: forecast.search(text)
+                    Keys.onReturnPressed: {
+                        if (forecast.searchResults.length > 0)
+                            searchPane.placeChosen(forecast.searchResults[0])
+                    }
+                }
+
+                PopupText {
+                    objectName: "hint"
+                    Layout.fillWidth: true
+                    Layout.margins: 16
+                    visible: places.count === 0 && text !== ""
+                    text: field.text.split(",")[0].trim().length < 2
+                        ? ColorSchemes.translate("weather.enterACityYouCanAdd")
+                        : forecast.searching ? ColorSchemes.translate("weather.searching") : forecast.searchError !== "" ? "" : ColorSchemes.translate("weather.noLocationsFound")
+                    wrapMode: Text.WordWrap
+                    horizontalAlignment: Text.AlignHCenter
+                    muted: true
+                    font: weather.settings.popupSmallFont
+                }
+
+                Flickable {
+                    id: results
+
+                    objectName: "results"
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.minimumHeight: 0
+                    Layout.preferredHeight: Math.min(contentHeight, 250)
+                    Layout.leftMargin: weather.settings.panelInset
+                    Layout.rightMargin: weather.settings.panelInset
+                    Layout.topMargin: 6
+                    Layout.bottomMargin: 6
+                    visible: places.count > 0
+                    clip: true
+                    contentHeight: resultColumn.implicitHeight
+                    boundsBehavior: Flickable.StopAtBounds
+                    ScrollBar.vertical: ThemedScrollBar { ink: weather.settings.popupSecondaryTextColor }
+
+                    Column {
+                        id: resultColumn
+
+                        width: results.width
+                        spacing: 2
+
+                        Repeater {
+                            id: places
+
+                            model: forecast.searchResults
+
+                            delegate: Item {
+                                id: place
+
+                                required property var modelData
+
+                                 width: resultColumn.width
+                                 height: 44
+                                 activeFocusOnTab: true
+                                 Accessible.role: Accessible.Button
+                                 Accessible.name: [modelData.name, modelData.region].filter(part => part).join(", ")
+                                 Accessible.onPressAction: searchPane.placeChosen(modelData)
+                                 Keys.onReturnPressed: searchPane.placeChosen(modelData)
+                                 Keys.onSpacePressed: searchPane.placeChosen(modelData)
+                                 onActiveFocusChanged: {
+                                     if (activeFocus)
+                                         results.contentY = Math.max(y + height - results.height, Math.min(y, results.contentY))
+                                 }
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: 12
+                                     color: place.activeFocus || placeArea.containsMouse ? weather.settings.popupHoverColor : "transparent"
+                                     border.width: place.activeFocus ? 1 : 0
+                                     border.color: weather.settings.accentColor
+                                }
+
+                                Column {
+                                    x: 12
+                                    anchors.verticalCenter: parent.verticalCenter
+                                     width: parent.width - 34
+
+                                    PopupText {
+                                        width: parent.width
+                                        text: place.modelData.name
+                                    }
+
+                                    PopupText {
+                                        width: parent.width
+                                        visible: text !== ""
+                                        text: place.modelData.region
+                                        muted: true
+                                        font: weather.settings.popupSmallFont
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: placeArea
+
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: searchPane.placeChosen(place.modelData)
                                 }
                             }
                         }
                     }
                 }
-
-                 RowLayout {
-                     Layout.fillWidth: true
-                     Layout.topMargin: 10
-                     Layout.leftMargin: weather.settings.panelInset
-                     Layout.rightMargin: weather.settings.panelInset
-                     Layout.bottomMargin: 14
-                     spacing: 8
-
-                     ActionButton {
-                         objectName: "changeLocation"
-                         visible: !popup.picking || forecast.hasLocation
-                         text: popup.picking ? ColorSchemes.translate("common.cancel") : ColorSchemes.translate("weather.changeLocation")
-                        onClicked: {
-                            if (popup.picking)
-                                popup.choosing = false
-                            else
-                                weather.chooseLocation()
-                        }
-                    }
-
-                     PopupText {
-                         objectName: "updated"
-                         Layout.fillWidth: true
-                         horizontalAlignment: Text.AlignRight
-                         visible: !popup.picking && weather.updated !== ""
-                         text: ColorSchemes.translate("weather.updatedAt").arg(weather.updated)
-                        muted: true
-                        font: weather.settings.popupSmallFont
-                    }
-                }
             }
+
         }
     }
 }
