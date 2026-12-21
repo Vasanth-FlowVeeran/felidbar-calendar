@@ -383,17 +383,6 @@ Item {
         timeFormat: weather.settings.timeFormat
     }
 
-    AirQualityReader {
-        id: airQuality
-        settings: weather.settings
-        key: forecast.hasLocation ? `${forecast.location.latitude},${forecast.location.longitude}` : ""
-        readonly property Item card: detailSection.item?.airCard ?? null
-        readonly property real cardTop: detailSection.y + (card?.y ?? 0)
-        shown: popup.visible && !popup.picking && forecast.ready && card !== null
-            && cardTop < forecastScroll.contentY + forecastScroll.height
-            && cardTop + card.height > forecastScroll.contentY
-    }
-
     Hotkey {
         keys: weather.settings.hotkey
         onActivated: weather.togglePopup()
@@ -538,97 +527,6 @@ Item {
 
     component ActionButton: WeatherActionButton {
         settings: weather.settings
-    }
-
-    component AirCard: Card {
-
-        implicitHeight: qualityBody.implicitHeight + 24
-        color: Qt.tint(weather.settings.popupColor, Qt.alpha(airQuality.tone, 0.12))
-
-        ColumnLayout {
-            id: qualityBody
-            anchors.fill: parent
-            anchors.margins: 12
-            spacing: 5
-
-            RowLayout {
-                Text {
-                    text: "\uea35"
-                    font.family: weather.settings.popupIconFont.family
-                    font.pixelSize: 20
-                    color: airQuality.tone
-                    Accessible.ignored: true
-                }
-                PopupText {
-                    text: ColorSchemes.translate("weather.airQuality")
-                    font: weather.settings.forecastFont
-                }
-            }
-            PopupText {
-                Layout.fillWidth: true
-                text: ColorSchemes.translate(airQuality.brazilian ? "weather.iqarTitle" : "weather.usAqiTitle")
-                font: weather.settings.forecastFont
-            }
-            Chip {
-                visible: airQuality.index !== null
-                text: (airQuality.brazilian && airQuality.index > 400 ? ">400"
-                    : weather.measure(airQuality.index, "", 0)) + " · " + airQuality.level
-            }
-            PopupText {
-                Layout.fillWidth: true
-                visible: airQuality.index === null
-                text: ColorSchemes.translate(airQuality.request ? "weather.loadingIndex" : "weather.airQualityUnavailable")
-                wrapMode: Text.Wrap
-            }
-            PopupText {
-                Layout.fillWidth: true
-                visible: airQuality.index !== null
-                text: {
-                    if (airQuality.index === null)
-                        return ""
-                    const reading = airQuality.current
-                    const civil = new Date(reading.sampledAt + reading.offset * 1000).toISOString()
-                    const reference = airQuality.brazilian ? reading.brazil.date : civil.slice(0, 10)
-                    const dateFormat = ColorSchemes.locale.dateFormat(Locale.ShortFormat)
-                    const date = ColorSchemes.locale.toString(new Date(reference + "T12:00:00"), dateFormat)
-                    const fetched = new Date(reading.receivedAt)
-                    const localFormat = weather.settings.timeFormat === "12h" ? "h:mm AP" : "HH:mm"
-                    return (airQuality.brazilian ? ColorSchemes.translate("weather.airDay").arg(date)
-                        : ColorSchemes.translate("weather.airReading").arg(date).arg(civil.slice(11, 16)))
-                        + " · " + ColorSchemes.translate("weather.airRetrieved").arg(ColorSchemes.locale.toString(fetched, dateFormat))
-                            .arg(Qt.formatTime(fetched, localFormat))
-                }
-                wrapMode: Text.Wrap
-                font: weather.settings.popupSmallFont
-                color: weather.settings.popupSecondaryTextColor
-            }
-            PopupText {
-                Layout.fillWidth: true
-                visible: airQuality.brazilian && airQuality.index !== null
-                text: visible ? ColorSchemes.translate("weather.iqarDominant").arg(
-                    airQuality.current.brazil.dominant.map(key => ColorSchemes.translate("weather.iqar_" + key)).join(", ")) : ""
-                wrapMode: Text.Wrap
-                font: weather.settings.popupSmallFont
-                color: weather.settings.popupSecondaryTextColor
-            }
-            PopupText {
-                Layout.fillWidth: true
-                visible: airQuality.usable && (Number.isFinite(airQuality.current?.pm25) || Number.isFinite(airQuality.current?.pm10))
-                text: ColorSchemes.translate("weather.pm25").arg(weather.measure(airQuality.current?.pm25, "µg/m³", 1))
-                    + " · " + ColorSchemes.translate("weather.pm10").arg(weather.measure(airQuality.current?.pm10, "µg/m³", 1))
-                wrapMode: Text.Wrap
-                font: weather.settings.popupSmallFont
-                color: weather.settings.popupSecondaryTextColor
-            }
-            PopupText {
-                Layout.fillWidth: true
-                text: "Open-Meteo (CAMS)" + (airQuality.index !== null && (airQuality.stale || airQuality.failed)
-                    ? " · " + ColorSchemes.translate("weather.airCached") : "")
-                wrapMode: Text.Wrap
-                font: weather.settings.popupSmallFont
-                color: weather.settings.popupSecondaryTextColor
-            }
-        }
     }
 
     component SectionTitle: PopupText {
@@ -955,7 +853,7 @@ Item {
             [ColorSchemes.translate("weather.uvToday"), weather.measure(today.uvIndex, "", 1),
                 weather.uvLevel(today.uvIndex), weather.settings.warmColor, "\ue518"]
         ]
-        readonly property var details: [
+        readonly property var details: detailSection.active ? [
             [ColorSchemes.translate("weather.uvIndex"), weather.measure(weather.currentHour.uvIndex, "", 1),
                 weather.uvLevel(weather.currentHour.uvIndex), weather.settings.warmColor, "\ue518"],
             [ColorSchemes.translate("weather.feelsLikeTitle"), weather.values.feelslike, ColorSchemes.translate("weather.actual").arg(weather.values.temp), weather.settings.heatColor, "\ue846"],
@@ -974,7 +872,7 @@ Item {
                 ColorSchemes.translate("weather.estimate"), weather.settings.moistureColor],
             [ColorSchemes.translate("weather.currentPrecipitation"), weather.measure(forecast.current.precipitation, forecast.unitLabels.precipitation ?? "", 1),
                 ColorSchemes.translate("weather.latestReading")]
-        ]
+        ] : []
 
         objectName: "popup"
         title: ColorSchemes.translate("weather.title")
@@ -1057,11 +955,7 @@ Item {
                         font.family: weather.settings.popupIconFont.family
                         font.pixelSize: 16
                         Accessible.name: ColorSchemes.translate("weather.refresh")
-                        onClicked: {
-                            forecast.refresh()
-                            if (airQuality.shown)
-                                airQuality.fetch(true)
-                        }
+                        onClicked: forecast.refresh()
                     }
                 }
 
@@ -1325,8 +1219,6 @@ Item {
                             id: detailContent
 
                             ColumnLayout {
-                                property alias airCard: detailAir
-
                                 spacing: 10
 
                                 SectionTitle { text: ColorSchemes.translate("weather.weatherDetails") }
@@ -1413,8 +1305,6 @@ Item {
                                  }
                             }
                         }
-
-                                AirCard { id: detailAir }
                             }
                         }
 

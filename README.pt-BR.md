@@ -156,7 +156,7 @@ Resolva conflitos em **Configurações → Atalhos**. A barra também oferece Ce
 | [Komorebi](https://github.com/LGUG2Z/komorebi) | Layout de janelas e espaços de trabalho |
 | [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) | Sensores adicionais pelo servidor HTTP local em `localhost:8085` |
 
-A previsão usa a localização escolhida. A qualidade do ar vem do Open-Meteo. O calendário consulta os feriados nacionais no [Nager.Date](https://date.nager.at/) usando o código do país do formato regional do Windows e o ano. Cada ano fica salvo em `holidays.json` para uso offline, sem expiração. Você pode desativar os feriados nas opções do Calendário. Ao abrir as letras, o player consulta o LRCLIB com dados da faixa. Alguns controles do Windows e operações de gravação usam PowerShell. O pareamento Bluetooth usa um componente local em C#.
+O YASB consulta o Open-Meteo para obter a previsão da localidade escolhida. O calendário consulta os feriados nacionais no [Nager.Date](https://date.nager.at/) usando o código do país do formato regional do Windows e o ano. Cada ano fica salvo em `holidays.json` para uso offline, sem expiração. Você pode desativar os feriados nas opções do Calendário. Ao abrir as letras, o player consulta o LRCLIB com dados da faixa. Alguns controles do Windows e operações de gravação usam PowerShell. O pareamento Bluetooth usa um componente local em C#.
 
 ## Ferramenta complementar
 

@@ -16,7 +16,7 @@ Thanks to [MrDLingters](https://github.com/MrDLingters), [SleepyCatHey](https://
 ## Integrations and data sources
 
 - [Matugen](https://github.com/InioX/matugen) generates wallpaper palettes. [Komorebi](https://github.com/LGUG2Z/komorebi) provides window layouts and workspaces. [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) provides sensor readings.
-- [Open-Meteo](https://open-meteo.com/) provides air quality data. [LRCLIB](https://lrclib.net/) provides lyrics.
+- [Open-Meteo](https://open-meteo.com/) provides weather forecasts through YASB. [LRCLIB](https://lrclib.net/) provides lyrics.
 
 ## MIT License — upstream projects and references
 
