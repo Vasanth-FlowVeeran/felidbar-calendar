@@ -1010,6 +1010,7 @@ var messages = {
     "storage.unsafePath": "O arquivo tem vários vínculos físicos e não pode ser usado com segurança.",
     "storage.viewFailed": "Não foi possível salvar a preferência de visualização: %1",
     "storage.writeFailed": "Não foi possível salvar %1: %2",
+    "systray.compact": "Compacto",
     "systray.dropHere": "Solte aqui",
     "systray.dragToPin": "Arraste um ícone para fixar na barra",
     "systray.hideTrayIcons": "Ocultar ícones da bandeja",

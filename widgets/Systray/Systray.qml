@@ -35,9 +35,9 @@ Item {
         property int popupWidth: 280
         property int rowHeight: 39
         property int maxVisibleRows: 6
-        property int blockHeight: 53
-        property int blockRows: 2
-        property int blockColumns: 4
+        property int blockHeight: 38
+        property int blockRows: 6
+        property int blockColumns: 5
         // Popup alignment relative to the button: left, right, or center.
         property string popupAlignment: "center"
         // Windows' own battery, volume and network icons
@@ -268,11 +268,11 @@ Item {
     component ViewButton: Button {
         id: viewButton
 
-        leftPadding: 9
-        rightPadding: 9
+        leftPadding: systray.showBlocks ? 6 : 9
+        rightPadding: leftPadding
         topPadding: 0
         bottomPadding: 0
-        implicitHeight: 25
+        implicitHeight: systray.showBlocks ? 21 : 25
         implicitWidth: implicitContentWidth + leftPadding + rightPadding
         font: systray.settings.popupSmallFont
         Accessible.selected: checked
@@ -348,9 +348,8 @@ Item {
 
         Rectangle {
             anchors.fill: parent
-            anchors.leftMargin: button.blockTile ? 2 : 0
-            anchors.rightMargin: anchors.leftMargin
-            radius: button.blockTile ? 13 : button.listRow ? 5 : 4
+            anchors.margins: button.blockTile ? 2 : 0
+            radius: button.blockTile ? 8 : button.listRow ? 5 : 4
             topLeftRadius: button.listRow && (button.index === 0 || button.y === iconList.contentY) ? 16 : radius
             topRightRadius: topLeftRadius
             bottomLeftRadius: button.listRow && (button.index === popup.iconCount - 1
@@ -358,10 +357,10 @@ Item {
             bottomRightRadius: bottomLeftRadius
             color: button.inPopup
                 ? button.highlighted ? systray.settings.highlightColor
-                    : button.blockTile ? systray.settings.popupCardColor : systray.settings.rowColor
+                    : button.blockTile ? "transparent" : systray.settings.rowColor
                 : button.dragOver ? Qt.alpha(systray.settings.popupAccent, 0.22)
                 : button.highlighted ? systray.settings.hoveredColor : "transparent"
-            border.width: button.blockTile && button.highlighted ? 1 : 0
+            border.width: button.blockTile && (button.activeFocus || button.dragOver) ? 1 : 0
             border.color: systray.settings.popupAccent
             Behavior on color { ColorAnimation { duration: 110 } }
         }
@@ -382,7 +381,7 @@ Item {
             x: button.listRow ? 15 : (parent.width - width) / 2
             anchors.verticalCenter: parent.verticalCenter
             width: !button.inPopup ? systray.settings.pinnedIconSize
-                : button.blockTile ? 24 : 22
+                : button.blockTile ? 20 : 22
             height: width
             sourceSize: Qt.size(width, height)
             source: button.source
@@ -682,10 +681,10 @@ Item {
         property real reveal: 0
         readonly property int iconCount: tray.unpinnedIcons.count
         readonly property int columns: systray.showBlocks ? systray.settings.blockColumns : 1
-        readonly property int rowPitch: systray.showBlocks ? systray.settings.blockHeight + 4 : systray.settings.rowHeight + 2
+        readonly property int rowPitch: systray.showBlocks ? systray.settings.blockHeight : systray.settings.rowHeight + 2
         readonly property int rowCount: Math.ceil(iconCount / columns)
-        readonly property int chromeHeight: systray.showBlocks ? 106 : 94
-        readonly property int shownRows: Math.max(1, Math.min(systray.showBlocks ? systray.settings.blockRows : systray.settings.maxVisibleRows,
+        readonly property int chromeHeight: systray.showBlocks ? 50 : 94
+        readonly property int shownRows: Math.max(1, Math.min(systray.showBlocks ? Math.min(rowCount, systray.settings.blockRows) : systray.settings.maxVisibleRows,
             Math.floor((popup.monitorHeight - (systray.vertical ? 0 : systray.height)
                 - systray.settings.popupGap - 16 - chromeHeight) / rowPitch)))
         readonly property int listHeight: shownRows * rowPitch
@@ -693,7 +692,8 @@ Item {
 
         objectName: "menu"
         title: ColorSchemes.translate("systray.systemTray")
-        width: Math.min(systray.settings.popupWidth, systray.Screen.width - 16)
+        width: Math.min(systray.showBlocks ? columns * systray.settings.blockHeight + 22 : systray.settings.popupWidth,
+            systray.Screen.width - 16)
         height: listHeight + chromeHeight
         anchor: toggle
         font: systray.settings.popupFont
@@ -723,29 +723,32 @@ Item {
             barEdge: systray.edge
 
             ColumnLayout {
-                x: 12
-                y: 11
-                width: parent.width - 24
-                spacing: 12
+                x: systray.showBlocks ? 11 : 12
+                y: systray.showBlocks ? 9 : 11
+                width: parent.width - 2 * x
+                spacing: systray.showBlocks ? 7 : 12
 
                 RowLayout {
                     Layout.fillWidth: true
                     Layout.leftMargin: 2
                     Layout.rightMargin: 1
-                    Layout.preferredHeight: 29
-                    spacing: 8
+                    Layout.preferredHeight: systray.showBlocks ? 25 : 29
+                    spacing: systray.showBlocks ? 3 : 8
 
                     Text {
                         id: panelHeading
                         Layout.minimumWidth: 0
                         text: ColorSchemes.translate("systray.tray")
                         color: systray.settings.popupTextColor
-                        font: systray.settings.popupTitleFont
+                        font.family: systray.settings.popupTitleFont.family
+                        font.pixelSize: systray.showBlocks ? 14 : systray.settings.popupTitleFont.pixelSize
+                        font.weight: systray.showBlocks ? Font.DemiBold : systray.settings.popupTitleFont.weight
                         elide: Text.ElideRight
                     }
 
                     Rectangle {
                         id: countBadge
+                        visible: !systray.showBlocks
                         implicitWidth: countLabel.implicitWidth + 16
                         implicitHeight: 23
                         radius: height / 2
@@ -783,7 +786,7 @@ Item {
                                 onClicked: systray.setView(false)
                             }
                             ViewButton {
-                                text: ColorSchemes.translate("common.grid")
+                                text: ColorSchemes.translate("systray.compact")
                                 checked: systray.showBlocks
                                 onClicked: systray.setView(true)
                             }
@@ -794,14 +797,13 @@ Item {
 
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: popup.listHeight + (systray.showBlocks ? 8 : 0)
+                    Layout.preferredHeight: popup.listHeight
                     radius: 18
-                    color: systray.showBlocks || !popup.iconCount ? Qt.alpha(systray.settings.popupAccent, 0.045) : "transparent"
+                    color: !popup.iconCount ? Qt.alpha(systray.settings.popupAccent, 0.045) : "transparent"
 
                     DropArea {
                         id: unpinnedDrop
                         anchors.fill: parent
-                        anchors.margins: systray.showBlocks ? 4 : 0
                         keys: [systray.mimeType]
                         onDropped: drop => {
                             const y = drop.y + iconList.contentY - iconList.originY
@@ -870,7 +872,8 @@ Item {
 
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.topMargin: systray.showBlocks ? 0 : -4
+                    visible: !systray.showBlocks
+                    Layout.topMargin: -4
                     implicitHeight: 24
                     radius: height / 2
                     color: Qt.alpha(systray.settings.popupAccent, 0.07)

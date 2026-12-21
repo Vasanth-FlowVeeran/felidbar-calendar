@@ -1010,6 +1010,7 @@ var messages = {
     "storage.unsafePath": "This file has multiple hard links and cannot be used safely.",
     "storage.viewFailed": "Could not save the view preference: %1",
     "storage.writeFailed": "Could not save %1: %2",
+    "systray.compact": "Compact",
     "systray.dropHere": "Drop here",
     "systray.dragToPin": "Drag an icon to pin it to the bar",
     "systray.hideTrayIcons": "Hide tray icons",
