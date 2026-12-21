@@ -12,7 +12,8 @@ while (true) {
     var current = shell.RegRead("HKCU\\" + key + "\\WallPaper");
     if (current !== previous) {
         previous = current;
-        WScript.StdOut.WriteLine("changed");
+        // Keep the line protocol independent of the Windows console code page.
+        WScript.StdOut.WriteLine("image:" + encodeURIComponent(current));
     }
     events.NextEvent();
 }

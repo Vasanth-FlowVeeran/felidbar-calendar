@@ -8,8 +8,25 @@ import "../../themes/ColorSchemes"
 QtObject {
     id: inventory
 
-    readonly property string powershell: (Environment.value("SystemRoot") || "C:\\Windows")
-        + "\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
+    readonly property string system32: (Environment.value("SystemRoot") || "C:\\Windows") + "\\System32\\"
+    readonly property string powershell: system32 + "WindowsPowerShell\\v1.0\\powershell.exe"
+    readonly property string queryScript: FileStore.resolve(Qt.resolvedUrl("Drives/HardwareQuery.js").toString())
+
+    // WSH may be disabled by policy. Retry only the failed query and remember the choice for this session.
+    component InventoryQuery: Process {
+        required property var preferred
+        required property var fallback
+        property bool compatibility: false
+        command: compatibility ? fallback : preferred
+        function retry(): bool {
+            if (compatibility)
+                return false
+            compatibility = true
+            Qt.callLater(run)
+            return true
+        }
+    }
+
     property var monitors: []
     readonly property var diskMonitors: monitors.filter(monitor => monitor.watchDisks)
     readonly property bool gpuAvailable: monitors.some(monitor => monitor.gpuAvailable)
@@ -86,66 +103,73 @@ QtObject {
         onTriggered: inventory.refreshDisks()
     }
 
-    readonly property Process diskReader: Process {
-        command: [inventory.powershell,
+    readonly property InventoryQuery diskReader: InventoryQuery {
+        preferred: [inventory.system32 + "cscript.exe", "//B", "//NoLogo", inventory.queryScript, "disks"]
+        fallback: [inventory.powershell,
             "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
             FileStore.resolve(Qt.resolvedUrl("Drives/drives.ps1").toString())]
         format: "json"
         encoding: "utf-8"
         timeout: 30000
         onFailed: {
+            if (retry())
+                return
             inventory.disksUpdatedAt = 0
             diskSchedule.completedAt = Date.now()
         }
         onFinished: {
             diskSchedule.completedAt = Date.now()
-            const text = String(output)
-            if (text !== inventory.diskSnapshotText) {
+            const snapshot = JSON.parse(output)
+            if (!Array.isArray(snapshot?.disks) || !Array.isArray(snapshot?.volumes)) {
                 inventory.disksUpdatedAt = 0
-                try {
-                    const snapshot = JSON.parse(text)
-                    if (!Array.isArray(snapshot?.disks) || !Array.isArray(snapshot?.volumes))
-                        return
-                    inventory.diskSnapshot = snapshot
-                    inventory.diskSnapshotText = text
-                } catch (error) {
-                    console.warn("HardwareMonitor: unreadable output from drives.ps1")
-                    return
-                }
+                retry()
+                return
+            }
+            if (output !== inventory.diskSnapshotText) {
+                inventory.diskSnapshot = snapshot
+                inventory.diskSnapshotText = output
             }
             inventory.disksUpdatedAt = Date.now()
         }
     }
 
-    readonly property Process adapterReader: Process {
-        command: [inventory.powershell, "-NoProfile", "-NonInteractive", "-Command",
+    readonly property InventoryQuery adapterReader: InventoryQuery {
+        preferred: [inventory.system32 + "cscript.exe", "//B", "//NoLogo", inventory.queryScript, "adapters"]
+        fallback: [inventory.powershell, "-NoProfile", "-NonInteractive", "-Command",
             "[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); ConvertTo-Json -Compress -InputObject @(Get-NetAdapter -ErrorAction Stop | Where-Object Status -eq 'Up' | Sort-Object Name | Select-Object -ExpandProperty Name)"]
         format: "json"
         encoding: "utf-8"
         timeout: 10000
-        onFailed: inventory.adaptersUpdatedAt = 0
-        onFinished: {
+        onFailed: {
             inventory.adaptersUpdatedAt = 0
-            try {
-                const names = JSON.parse(String(output))
-                if (Array.isArray(names) && names.every(name => typeof name === "string")) {
-                    inventory.detectedAdapters = names
-                    inventory.adaptersUpdatedAt = Date.now()
-                }
-            } catch (error) {
-                // The traffic monitor and saved choice are still available.
+            retry()
+        }
+        onFinished: {
+            const names = JSON.parse(output)
+            if (Array.isArray(names) && names.every(name => typeof name === "string")) {
+                inventory.detectedAdapters = names
+                inventory.adaptersUpdatedAt = Date.now()
+            } else {
+                inventory.adaptersUpdatedAt = 0
+                retry()
             }
         }
     }
 
-    readonly property Process cpuReader: Process {
-        command: [inventory.powershell, "-NoProfile", "-NonInteractive", "-Command",
+    readonly property InventoryQuery cpuReader: InventoryQuery {
+        preferred: [inventory.system32 + "reg.exe", "query", "HKLM\\HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0", "/v", "ProcessorNameString"]
+        fallback: [inventory.powershell, "-NoProfile", "-NonInteractive", "-Command",
             "[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); (Get-CimInstance Win32_Processor -ErrorAction Stop | Select-Object -First 1).Name"]
-        encoding: "utf-8"
+        encoding: compatibility ? "utf-8" : ""
         timeout: 10000
+        onFailed: retry()
         onFinished: {
-            if (!error)
-                inventory.cpuName = String(output).trim()
+            const name = compatibility ? String(output).trim()
+                : /\bREG_SZ\s+(.+)$/.exec(String(output).trim())?.[1]?.trim()
+            if (name)
+                inventory.cpuName = name
+            else
+                retry()
         }
     }
 }

@@ -10,7 +10,6 @@ param(
 
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
-. (Join-Path $PSScriptRoot '../../integrations/StorePublication.ps1')
 
 if ($AtCursor) {
     try {
@@ -67,6 +66,35 @@ public static class YasbClipboardPointer {
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 [Windows.ApplicationModel.DataTransfer.Clipboard,Windows.ApplicationModel.DataTransfer,ContentType=WindowsRuntime] | Out-Null
 [Windows.ApplicationModel.DataTransfer.ClipboardHistoryItemsResult,Windows.ApplicationModel.DataTransfer,ContentType=WindowsRuntime] | Out-Null
+$clipboard = [Windows.ApplicationModel.DataTransfer.Clipboard]
+
+$asTask = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
+    $_.Name -eq 'AsTask' -and $_.IsGenericMethodDefinition -and
+    $_.GetParameters().Count -eq 1 -and $_.GetGenericArguments().Count -eq 1
+} | Select-Object -First 1
+function Wait-WinRT($operation, [type]$resultType) {
+    $task = $asTask.MakeGenericMethod($resultType).Invoke($null, @($operation))
+    $task.GetAwaiter().GetResult()
+}
+
+function Get-History {
+    Wait-WinRT ($clipboard::GetHistoryItemsAsync()) ([Windows.ApplicationModel.DataTransfer.ClipboardHistoryItemsResult])
+}
+
+function Get-HistorySafely {
+    try { Get-History } catch { @{Status='Error'; Items=@()} }
+}
+
+# A tooltip needs only the WinRT count, never image streams or favorite storage.
+if ($Action -eq 'count') {
+    $history = Get-HistorySafely
+    $summary = @{status=[string]$history.Status}
+    if ($history.Status -eq 'Success') { $summary.count = @($history.Items).Count }
+    $summary | ConvertTo-Json -Compress
+    return
+}
+
+. (Join-Path $PSScriptRoot '../../integrations/StorePublication.ps1')
 [Windows.ApplicationModel.DataTransfer.DataPackage,Windows.ApplicationModel.DataTransfer,ContentType=WindowsRuntime] | Out-Null
 [Windows.ApplicationModel.DataTransfer.ClipboardContentOptions,Windows.ApplicationModel.DataTransfer,ContentType=WindowsRuntime] | Out-Null
 [Windows.Storage.Streams.IRandomAccessStreamWithContentType,Windows.Storage.Streams,ContentType=WindowsRuntime] | Out-Null
@@ -74,22 +102,11 @@ Add-Type -AssemblyName System.Runtime.WindowsRuntime
 [Windows.Storage.Streams.InMemoryRandomAccessStream,Windows.Storage.Streams,ContentType=WindowsRuntime] | Out-Null
 [Windows.Storage.Streams.DataWriter,Windows.Storage.Streams,ContentType=WindowsRuntime] | Out-Null
 
-$clipboard = [Windows.ApplicationModel.DataTransfer.Clipboard]
 $legacyFavoritesPath = Join-Path $env:LOCALAPPDATA 'YASB\clipboard-favorites.json'
-
-$asTask = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
-    $_.Name -eq 'AsTask' -and $_.IsGenericMethodDefinition -and
-    $_.GetParameters().Count -eq 1 -and $_.GetGenericArguments().Count -eq 1
-} | Select-Object -First 1
 # Reflection accepts the WinRT stream COM wrapper that PowerShell's argument binder rejects.
 $asReadableStream = [System.IO.WindowsRuntimeStreamExtensions].GetMethods() | Where-Object {
     $_.Name -eq 'AsStreamForRead' -and $_.GetParameters().Count -eq 1
 } | Select-Object -First 1
-
-function Wait-WinRT($operation, [type]$resultType) {
-    $task = $asTask.MakeGenericMethod($resultType).Invoke($null, @($operation))
-    $task.GetAwaiter().GetResult()
-}
 
 function Open-BitmapStream($content) {
     $bitmap = Wait-WinRT ($content.GetBitmapAsync()) ([Windows.Storage.Streams.RandomAccessStreamReference])
@@ -594,14 +611,6 @@ function Write-Favorites($snapshot, [array]$favorites) {
     }
 }
 
-function Get-History {
-    Wait-WinRT ($clipboard::GetHistoryItemsAsync()) ([Windows.ApplicationModel.DataTransfer.ClipboardHistoryItemsResult])
-}
-
-function Get-HistorySafely {
-    try { Get-History } catch { @{Status='Error'; Items=@()} }
-}
-
 function Read-RestorePayload([string]$id, [int]$index) {
     $stream = [IO.File]::Open($favoritesPath, 'Open', 'Read', [IO.FileShare]::Read -bor [IO.FileShare]::Delete)
     try {
@@ -668,11 +677,6 @@ function Get-DisplayEntries($history, [array]$favorites) {
 
 function Invoke-ClipboardAction {
     $history = Get-HistorySafely
-    if ($Action -eq 'count') {
-        $summary = @{status=[string]$history.Status}
-        if ($history.Status -eq 'Success') { $summary.count = @($history.Items).Count }
-        return $summary
-    }
     $item = if ($ItemId -and $history.Status -eq 'Success') {
         $history.Items | Where-Object { $_.Id -eq $ItemId } | Select-Object -First 1
     }

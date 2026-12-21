@@ -4,35 +4,42 @@ import QtQuick
 import Yasb
 
 Process {
+    id: service
+
     required property var baseCommand
     required property var readArguments
     readonly property string readKey: readArguments.join("|")
     property var state: ({})
     property string readingGroup: ""
-    property bool reusable: false
-    property var networkReadAt: ({})
+    property var readAt: ({})
+    readonly property Timer refresh: Timer {
+        interval: 7000
+        onTriggered: service.read(true)
+    }
     property string actingOn: ""
     property string feedbackSource: ""
     property string feedbackTarget: ""
     property var feedback: null
     property var argumentsForJob: []
 
+    function fresh(name: string): bool {
+        const age = Date.now() - (readAt[name] ?? 0)
+        return age >= 0 && age < 3000
+    }
+
     function read(force = false) {
         if (running || !readKey)
             return
         let args = readArguments
-        // Network and its subpages overlap. Request only the missing parts of the snapshot.
         if (!force && args[0] === "Connectivity") {
-            const now = Date.now()
-            const missing = args[2].split(",").filter(name => {
-                const age = now - (networkReadAt[name] ?? 0)
-                return age < 0 || age >= 3000
-            })
+            const missing = args[2].split(",").filter(name => !fresh(name))
             if (!missing.length)
                 return
             args = ["Connectivity", "-Features", missing.join(",")]
+        } else if (!force && fresh(args[0])) {
+            return
         }
-        reusable = false
+        refresh.stop()
         readingGroup = readKey
         argumentsForJob = args
         run()
@@ -41,9 +48,8 @@ Process {
     function act(feature: string, action: string, id: string) {
         if (running)
             return
-        if (feature === "Hotspot" || feature === "Vpn")
-            networkReadAt = ({})
-        reusable = false
+        refresh.stop()
+        readAt = ({})
         feedback = null
         feedbackSource = feature
         feedbackTarget = id
@@ -67,13 +73,15 @@ Process {
                     : name === "hotspot" ? !value?.error && (["On", "Off"].includes(value?.state)
                         || ["serviceInactive", "noConnection", "unsupported"].includes(value?.reason))
                     : typeof value === "boolean"
-                networkReadAt[name] = valid ? now : 0
+                readAt[name] = valid ? now : 0
             }
         }
-        reusable = !networkRead && !actionFinished && !!result
-            && (readingGroup !== "Tools" || ["Keyboard", "Magnifier", "Narrator"].every(
-                name => ["On", "Off"].includes(result.tools?.[name])))
-            && (readingGroup !== "Battery" || typeof result.batterySaver === "string")
+        if (!networkRead && !actionFinished) {
+            const valid = readingGroup === "Tools"
+                ? ["Keyboard", "Magnifier", "Narrator"].every(name => ["On", "Off"].includes(result?.tools?.[name]))
+                : typeof result?.batterySaver === "string"
+            readAt[readingGroup] = valid ? Date.now() : 0
+        }
         if (actionFinished) {
             feedback = result?.operation?.requested ? null : result?.operation ?? { error: "tileReadFailed" }
             if (!result) {
@@ -92,14 +100,18 @@ Process {
         } else if (!actionFinished) {
             state = Object.assign({}, state, { [readingGroup === "Tools" ? "tools" : "batterySaver"]: null })
         }
+        if (readKey)
+            refresh.restart()
         if (readKey !== readingGroup || (!result && actionFinished))
             Qt.callLater(read)
     }
 
     onReadKeyChanged: {
-        const age = Date.now() - lastRun
-        if (!reusable || readKey !== readingGroup || age < 0 || age >= 3000)
+        refresh.stop()
+        if (readKey && !running) {
+            refresh.start()
             read()
+        }
     }
     command: [...baseCommand, ...argumentsForJob]
     format: "json"

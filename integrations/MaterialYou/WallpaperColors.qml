@@ -10,6 +10,8 @@ QtObject {
     property string runningScheme: ""
     property bool fallback: false
     property bool pending: false
+    property string wallpaper: ""
+    property string matugen: ""
     readonly property string cacheFile: Addon.Storage.file("wallpaper-colors.json")
     property var palettes: enabled ? cachedPalettes() : null
     property string status: "loading"
@@ -42,7 +44,8 @@ QtObject {
         ]
         format: "lines"
         onReceived: value => {
-            if (value === "changed" && integration.enabled && !integration.fallback) {
+            if (String(value).startsWith("image:") && integration.enabled && !integration.fallback) {
+                integration.wallpaper = decodeURIComponent(String(value).slice(6))
                 integration.startup.stop()
                 integration.refresh()
             }
@@ -56,9 +59,39 @@ QtObject {
         onFinished: integration.useFallback()
     }
 
+    function findMatugen(): string {
+        const dirs = Environment.value("PATH").split(";").map(entry => entry.trim().replace(/^"|"$/g, ""))
+        dirs.push(FileStore.resolve("%USERPROFILE%/.cargo/bin"), FileStore.resolve("%LOCALAPPDATA%/YASB/matugen/bin"))
+        for (const dir of dirs) {
+            if (/^[a-z]:[\\/]/i.test(dir) && FileStore.exists(dir + "/matugen.exe"))
+                return dir + "/matugen.exe"
+        }
+        return ""
+    }
+
+    readonly property Process direct: Process {
+        format: "json"
+        encoding: "utf-8"
+        timeout: 15000
+        onFinished: integration.finishDirect(data?.colors)
+        onFailed: integration.finishDirect(null)
+    }
+
+    function finishDirect(colors: var) {
+        if (!enabled)
+            return
+        if (pending || fallback || runningScheme !== scheme) {
+            Qt.callLater(generate)
+        } else if (!colors || !accept(colors)) {
+            // Preserve the retry for images that Windows is still writing.
+            matugen = ""
+            generator.run()
+        }
+    }
+
     readonly property Process generator: Process {
         command: [
-            "powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+            FileStore.resolve("%SystemRoot%/System32/WindowsPowerShell/v1.0/powershell.exe"), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
             "-File", FileStore.resolve(Qt.resolvedUrl("WatchWallpaperColors.ps1").toString()),
             "-RequiredRoles", [...new Set(Object.values(integration.roles))].join(","),
             "-Scheme", integration.runningScheme
@@ -72,21 +105,8 @@ QtObject {
                 integration.status = result.status
                 return
             }
-            const light = integration.palette(result.colors, "light")
-            const dark = integration.palette(result.colors, "dark")
-            if (light && dark) {
-                const next = { light, dark }
-                if (JSON.stringify(next) !== JSON.stringify(integration.palettes))
-                    integration.palettes = next
-                if (integration.cacheFile) {
-                    const text = JSON.stringify({ scheme: integration.runningScheme, palettes: next })
-                    if (FileStore.read(integration.cacheFile) !== text)
-                        FileStore.write(integration.cacheFile, text)
-                }
-                integration.status = "ready"
-            } else {
+            if (!integration.accept(result.colors))
                 integration.status = "unavailable"
-            }
         }
         onFailed: error => {
             if (integration.pending)
@@ -98,6 +118,23 @@ QtObject {
             if (integration.pending)
                 Qt.callLater(integration.generate)
         }
+    }
+
+    function accept(colors: var): bool {
+        const light = palette(colors, "light")
+        const dark = palette(colors, "dark")
+        if (!light || !dark)
+            return false
+        const next = { light, dark }
+        if (JSON.stringify(next) !== JSON.stringify(palettes))
+            palettes = next
+        if (cacheFile) {
+            const text = JSON.stringify({ scheme: runningScheme, palettes: next })
+            if (FileStore.read(cacheFile) !== text)
+                FileStore.write(cacheFile, text)
+        }
+        status = "ready"
+        return true
     }
 
     // Use the last verified colors while Matugen inspects the current wallpaper.
@@ -123,6 +160,9 @@ QtObject {
         if (!enabled) {
             startup.stop()
             pending = false
+            wallpaper = ""
+            if (direct.running)
+                direct.kill()
             if (events.running)
                 events.kill()
             if (generator.running)
@@ -157,10 +197,21 @@ QtObject {
     }
 
     function generate() {
-        if (!enabled || !pending || generator.running)
+        if (!enabled || !pending || generator.running || direct.running)
             return
         pending = false
         runningScheme = scheme
+        if (!fallback && /^[a-z]:[\\/]/i.test(wallpaper) && FileStore.exists(wallpaper)) {
+            if (!matugen)
+                matugen = findMatugen()
+            if (matugen) {
+                direct.command = [matugen, "image", wallpaper, "--type", runningScheme,
+                    "--config", FileStore.resolve(Qt.resolvedUrl("matugen.toml").toString()),
+                    "--json", "hex", "--quiet", "--dry-run"]
+                direct.run()
+                return
+            }
+        }
         generator.run()
     }
 

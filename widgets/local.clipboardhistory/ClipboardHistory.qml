@@ -443,10 +443,15 @@ Item {
         anchorItem: barIcon
         hoverRequested: clipboardButton.hovered && !clipboardButton.pressed && !popup.visible
         tonalDetail: true
-        onAboutToShow: {
-            if (!historyCount.running && !history.running && Date.now() >= validUntil) {
-                summary = null
-                historyCount.run()
+        // A click or a glide to another indicator supersedes the count request.
+        onAboutToShow: if (Date.now() >= validUntil) summary = null
+        Timer {
+            interval: 180
+            running: clipboardTip.visible && clipboardTip.requested && !popup.visible
+            onTriggered: {
+                if (!historyCount.running && !history.running && Date.now() >= clipboardTip.validUntil) {
+                    historyCount.run()
+                }
             }
         }
         text: root.panelTitle
@@ -477,7 +482,10 @@ Item {
             if (!clipboardTip.summary)
                 clipboardTip.summary = { status: "Error" }
         }
-        onFailed: clipboardTip.summary = { status: "Error" }
+        onFailed: {
+            if (historyCount.lastRun >= history.lastRun)
+                clipboardTip.summary = { status: "Error" }
+        }
     }
 
     Hotkey {

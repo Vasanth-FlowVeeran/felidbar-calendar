@@ -816,6 +816,8 @@ Item {
     readonly property string batterySaverDetail: quickTiles.state?.batterySaver === "On"
         ? ColorSchemes.translate("common.enabledFeminine") : quickTiles.state?.batterySaver === "Off"
         ? ColorSchemes.translate("common.disabledFeminine") : windowsDetail
+    // An active radio proves presence. A disabled radio still needs the Windows inventory.
+    readonly property bool radioPresent: wifiLinked || network.primary.kind === "mobile" || !!bluetooth?.radioOn
     readonly property bool ethernetLinked: network.primary.kind === "ethernet"
     readonly property bool wifiLinked: network.primary.kind === "wifi"
     readonly property string networkName: ethernetLinked ? tr("ethernet")
@@ -849,7 +851,7 @@ Item {
             detail: ColorSchemes.translate(windowsTheme?.dark ? "common.enabled" : "common.disabled"),
             active: windowsTheme?.dark ?? false, toggle: true, action: () => windowsTheme?.toggle() },
         airplane: { title: tr("airplane"), glyph: "\ue539", drillDown: true,
-            detail: quickTiles.state?.airplane === false ? tr("noRadio") : windowsDetail,
+            detail: !radioPresent && quickTiles.state?.airplane === false ? tr("noRadio") : windowsDetail,
             action: () => openWindowsPage("network-airplanemode") },
         refreshRate: { title: ColorSchemes.translate("displays.monitors"),
             glyph: "\ue30a", drillDown: true, detail: mainRate,
@@ -1199,15 +1201,9 @@ Item {
                 return ["Battery"]
             if (popup.page === "accessibility")
                 return ["Tools"]
-            return popup.mainPage && center.quickCards.some(card => card.id === "airplane")
+            return popup.mainPage && !center.radioPresent && center.quickCards.some(card => card.id === "airplane")
                 ? ["Connectivity", "-Features", "airplane"] : []
         }
-    }
-    Timer {
-        interval: 7000
-        repeat: true
-        running: quickTiles.readKey !== ""
-        onTriggered: quickTiles.read(true)
     }
 
     NightLightService { id: nightLight }
