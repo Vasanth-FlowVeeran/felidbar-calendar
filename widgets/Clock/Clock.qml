@@ -297,10 +297,8 @@ Label {
         readonly property string alternateZone: clock.settings.timeZones.find(zone => zone !== "" && zone !== clock.timeZone) ?? ""
 
         bar: clock.bar
-        anchorItem: clock.bar
+        anchorItem: clockArea
         hoverRequested: clockArea.containsMouse && !clockArea.pressed && !calendar.visible
-        width: Math.min(Math.ceil(summary.implicitWidth + leftPadding + rightPadding),
-            maximumWidth, clock.bar.Screen.width - 16)
         horizontalPadding: 10
         verticalPadding: 8
         text: ColorSchemes.translate("calendar.calendar")
@@ -319,8 +317,6 @@ Label {
         }
 
         contentItem: ColumnLayout {
-            id: summary
-
             spacing: 4
 
             PopupText {

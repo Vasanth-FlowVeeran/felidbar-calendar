@@ -338,9 +338,7 @@ Item {
         bar: volume.bar
         insidePopup: true
         delay: 500
-        width: Math.min(message.implicitWidth + 2 * horizontalPadding, maximumWidth, volume.Screen.width - 16)
         contentItem: Label {
-            id: message
             text: hint.text
             textFormat: Text.PlainText
             wrapMode: Text.Wrap

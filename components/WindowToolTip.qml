@@ -7,15 +7,14 @@ import "../themes/ColorSchemes"
 ToolTip {
     id: tip
     required property BarBase bar
-    property QtObject pending: null
-    property QtObject source: null
+    property BarInfoToolTip pending: null
+    property BarInfoToolTip source: null
     readonly property int gap: 6
     parent: bar
     popupType: Popup.Window
     delay: 0
     text: source?.text ?? ""
     font: source?.font ?? bar.theme.popup.font
-    width: source?.width ?? 1
     horizontalPadding: source?.horizontalPadding ?? 0
     verticalPadding: source?.verticalPadding ?? 0
     topInset: 0
@@ -23,23 +22,47 @@ ToolTip {
     leftInset: 0
     rightInset: 0
 
-    function schedule(owner: QtObject) {
-        if (source && owner !== source)
-            close()
+    function schedule(owner: BarInfoToolTip) {
+        if (source === owner && visible && !exiting) {
+            dismiss.stop()
+            pending = null
+            reveal.stop()
+            return
+        }
         pending = owner
-        reveal.interval = owner.delay
+        const glide = source && visible && !exiting && !source.insidePopup && !owner.insidePopup
+        if (glide)
+            dismiss.restart()
+        else if (source)
+            close()
+        reveal.interval = glide ? 42 : owner.delay
         reveal.restart()
     }
 
-    function cancel(owner: QtObject) {
+    function cancel(owner: BarInfoToolTip) {
         if (pending === owner) {
             reveal.stop()
             pending = null
         }
-        if (source === owner)
-            close()
+        if (source === owner) {
+            if (owner.insidePopup || !ColorSchemes.options.barTooltips)
+                close()
+            else
+                dismiss.restart()
+        }
     }
 
+    property bool exiting: false
+    onAboutToHide: {
+        exiting = true
+        dismiss.stop()
+        motion.stop()
+    }
+    onAboutToShow: exiting = false
+    onSourceChanged: if (!source && visible) close()
+    onClosed: source = null
+
+    Timer { id: dismiss; interval: 90; onTriggered: tip.close() }
     Timer {
         id: reveal
         onTriggered: {
@@ -47,54 +70,74 @@ ToolTip {
             tip.pending = null
             if (!owner?.requested || !owner.anchorItem?.Window.window?.visible)
                 return
-            // A delayed frame can leave the previous exit transition unfinished.
-            tip.detachContent()
+            dismiss.stop()
+            motion.stop()
+            const glide = tip.visible && !tip.exiting
             tip.source = owner
             owner.aboutToShow()
-            owner.contentItem.parent = slot
-            owner.contentItem.anchors.fill = slot
-            tip.place()
-            tip.open()
+            tip.place(glide)
+            if (!glide)
+                tip.open()
+            else if (tip.opened)
+                owner.opened()
         }
     }
 
-    function place() {
+    function place(animate = false) {
         const anchor = source?.anchorItem
-        if (!bar || !anchor)
+        if (!bar || !anchor || !body.item)
             return
         const origin = bar.mapToGlobal(0, 0)
         const center = anchor.mapToGlobal(anchor.width / 2, anchor.height / 2)
         const screen = bar.Screen
+        const w = body.width + 2 * horizontalPadding
+        const h = Math.ceil(body.implicitHeight + 2 * verticalPadding)
         const left = screen.virtualX + 8
-        const right = left + screen.width - 16
-        const centeredX = Math.round(Math.max(left, Math.min(center.x - width / 2, right - width)) - origin.x)
+        const top = screen.virtualY + 8
+        const bottom = top + screen.height - 16
+        let px = Math.max(left, Math.min(center.x - w / 2, left + screen.width - 16 - w))
+        let py = center.y - h / 2
         if (source.insidePopup) {
             const below = center.y + anchor.height / 2 + gap
-            x = centeredX
-            y = Math.round((below + height <= screen.virtualY + screen.height - 8
-                ? below : center.y - anchor.height / 2 - height - gap) - origin.y)
-            return
+            py = below + h <= bottom ? below : center.y - anchor.height / 2 - h - gap
+        } else if (bar.vertical) {
+            px = origin.x + (bar.edge === "left" ? bar.width + gap : -w - gap)
+        } else {
+            py = origin.y + (bar.edge === "top" ? bar.height + gap : -h - gap)
         }
-        x = bar.edge === "left" ? bar.width + gap
-            : bar.edge === "right" ? -width - gap : centeredX
-        y = bar.edge === "bottom" ? -height - gap
-            : bar.vertical ? Math.round(center.y - origin.y - height / 2) : bar.height + gap
+        const tx = Math.round(px - origin.x)
+        const ty = Math.round(Math.max(top, Math.min(py, bottom - h)) - origin.y)
+        if (animate) {
+            slideX.to = tx
+            slideY.to = ty
+            resizeW.to = w
+            resizeH.to = h
+            motion.restart()
+        } else {
+            x = tx
+            y = ty
+            width = w
+            height = h
+        }
     }
 
-    onWidthChanged: place()
-    onHeightChanged: place()
-    onSourceChanged: if (!source && visible) close()
-    function detachContent() {
-        if (source?.contentItem) {
-            source.contentItem.anchors.fill = null
-            source.contentItem.parent = null
-        }
+    function settle() {
+        if (visible && !exiting && !motion.running)
+            place()
     }
-    onClosed: {
-        detachContent()
-        source = null
+    component Glide: NumberAnimation {
+        duration: 150
+        easing.type: Easing.OutCubic
     }
-
+    ParallelAnimation {
+        id: motion
+        Glide { id: slideX; target: tip; property: "x" }
+        Glide { id: slideY; target: tip; property: "y" }
+        Glide { id: resizeW; target: tip; property: "width" }
+        Glide { id: resizeH; target: tip; property: "height" }
+        Glide { target: body; property: "opacity"; from: 0; to: 1; easing.type: Easing.InOutQuad }
+        onFinished: tip.settle()
+    }
     enter: Transition {
         NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 140; easing.type: Easing.OutCubic }
     }
@@ -108,13 +151,21 @@ ToolTip {
         border.color: ColorSchemes.popupSurface(tip.bar.theme.popup.border)
     }
     contentItem: Item {
-        id: slot
-        implicitHeight: tip.source?.contentItem?.implicitHeight ?? 0
+        clip: motion.running
+        Loader {
+            id: body
+            sourceComponent: tip.source?.contentItem ?? null
+            // Lay out at the final width so wrapped text stays stable during motion.
+            width: Math.max(0, Math.min(tip.source?.width || Math.ceil(implicitWidth + 2 * tip.horizontalPadding),
+                tip.source?.maximumWidth ?? 320, tip.bar.Screen.width - 16) - 2 * tip.horizontalPadding)
+            onWidthChanged: Qt.callLater(tip.settle)
+            onImplicitHeightChanged: Qt.callLater(tip.settle)
+            onLoaded: opacity = 1
+        }
     }
-
     readonly property PopupGraphics graphics: PopupGraphics { popup: tip }
     onOpened: {
         source?.opened()
-        Qt.callLater(place)
+        Qt.callLater(settle)
     }
 }

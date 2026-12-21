@@ -798,7 +798,7 @@ Item {
 
         objectName: "weatherPreview"
         bar: weather.bar
-        anchorItem: weather.bar
+        anchorItem: area
         hoverRequested: weather.settings.tooltip && area.containsMouse && !area.pressed && !popup.visible
         horizontalPadding: 10
         verticalPadding: 10

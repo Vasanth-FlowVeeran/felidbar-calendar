@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -17,8 +19,6 @@ QtObject {
     property int delay: 400
     property int horizontalPadding: 9
     property int verticalPadding: 6
-    readonly property int leftPadding: horizontalPadding
-    readonly property int rightPadding: horizontalPadding
     property font font: bar.theme.popup.font
     property real cornerRadius: (bar.theme as Themes.FelidbarTheme)?.popupCornerRadius ?? bar.theme.popup.radius
     property color surfaceColor: bar.theme.popup.background
@@ -38,10 +38,7 @@ QtObject {
     property int maximumWidth: 320
     readonly property bool hasTonalDetail: tonalDetail && detail !== ""
 
-    property real width: Math.min(Math.ceil(Math.max(titleRow.implicitWidth,
-        detail !== "" ? (hasTonalDetail ? badgeLoader.implicitWidth : detailLabel.implicitWidth) : 0,
-        extraContent ? extraLoader.implicitWidth : 0) + leftPadding + rightPadding),
-        maximumWidth, bar.Screen.width - 16)
+    property real width: 0
 
     onRequestedChanged: {
         if (requested)
@@ -52,17 +49,15 @@ QtObject {
     Component.onCompleted: if (requested) presenter?.schedule(tip)
     Component.onDestruction: presenter?.cancel(tip)
 
-    property Item contentItem: ColumnLayout {
+    property Component contentItem: ColumnLayout {
         spacing: tip.hasTonalDetail ? 4 : 1
 
         RowLayout {
-            id: titleRow
-
             Layout.fillWidth: true
             spacing: 6
 
             Loader {
-                active: tip.visible && (tip.iconSource.toString() !== "" || (tip.badgeGlyph !== "" && !tip.hasTonalDetail))
+                active: (tip.iconSource.toString() !== "" || (tip.badgeGlyph !== "" && !tip.hasTonalDetail))
                 visible: active
 
                 sourceComponent: Rectangle {
@@ -109,8 +104,6 @@ QtObject {
         }
 
         Label {
-            id: detailLabel
-
             Layout.fillWidth: true
             visible: text !== "" && !tip.hasTonalDetail
             text: tip.detail
@@ -121,11 +114,9 @@ QtObject {
         }
 
         Loader {
-            id: badgeLoader
-
             Layout.fillWidth: true
             visible: active
-            active: tip.visible && tip.hasTonalDetail
+            active: tip.hasTonalDetail
             sourceComponent: BarInfoBadge {
                 theme: tip.bar.theme
                 glyph: tip.badgeGlyph
@@ -135,12 +126,10 @@ QtObject {
         }
 
         Loader {
-            id: extraLoader
-
             Layout.fillWidth: true
             Layout.topMargin: 4
             visible: active
-            active: tip.visible && tip.extraContent !== null
+            active: tip.extraContent !== null
             sourceComponent: tip.extraContent
         }
     }
