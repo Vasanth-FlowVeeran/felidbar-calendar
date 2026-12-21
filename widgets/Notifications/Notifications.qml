@@ -560,7 +560,7 @@ Item {
             }
         }
 
-        Rectangle {
+        PanelSurface {
             id: surface
 
             anchors.fill: parent
@@ -568,9 +568,8 @@ Item {
             border.width: (notifications.theme as Themes.FelidbarTheme)?.popupOutline ? 1 : 0
             border.color: notifications.theme.popup.border
             color: ColorSchemes.popupSurface(notifications.settings.popupColor)
-            opacity: popup.reveal
-            scale: 0.94 + popup.reveal * 0.06
-            transformOrigin: notifications.edge === "bottom" ? Item.Bottom : Item.Top
+            progress: popup.reveal
+            barEdge: notifications.edge
             HoverHandler { id: panelHover }
 
             Menu {

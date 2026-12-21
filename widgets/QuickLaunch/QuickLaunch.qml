@@ -380,7 +380,7 @@ Item {
     }
 
     // An item of the text fields' right-click menu, its icon in menuIconSize
-    component FieldMenuItem: MenuItem {
+    component FieldMenuItem: FieldMenu.Entry {
         id: action
         required property string glyph
         readonly property color ink: enabled ? quickLaunch.settings.menuTextColor : quickLaunch.theme.colors.textDisabled
@@ -559,7 +559,7 @@ Item {
             }
         }
 
-        Rectangle {
+        PanelSurface {
             id: surface
 
             anchors.fill: parent
@@ -567,8 +567,8 @@ Item {
             color: ColorSchemes.popupSurface(quickLaunch.settings.popupColor)
             border.width: (quickLaunch.theme as Themes.FelidbarTheme)?.popupOutline ? 1 : 0
             border.color: quickLaunch.settings.popupBorderColor
-            opacity: popup.reveal
-            scale: 0.92 + popup.reveal * 0.08
+            progress: popup.reveal
+            barEdge: quickLaunch.bar.edge
 
             Item {
                 anchors.top: parent.top
@@ -618,20 +618,9 @@ Item {
                     Layout.margins: 12
                     spacing: 0
 
-                    TextField {
+                    FieldMenu.Input {
                         id: field
-
-                        // Qt's own text menu is replaced by fieldMenu, which the right button opens
-                        ContextMenu.menu: null
-
-                        // A right-click opens the menu at the mouse cursor, on press or release as Windows sets it
-                        TapHandler {
-                            acceptedButtons: Qt.RightButton
-                            onPressedChanged: {
-                                if (pressed === (Application.styleHints.contextMenuTrigger === Qt.ContextMenuTrigger.Press))
-                                    fieldMenu.popup(field)
-                            }
-                        }
+                        editMenu: fieldMenu
 
                         Layout.fillWidth: true
                         Layout.preferredHeight: 40
@@ -949,49 +938,15 @@ Item {
                 outlined: (quickLaunch.theme as Themes.FelidbarTheme)?.popupOutline ?? false
                 outlineColor: quickLaunch.settings.menuBorderColor
 
-                FieldMenuItem {
-                    text: ColorSchemes.translate("common.undo")
-                    glyph: "\ue166"
-                    enabled: fieldMenu.editor?.canUndo ?? false
-                    onTriggered: fieldMenu.editor.undo()
-                }
-                FieldMenuItem {
-                    text: ColorSchemes.translate("common.redo")
-                    glyph: "\ue15a"
-                    enabled: fieldMenu.editor?.canRedo ?? false
-                    onTriggered: fieldMenu.editor.redo()
-                }
+                FieldMenuItem { operation: "undo"; glyph: "\ue166" }
+                FieldMenuItem { operation: "redo"; glyph: "\ue15a" }
                 MenuSeparator {}
-                FieldMenuItem {
-                    text: ColorSchemes.translate("common.cut")
-                    glyph: "\ue14e"
-                    enabled: fieldMenu.editable && fieldMenu.selected
-                    onTriggered: fieldMenu.editor.cut()
-                }
-                FieldMenuItem {
-                    text: ColorSchemes.translate("common.copy")
-                    glyph: "\ue14d"
-                    enabled: fieldMenu.selected
-                    onTriggered: fieldMenu.editor.copy()
-                }
-                FieldMenuItem {
-                    text: ColorSchemes.translate("common.paste")
-                    glyph: "\ue14f"
-                    enabled: fieldMenu.editable && (fieldMenu.editor?.canPaste ?? false)
-                    onTriggered: fieldMenu.editor.paste()
-                }
-                FieldMenuItem {
-                    text: ColorSchemes.translate("common.delete")
-                    glyph: "\ue92e"
-                    enabled: fieldMenu.editable && fieldMenu.selected
-                    onTriggered: fieldMenu.editor.remove(fieldMenu.editor.selectionStart, fieldMenu.editor.selectionEnd)
-                }
+                FieldMenuItem { operation: "cut"; glyph: "\ue14e" }
+                FieldMenuItem { operation: "copy"; glyph: "\ue14d" }
+                FieldMenuItem { operation: "paste"; glyph: "\ue14f" }
+                FieldMenuItem { operation: "delete"; glyph: "\ue92e" }
                 MenuSeparator {}
-                FieldMenuItem {
-                    text: ColorSchemes.translate("common.selectAll")
-                    glyph: "\ue162"
-                    onTriggered: fieldMenu.editor.selectAll()
-                }
+                FieldMenuItem { operation: "selectAll"; glyph: "\ue162" }
             }
 
             Menu {

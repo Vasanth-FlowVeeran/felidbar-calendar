@@ -543,7 +543,7 @@ Item {
             }
         }
 
-        Rectangle {
+        PanelSurface {
             id: surface
             HoverHandler { id: panelHover }
             anchors.fill: parent
@@ -554,9 +554,8 @@ Item {
             // Active and inactive only, so disabled controls keep the style's dimmed colours
             palette.active.accent: media.settings.accentColor
             palette.inactive.accent: media.settings.accentColor
-            opacity: popup.reveal
-            scale: 0.85 + popup.reveal * 0.15
-            transformOrigin: media.edge === "bottom" ? Item.Bottom : Item.Top
+            progress: popup.reveal
+            barEdge: media.edge
 
             WheelHandler {
                 enabled: !popup.showLyrics && !volumeBoxHover.hovered && !options.visible

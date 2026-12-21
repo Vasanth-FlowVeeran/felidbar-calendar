@@ -545,7 +545,7 @@ Item {
             }
         }
 
-        Rectangle {
+        PanelSurface {
             id: surface
 
             anchors.fill: parent
@@ -553,9 +553,8 @@ Item {
             border.width: (root.theme as Themes.FelidbarTheme)?.popupOutline ? 1 : 0
             border.color: root.theme.popup.border
             color: ColorSchemes.popupSurface(root.settings.popupColor)
-            opacity: popup.reveal
-            scale: 0.94 + popup.reveal * 0.06
-            transformOrigin: root.bar.edge === "bottom" ? Item.Bottom : Item.Top
+            progress: popup.reveal
+            barEdge: root.bar.edge
 
             Shortcut {
                 sequence: "Ctrl+F"

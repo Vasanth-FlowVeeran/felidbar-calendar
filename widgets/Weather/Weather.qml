@@ -409,7 +409,7 @@ Item {
     }
 
     // An item of the place search context menu.
-    component FieldMenuItem: MenuItem {
+    component FieldMenuItem: FieldMenu.Entry {
         id: action
 
         implicitHeight: 34
@@ -883,7 +883,7 @@ Item {
         }
         onDayChanged: hourly.resetScroll()
 
-        Rectangle {
+        PanelSurface {
             id: surface
             HoverHandler { id: panelHover }
 
@@ -892,9 +892,8 @@ Item {
             border.width: (weather.theme as Themes.FelidbarTheme)?.popupOutline ? 1 : 0
             border.color: weather.theme.popup.border
             color: ColorSchemes.popupSurface(weather.settings.popupColor)
-            opacity: popup.reveal
-            scale: 0.95 + popup.reveal * 0.05
-            transformOrigin: weather.edge === "bottom" ? Item.Bottom : Item.Top
+            progress: popup.reveal
+            barEdge: weather.edge
 
             ColumnLayout {
                 id: popupContent
@@ -1596,58 +1595,20 @@ Item {
                         padding: 6
                         spacing: 2
 
-                        FieldMenuItem {
-                            text: ColorSchemes.translate("common.undo")
-                            enabled: fieldMenu.editor?.canUndo ?? false
-                            onTriggered: fieldMenu.editor.undo()
-                        }
-                        FieldMenuItem {
-                            text: ColorSchemes.translate("common.redo")
-                            enabled: fieldMenu.editor?.canRedo ?? false
-                            onTriggered: fieldMenu.editor.redo()
-                        }
+                        FieldMenuItem { operation: "undo" }
+                        FieldMenuItem { operation: "redo" }
                         MenuSeparator {}
-                        FieldMenuItem {
-                            text: ColorSchemes.translate("common.cut")
-                            enabled: fieldMenu.editable && fieldMenu.selected
-                            onTriggered: fieldMenu.editor.cut()
-                        }
-                        FieldMenuItem {
-                            text: ColorSchemes.translate("common.copy")
-                            enabled: fieldMenu.selected
-                            onTriggered: fieldMenu.editor.copy()
-                        }
-                        FieldMenuItem {
-                            text: ColorSchemes.translate("common.paste")
-                            enabled: fieldMenu.editable && (fieldMenu.editor?.canPaste ?? false)
-                            onTriggered: fieldMenu.editor.paste()
-                        }
-                        FieldMenuItem {
-                            text: ColorSchemes.translate("common.delete")
-                            enabled: fieldMenu.editable && fieldMenu.selected
-                            onTriggered: fieldMenu.editor.remove(fieldMenu.editor.selectionStart, fieldMenu.editor.selectionEnd)
-                        }
+                        FieldMenuItem { operation: "cut" }
+                        FieldMenuItem { operation: "copy" }
+                        FieldMenuItem { operation: "paste" }
+                        FieldMenuItem { operation: "delete" }
                         MenuSeparator {}
-                        FieldMenuItem {
-                            text: ColorSchemes.translate("common.selectAll")
-                            onTriggered: fieldMenu.editor.selectAll()
-                        }
+                        FieldMenuItem { operation: "selectAll" }
                     }
 
-                    TextField {
+                    FieldMenu.Input {
                         id: field
-
-                        // Qt's own text menu is replaced by fieldMenu, which the right button opens
-                        ContextMenu.menu: null
-
-                        // A right-click opens the menu at the mouse cursor, on press or release as Windows sets it
-                        TapHandler {
-                            acceptedButtons: Qt.RightButton
-                            onPressedChanged: {
-                                if (pressed === (Application.styleHints.contextMenuTrigger === Qt.ContextMenuTrigger.Press))
-                                    fieldMenu.popup(field)
-                            }
-                        }
+                        editMenu: fieldMenu
 
                         objectName: "field"
                         Layout.fillWidth: true

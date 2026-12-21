@@ -256,16 +256,15 @@ Item {
             }
         }
 
-        Rectangle {
+        PanelSurface {
             id: surface
             anchors.fill: parent
             radius: (root.theme as Themes.FelidbarTheme)?.popupCornerRadius ?? root.theme.popup.radius
             border.width: (root.theme as Themes.FelidbarTheme)?.popupOutline ? 1 : 0
             border.color: root.theme.popup.border
             color: ColorSchemes.popupSurface(root.theme.popup.background)
-            opacity: panel.reveal
-            scale: 0.96 + 0.04 * panel.reveal
-            transformOrigin: root.bar.edge === "bottom" ? Item.Bottom : Item.Top
+            progress: panel.reveal
+            barEdge: root.bar.edge
             HoverHandler { id: panelHover }
 
             ColumnLayout {

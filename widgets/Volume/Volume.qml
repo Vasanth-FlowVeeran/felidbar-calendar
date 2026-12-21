@@ -449,7 +449,7 @@ Item {
             }
         }
 
-        Rectangle {
+        PanelSurface {
             id: surface
 
             anchors.fill: parent
@@ -457,9 +457,8 @@ Item {
             border.width: (volume.theme as Themes.FelidbarTheme)?.popupOutline ? 1 : 0
             border.color: volume.theme.popup.border
             color: ColorSchemes.popupSurface(volume.settings.popupColor)
-            opacity: popup.reveal
-            scale: 0.94 + popup.reveal * 0.06
-            transformOrigin: volume.edge === "bottom" ? Item.Bottom : Item.Top
+            progress: popup.reveal
+            barEdge: volume.edge
             HoverHandler { id: panelHover }
 
             Flickable {

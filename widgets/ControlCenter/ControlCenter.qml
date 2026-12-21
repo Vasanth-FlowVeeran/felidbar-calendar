@@ -500,6 +500,11 @@ Item {
         }
     }
 
+    component DetailPage: Loader {
+        Layout.fillWidth: true
+        visible: active
+    }
+
     component PageNote: CenterNote {
         settings: center.settings
     }
@@ -580,7 +585,6 @@ Item {
         readonly property string selection: options.find(option => option.id === selectedId)?.name ?? placeholder
         Accessible.name: `${heading}, ${selection}`
         onClicked: {
-            choiceMenu.owner = choice
             Qt.callLater(() => { if (popup.visible && choice.visible) center.toggleMenu(choiceMenu, choice) })
         }
         onActiveFocusChanged: {
@@ -972,12 +976,18 @@ Item {
         Qt.openUrlExternally(url)
     }
 
-    function toggleMenu(menu: Menu, button: Item) {
-        if (menu.visible) {
-            menu.close()
+    function toggleMenu(source: Component, button: Item) {
+        if (menuHost.sourceComponent === source && menuHost.item?.visible) {
+            menuHost.item.close()
             return
         }
         popup.closeMenus()
+        menuHost.sourceComponent = source
+        const menu = menuHost.item
+        if (!menu)
+            return
+        if (source === choiceMenu)
+            menu.owner = button
         const point = button.mapToItem(surface, 0, 0)
         const x = Math.max(8, Math.min(point.x + button.width - menu.width, surface.width - menu.width - 8))
         const below = point.y + button.height + 4
@@ -1405,8 +1415,7 @@ Item {
             }
         }
         property bool bluetoothSearched: false
-        readonly property bool menusOpen: pinned || choiceMenu.visible || speakerMenu.visible || microphoneMenu.visible
-            || screenMenu.visible || settingsMenu.visible
+        readonly property bool menusOpen: pinned || !!menuHost.item?.visible
 
         Component.onCompleted: Qt.callLater(() => {
             hoverPreview = (center.bar as Layouts.PopupWatchingBar)?.watchPopup(popup, () => center.togglePopup(),
@@ -1414,11 +1423,7 @@ Item {
         })
 
         function closeMenus() {
-            choiceMenu.close()
-            speakerMenu.close()
-            microphoneMenu.close()
-            screenMenu.close()
-            settingsMenu.close()
+            menuHost.item?.close()
         }
 
         function openPage(next: string, keyboardFocus: bool) {
@@ -1496,7 +1501,7 @@ Item {
             }
         }
 
-        Rectangle {
+        PanelSurface {
             id: surface
 
             anchors.fill: parent
@@ -1504,9 +1509,8 @@ Item {
             border.width: (center.theme as Themes.FelidbarTheme)?.popupOutline ? 1 : 0
             border.color: center.theme.popup.border
             color: ColorSchemes.popupSurface(center.tonal(center.settings.popupColor, center.settings.accentColor, 0.035))
-            opacity: popup.reveal
-            scale: 0.94 + popup.reveal * 0.06
-            transformOrigin: center.edge === "bottom" ? Item.Bottom : Item.Top
+            progress: popup.reveal
+            barEdge: center.edge
             HoverHandler { id: panelHover }
 
             PanelContentLoader {
@@ -1591,8 +1595,8 @@ Item {
                             id: settingsButton
                             glyph: center.settings.icons.settings
                             hint: ColorSchemes.translate("common.windowsSettings")
-                            selected: settingsMenu.visible
-                            Accessible.expanded: settingsMenu.visible
+                            selected: menuHost.sourceComponent === settingsMenu && !!menuHost.item?.visible
+                            Accessible.expanded: menuHost.sourceComponent === settingsMenu && !!menuHost.item?.visible
                             onClicked: center.toggleMenu(settingsMenu, settingsButton)
                         }
                         ToneButton {
@@ -2085,222 +2089,226 @@ Item {
 
                     }
 
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        visible: popup.page === "network"
-                        spacing: 6
+                    DetailPage {
+                        active: popup.page === "network"
+                        sourceComponent: ColumnLayout {
+                            spacing: 6
 
-                        DetailRow {
-                            text: center.tr("ethernet")
-                            detail: !center.ethernetLinked ? center.tr("ethernetSettings")
-                                : network.primary.connectivity === "internet" ? ColorSchemes.translate("common.connected")
-                                : center.tr("noInternet")
-                            glyph: center.settings.icons.ethernet
-                            selected: center.ethernetLinked
-                            externalAction: true
-                            onClicked: center.openWindowsPage("network-ethernet")
-                        }
-                        DetailRow {
-                            text: center.tr("wiFi")
-                            glyph: center.settings.icons.wifi
-                            detail: center.wifiLinked ? center.networkName
-                                : !wifi.available ? (wifi.scanning ? center.tr("checking") : center.unavailableDetail)
-                                : !wifi.enabled ? center.powerState(false)
-                                : wifi.scanning ? center.tr("wifiScanning") : center.tr("wifiOn")
-                            selected: center.wifiLinked
-                            drillDown: true
-                            onClicked: popup.openPage("wifi", visualFocus)
-                        }
-                        DetailRow {
-                            text: center.tr("vpn")
-                            glyph: "\ue0da"
-                            detail: center.vpnDetail
-                            selected: center.vpnConnectedCount > 0
-                            drillDown: true
-                            onClicked: popup.openPage("vpn", visualFocus)
-                        }
-                        DetailRow {
-                            text: center.tr("hotspot")
-                            glyph: "\ue1e2"
-                            detail: center.hotspotDetail
-                            selected: center.hotspotOn
-                            drillDown: true
-                            onClicked: popup.openPage("hotspot", visualFocus)
-                        }
-                        DetailRow {
-                            text: center.tr("networkInternet")
-                            glyph: center.settings.icons.settings
-                            externalAction: true
-                            onClicked: center.openWindowsPage("network-status")
-                        }
-                        PageNote {
-                            visible: popup.nativeLaunchFailed
-                            text: center.tr("windowsLaunchFailed")
-                            color: center.settings.errorColor
-                        }
-                    }
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        visible: popup.page === "wifi"
-                        spacing: 5
-
-                        DetailRow {
-                            visible: wifi.available
-                            text: center.tr("wiFi")
-                            detail: ColorSchemes.translate(wifi.enabled ? "common.powerOn" : "common.powerOff")
-                            glyph: center.settings.icons.wifi
-                            selected: wifi.enabled
-                            Accessible.checkable: true
-                            Accessible.checked: wifi.enabled
-                            onClicked: wifi.setEnabled(!wifi.enabled)
-                        }
-                        PageNote {
-                            visible: !wifi.available || (wifi.enabled && (wifi.error !== "" || networks.count === 0 || wifi.connecting))
-                            text: !wifi.available ? center.tr("wifiUnavailable")
-                                : wifi.error === "accessDenied" ? center.tr("wifiLocation")
-                                : wifi.error !== "" ? center.tr("wifiFailed")
-                                : wifi.connecting ? center.tr("wifiConnecting").arg(wifi.connectingTo)
-                                : wifi.scanning ? center.tr("wifiScanning") : center.tr("wifiEmpty")
-                        }
-                        ListView {
-                            id: networks
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: Math.min(contentHeight, 248)
-                            visible: wifi.available && wifi.enabled && count > 0
-                            model: popup.page === "wifi" && wifi.enabled ? wifi.networks : null
-                            clip: true
-                            spacing: 4
-                            boundsBehavior: Flickable.StopAtBounds
-                            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOff }
-
-                            delegate: DetailRow {
-                                required property string ssid
-                                required property int quality
-                                required property bool hidden
-                                required property bool secured
-                                required property bool known
-                                required property bool connected
-                                required property bool autoConnect
-                                readonly property bool needsWindows: hidden || (secured && !known)
-
-                                width: ListView.view.width - 8
-                                text: hidden ? center.tr("wifiHidden") : ssid
-                                detail: `${connected ? ColorSchemes.translate("common.connected") + " · " : ""}`
-                                    + `${center.tr(secured ? "wifiSecured" : "wifiOpen")} · `
-                                    + ColorSchemes.translate("format.percent").arg(quality)
-                                glyph: secured ? "\ue1d9" : center.settings.icons.wifi
-                                selected: connected
-                                enabled: !wifi.connecting && !connected
-                                Accessible.description: center.tr(needsWindows ? "wifiWindowsHint" : "wifiConnect")
-                                onActiveFocusChanged: {
-                                    if (activeFocus)
-                                        networks.positionViewAtIndex(index, ListView.Contain)
-                                }
-                                required property int index
-                                onClicked: {
-                                    if (needsWindows)
-                                        center.openWindowsNetworks()
-                                    else
-                                        wifi.connectTo(ssid, "", known && autoConnect)
-                                }
+                            DetailRow {
+                                text: center.tr("ethernet")
+                                detail: !center.ethernetLinked ? center.tr("ethernetSettings")
+                                    : network.primary.connectivity === "internet" ? ColorSchemes.translate("common.connected")
+                                    : center.tr("noInternet")
+                                glyph: center.settings.icons.ethernet
+                                selected: center.ethernetLinked
+                                externalAction: true
+                                onClicked: center.openWindowsPage("network-ethernet")
+                            }
+                            DetailRow {
+                                text: center.tr("wiFi")
+                                glyph: center.settings.icons.wifi
+                                detail: center.wifiLinked ? center.networkName
+                                    : !wifi.available ? (wifi.scanning ? center.tr("checking") : center.unavailableDetail)
+                                    : !wifi.enabled ? center.powerState(false)
+                                    : wifi.scanning ? center.tr("wifiScanning") : center.tr("wifiOn")
+                                selected: center.wifiLinked
+                                drillDown: true
+                                onClicked: popup.openPage("wifi", visualFocus)
+                            }
+                            DetailRow {
+                                text: center.tr("vpn")
+                                glyph: "\ue0da"
+                                detail: center.vpnDetail
+                                selected: center.vpnConnectedCount > 0
+                                drillDown: true
+                                onClicked: popup.openPage("vpn", visualFocus)
+                            }
+                            DetailRow {
+                                text: center.tr("hotspot")
+                                glyph: "\ue1e2"
+                                detail: center.hotspotDetail
+                                selected: center.hotspotOn
+                                drillDown: true
+                                onClicked: popup.openPage("hotspot", visualFocus)
+                            }
+                            DetailRow {
+                                text: center.tr("networkInternet")
+                                glyph: center.settings.icons.settings
+                                externalAction: true
+                                onClicked: center.openWindowsPage("network-status")
+                            }
+                            PageNote {
+                                visible: popup.nativeLaunchFailed
+                                text: center.tr("windowsLaunchFailed")
+                                color: center.settings.errorColor
                             }
                         }
-                        DetailRow {
-                            visible: wifi.error === "accessDenied"
-                            text: center.tr("locationSettings")
-                            glyph: "\ue0c8"
-                            onClicked: center.openUrl("ms-settings:privacy-location")
-                        }
-                        DetailRow {
-                            text: center.tr("windowsNetworks")
-                            glyph: "\ue89e"
-                            onClicked: center.openWindowsNetworks()
-                        }
                     }
 
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        visible: popup.page === "focus"
-                        spacing: 5
-                        Repeater {
-                            model: popup.page === "focus" ? center.focusModes : []
-                            delegate: DetailRow {
-                                required property var modelData
-                                text: modelData.label
-                                selected: center.dnd?.status === modelData.id
-                                enabled: !!center.dnd?.available
-                                Accessible.role: Accessible.RadioButton
-                                Accessible.checked: selected
-                                onClicked: center.dnd?.setStatus(modelData.id)
+                    DetailPage {
+                        active: popup.page === "wifi"
+                        sourceComponent: ColumnLayout {
+                            spacing: 5
+
+                            DetailRow {
+                                visible: wifi.available
+                                text: center.tr("wiFi")
+                                detail: ColorSchemes.translate(wifi.enabled ? "common.powerOn" : "common.powerOff")
+                                glyph: center.settings.icons.wifi
+                                selected: wifi.enabled
+                                Accessible.checkable: true
+                                Accessible.checked: wifi.enabled
+                                onClicked: wifi.setEnabled(!wifi.enabled)
                             }
-                        }
-                        PageNote {
-                            visible: !center.dnd?.available
-                            text: center.tr("focusUnavailable")
-                        }
-                        DetailRow {
-                            text: ColorSchemes.translate("common.notifications")
-                            glyph: "\ue89e"
-                            onClicked: center.openUrl("ms-settings:notifications")
-                        }
-                    }
-
-                    ColumnLayout {
-                        id: projectionPage
-                        Layout.fillWidth: true
-                        visible: popup.page === "projection"
-                        spacing: 5
-                        readonly property bool pending: Displays.DisplaysState.pending?.id === "projection"
-
-                        PageNote {
-                            visible: projectionPage.pending
-                            text: ColorSchemes.translate("displays.keepPrompt") + " " + (Displays.DisplaysState.pending?.label ?? "")
-                        }
-                        RowLayout {
-                            Layout.fillWidth: true
-                            visible: projectionPage.pending
-                            ToneButton {
+                            PageNote {
+                                visible: !wifi.available || (wifi.enabled && (wifi.error !== "" || networks.count === 0 || wifi.connecting))
+                                text: !wifi.available ? center.tr("wifiUnavailable")
+                                    : wifi.error === "accessDenied" ? center.tr("wifiLocation")
+                                    : wifi.error !== "" ? center.tr("wifiFailed")
+                                    : wifi.connecting ? center.tr("wifiConnecting").arg(wifi.connectingTo)
+                                    : wifi.scanning ? center.tr("wifiScanning") : center.tr("wifiEmpty")
+                            }
+                            ListView {
+                                id: networks
                                 Layout.fillWidth: true
-                                text: ColorSchemes.translate("displays.keep")
-                                selected: true
-                                enabled: Displays.DisplaysState.answered !== Displays.DisplaysState.pending?.deadline
-                                onClicked: Displays.DisplaysState.keep()
-                            }
-                            ToneButton {
-                                Layout.fillWidth: true
-                                text: ColorSchemes.translate("displays.revert").arg(Displays.DisplaysState.countdown.seconds)
-                                enabled: Displays.DisplaysState.answered !== Displays.DisplaysState.pending?.deadline
-                                onClicked: Displays.DisplaysState.revert()
-                            }
-                        }
-                        PageNote {
-                            visible: !projectionPage.pending && center.monitors.length < 2
-                            text: Displays.DisplaysState.state ? center.tr("projectNeedsDisplay") : ColorSchemes.translate("displays.reading")
-                        }
-                        Repeater {
-                            model: popup.page === "projection" ? center.projectionModes : []
-                            delegate: DetailRow {
-                                required property var modelData
-                                text: modelData.label
-                                enabled: center.monitors.length > 1 && Displays.DisplaysState.canChange
-                                selected: (modelData.id === "clone" || modelData.id === "extend")
-                                    && modelData.id === DisplayLogic.current(Displays.DisplaysState.state)
-                                onClicked: {
-                                    if (!selected)
-                                        Displays.DisplaysState.project(modelData.id, modelData.label)
+                                Layout.preferredHeight: Math.min(contentHeight, 248)
+                                visible: wifi.available && wifi.enabled && count > 0
+                                model: wifi.enabled ? wifi.networks : null
+                                clip: true
+                                spacing: 4
+                                boundsBehavior: Flickable.StopAtBounds
+                                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOff }
+
+                                delegate: DetailRow {
+                                    required property string ssid
+                                    required property int quality
+                                    required property bool hidden
+                                    required property bool secured
+                                    required property bool known
+                                    required property bool connected
+                                    required property bool autoConnect
+                                    readonly property bool needsWindows: hidden || (secured && !known)
+
+                                    width: ListView.view.width - 8
+                                    text: hidden ? center.tr("wifiHidden") : ssid
+                                    detail: `${connected ? ColorSchemes.translate("common.connected") + " · " : ""}`
+                                        + `${center.tr(secured ? "wifiSecured" : "wifiOpen")} · `
+                                        + ColorSchemes.translate("format.percent").arg(quality)
+                                    glyph: secured ? "\ue1d9" : center.settings.icons.wifi
+                                    selected: connected
+                                    enabled: !wifi.connecting && !connected
+                                    Accessible.description: center.tr(needsWindows ? "wifiWindowsHint" : "wifiConnect")
+                                    onActiveFocusChanged: {
+                                        if (activeFocus)
+                                            networks.positionViewAtIndex(index, ListView.Contain)
+                                    }
+                                    required property int index
+                                    onClicked: {
+                                        if (needsWindows)
+                                            center.openWindowsNetworks()
+                                        else
+                                            wifi.connectTo(ssid, "", known && autoConnect)
+                                    }
                                 }
                             }
+                            DetailRow {
+                                visible: wifi.error === "accessDenied"
+                                text: center.tr("locationSettings")
+                                glyph: "\ue0c8"
+                                onClicked: center.openUrl("ms-settings:privacy-location")
+                            }
+                            DetailRow {
+                                text: center.tr("windowsNetworks")
+                                glyph: "\ue89e"
+                                onClicked: center.openWindowsNetworks()
+                            }
                         }
-                        PageNote {
-                            visible: Displays.DisplaysState.error !== ""
-                            text: Displays.DisplaysState.error
-                            color: center.settings.errorColor
+                    }
+
+                    DetailPage {
+                        active: popup.page === "focus"
+                        sourceComponent: ColumnLayout {
+                            spacing: 5
+                            Repeater {
+                                model: center.focusModes
+                                delegate: DetailRow {
+                                    required property var modelData
+                                    text: modelData.label
+                                    selected: center.dnd?.status === modelData.id
+                                    enabled: !!center.dnd?.available
+                                    Accessible.role: Accessible.RadioButton
+                                    Accessible.checked: selected
+                                    onClicked: center.dnd?.setStatus(modelData.id)
+                                }
+                            }
+                            PageNote {
+                                visible: !center.dnd?.available
+                                text: center.tr("focusUnavailable")
+                            }
+                            DetailRow {
+                                text: ColorSchemes.translate("common.notifications")
+                                glyph: "\ue89e"
+                                onClicked: center.openUrl("ms-settings:notifications")
+                            }
                         }
-                        DetailRow {
-                            text: center.tr("displaySettings")
-                            glyph: "\ue89e"
-                            onClicked: center.openUrl("ms-settings:display")
+                    }
+
+                    DetailPage {
+                        active: popup.page === "projection"
+                        sourceComponent: ColumnLayout {
+                            id: projectionPage
+                            spacing: 5
+                            readonly property bool pending: Displays.DisplaysState.pending?.id === "projection"
+
+                            PageNote {
+                                visible: projectionPage.pending
+                                text: ColorSchemes.translate("displays.keepPrompt") + " " + (Displays.DisplaysState.pending?.label ?? "")
+                            }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                visible: projectionPage.pending
+                                ToneButton {
+                                    Layout.fillWidth: true
+                                    text: ColorSchemes.translate("displays.keep")
+                                    selected: true
+                                    enabled: Displays.DisplaysState.answered !== Displays.DisplaysState.pending?.deadline
+                                    onClicked: Displays.DisplaysState.keep()
+                                }
+                                ToneButton {
+                                    Layout.fillWidth: true
+                                    text: ColorSchemes.translate("displays.revert").arg(Displays.DisplaysState.countdown.seconds)
+                                    enabled: Displays.DisplaysState.answered !== Displays.DisplaysState.pending?.deadline
+                                    onClicked: Displays.DisplaysState.revert()
+                                }
+                            }
+                            PageNote {
+                                visible: !projectionPage.pending && center.monitors.length < 2
+                                text: Displays.DisplaysState.state ? center.tr("projectNeedsDisplay") : ColorSchemes.translate("displays.reading")
+                            }
+                            Repeater {
+                                model: center.projectionModes
+                                delegate: DetailRow {
+                                    required property var modelData
+                                    text: modelData.label
+                                    enabled: center.monitors.length > 1 && Displays.DisplaysState.canChange
+                                    selected: (modelData.id === "clone" || modelData.id === "extend")
+                                        && modelData.id === DisplayLogic.current(Displays.DisplaysState.state)
+                                    onClicked: {
+                                        if (!selected)
+                                            Displays.DisplaysState.project(modelData.id, modelData.label)
+                                    }
+                                }
+                            }
+                            PageNote {
+                                visible: Displays.DisplaysState.error !== ""
+                                text: Displays.DisplaysState.error
+                                color: center.settings.errorColor
+                            }
+                            DetailRow {
+                                text: center.tr("displaySettings")
+                                glyph: "\ue89e"
+                                onClicked: center.openUrl("ms-settings:display")
+                            }
                         }
                     }
 
@@ -2317,136 +2325,137 @@ Item {
                         }
                     }
 
-                    ColumnLayout {
-                        id: toolsPage
-                        Layout.fillWidth: true
-                        visible: popup.page === "accessibility"
-                        spacing: 6
-                        Repeater {
-                            model: toolsPage.visible ? [
-                                { id: "Magnifier", title: "magnifier", glyph: "\ue8ff", settings: "easeofaccess-magnifier" },
-                                { id: "Narrator", title: "narrator", glyph: "\ue050", settings: "easeofaccess-narrator" },
-                                { id: "Keyboard", title: "onScreenKeyboard", glyph: "\ue312", settings: "easeofaccess-keyboard" }
-                            ] : []
-                            delegate: DetailRow {
-                                id: toolRow
-                                required property var modelData
-                                readonly property string reportedState: center.toolState(modelData.id)
-                                readonly property bool fallback: reportedState === "Unknown" || reportedState === "Unavailable"
-                                    || (quickTiles.feedbackSource === "Tools" && quickTiles.feedbackTarget === modelData.id
-                                        && !!quickTiles.feedback?.error)
-                                text: center.tr(modelData.title)
-                                detail: center.toolDetail(modelData.id)
-                                glyph: modelData.glyph
-                                selected: reportedState === "On"
-                                enabled: !quickTiles.running && (center.toolReady(modelData.id) || fallback)
-                                externalAction: fallback
-                                Accessible.role: fallback ? Accessible.Button : Accessible.CheckBox
-                                Accessible.checked: selected
-                                onClicked: {
-                                    if (fallback)
-                                        center.openWindowsPage(modelData.settings)
-                                    else
-                                        center.toggleTool(modelData.id)
+                    DetailPage {
+                        active: popup.page === "accessibility"
+                        sourceComponent: ColumnLayout {
+                            spacing: 6
+                            Repeater {
+                                model: [
+                                    { id: "Magnifier", title: "magnifier", glyph: "\ue8ff", settings: "easeofaccess-magnifier" },
+                                    { id: "Narrator", title: "narrator", glyph: "\ue050", settings: "easeofaccess-narrator" },
+                                    { id: "Keyboard", title: "onScreenKeyboard", glyph: "\ue312", settings: "easeofaccess-keyboard" }
+                                ]
+                                delegate: DetailRow {
+                                    id: toolRow
+                                    required property var modelData
+                                    readonly property string reportedState: center.toolState(modelData.id)
+                                    readonly property bool fallback: reportedState === "Unknown" || reportedState === "Unavailable"
+                                        || (quickTiles.feedbackSource === "Tools" && quickTiles.feedbackTarget === modelData.id
+                                            && !!quickTiles.feedback?.error)
+                                    text: center.tr(modelData.title)
+                                    detail: center.toolDetail(modelData.id)
+                                    glyph: modelData.glyph
+                                    selected: reportedState === "On"
+                                    enabled: !quickTiles.running && (center.toolReady(modelData.id) || fallback)
+                                    externalAction: fallback
+                                    Accessible.role: fallback ? Accessible.Button : Accessible.CheckBox
+                                    Accessible.checked: selected
+                                    onClicked: {
+                                        if (fallback)
+                                            center.openWindowsPage(modelData.settings)
+                                        else
+                                            center.toggleTool(modelData.id)
+                                    }
+                                    onActiveFocusChanged: { if (activeFocus) popup.revealControl(toolRow) }
                                 }
-                                onActiveFocusChanged: { if (activeFocus) popup.revealControl(toolRow) }
                             }
-                        }
-                        PageNote {
-                            visible: quickTiles.feedbackSource === "Tools" && !!quickTiles.feedback
-                            text: center.tileFeedback(quickTiles.feedback)
-                            color: quickTiles.feedback?.error ? center.settings.errorColor : center.settings.popupSecondaryTextColor
-                            Accessible.role: Accessible.StaticText
-                            Accessible.name: text
-                        }
-                        DetailRow {
-                            text: center.tr("colorFilters")
-                            glyph: "\ue3b7"
-                            externalAction: true
-                            onClicked: center.openWindowsPage("easeofaccess-colorfilter")
-                        }
-                        DetailRow {
-                            text: center.tr("textSize")
-                            glyph: "\ue245"
-                            externalAction: true
-                            onClicked: center.openWindowsPage("easeofaccess-display")
-                        }
-                        PageNote {
-                            visible: popup.nativeLaunchFailed
-                            text: center.tr("windowsLaunchFailed")
-                            color: center.settings.errorColor
+                            PageNote {
+                                visible: quickTiles.feedbackSource === "Tools" && !!quickTiles.feedback
+                                text: center.tileFeedback(quickTiles.feedback)
+                                color: quickTiles.feedback?.error ? center.settings.errorColor : center.settings.popupSecondaryTextColor
+                                Accessible.role: Accessible.StaticText
+                                Accessible.name: text
+                            }
+                            DetailRow {
+                                text: center.tr("colorFilters")
+                                glyph: "\ue3b7"
+                                externalAction: true
+                                onClicked: center.openWindowsPage("easeofaccess-colorfilter")
+                            }
+                            DetailRow {
+                                text: center.tr("textSize")
+                                glyph: "\ue245"
+                                externalAction: true
+                                onClicked: center.openWindowsPage("easeofaccess-display")
+                            }
+                            PageNote {
+                                visible: popup.nativeLaunchFailed
+                                text: center.tr("windowsLaunchFailed")
+                                color: center.settings.errorColor
+                            }
                         }
                     }
 
-                    ColumnLayout {
-                        id: connectionPage
-                        Layout.fillWidth: true
-                        visible: popup.page === "hotspot" || popup.page === "vpn"
-                        spacing: 6
-                        readonly property bool hotspotPage: popup.page === "hotspot"
-                        readonly property bool showFeedback: !!quickTiles.feedback
-                            && quickTiles.feedbackSource === (hotspotPage ? "Hotspot" : "Vpn")
+                    DetailPage {
+                        active: popup.page === "hotspot" || popup.page === "vpn"
+                        sourceComponent: ColumnLayout {
+                            id: connectionPage
+                            spacing: 6
+                            readonly property bool hotspotPage: popup.page === "hotspot"
+                            readonly property bool showFeedback: !!quickTiles.feedback
+                                && quickTiles.feedbackSource === (hotspotPage ? "Hotspot" : "Vpn")
 
-                        PageNote {
-                            text: connectionPage.hotspotPage ? center.hotspotDetail : center.tr("vpnNativeOnly")
-                        }
-                        LoadingLine {
-                            Layout.fillWidth: true
-                            visible: running
-                            running: quickTiles.running && (!quickTiles.state?.vpn || quickTiles.actingOn !== "")
-                            color: center.settings.accentColor
-                        }
-                        DetailRow {
-                            visible: connectionPage.hotspotPage && center.hotspotReady
-                            text: center.tr("hotspot")
-                            detail: center.hotspotDetail
-                            glyph: "\ue1e2"
-                            selected: center.hotspotOn
-                            enabled: !quickTiles.running
-                            Accessible.role: Accessible.CheckBox
-                            Accessible.checked: selected
-                            onClicked: quickTiles.act("Hotspot", selected ? "Off" : "On", "")
-                        }
-                        PageNote {
-                            visible: !connectionPage.hotspotPage && (center.vpnState?.partial === true || center.vpnProfiles.length === 0)
-                            text: center.vpnState?.partial ? center.tr("vpnReadFailed") : center.vpnDetail
-                        }
-                        Repeater {
-                            model: popup.page === "vpn" ? center.vpnProfiles : []
-                            delegate: DetailRow {
-                                id: vpnRow
-                                required property var modelData
-                                readonly property bool disconnected: modelData.status === "Disconnected"
-                                text: modelData.name
-                                detail: (selected ? ColorSchemes.translate("common.connected")
-                                    : disconnected ? center.tr("vpnDisconnected")
-                                    : center.tr("checking")) + (modelData.shared ? " · " + center.tr("vpnAllUsers") : "")
-                                glyph: "\ue0da"
-                                selected: modelData.status === "Connected"
-                                enabled: !quickTiles.running && (selected || disconnected)
-                                actionLabel: ColorSchemes.translate(selected ? "bluetooth.disconnect" : "bluetooth.connect")
-                                Accessible.name: `${actionLabel}: ${text}, ${detail}`
-                                onClicked: quickTiles.act("Vpn", selected ? "Disconnect" : "Connect", modelData.id)
-                                onActiveFocusChanged: { if (activeFocus) popup.revealControl(vpnRow) }
+                            PageNote {
+                                text: connectionPage.hotspotPage ? center.hotspotDetail : center.tr("vpnNativeOnly")
                             }
-                        }
-                        PageNote {
-                            visible: connectionPage.showFeedback
-                            text: center.tileFeedback(quickTiles.feedback)
-                            color: quickTiles.feedback?.error ? center.settings.errorColor : center.settings.popupSecondaryTextColor
-                            Accessible.role: Accessible.StaticText
-                            Accessible.name: text
-                        }
-                        DetailRow {
-                            text: ColorSchemes.translate("common.windowsSettings")
-                            glyph: "\ue89e"
-                            enabled: quickTiles.actingOn === ""
-                            onClicked: center.openWindowsPage(connectionPage.hotspotPage ? "network-mobilehotspot" : "network-vpn")
-                        }
-                        PageNote {
-                            visible: popup.nativeLaunchFailed
-                            text: center.tr("windowsLaunchFailed")
-                            color: center.settings.errorColor
+                            LoadingLine {
+                                Layout.fillWidth: true
+                                visible: running
+                                running: quickTiles.running && (!quickTiles.state?.vpn || quickTiles.actingOn !== "")
+                                color: center.settings.accentColor
+                            }
+                            DetailRow {
+                                visible: connectionPage.hotspotPage && center.hotspotReady
+                                text: center.tr("hotspot")
+                                detail: center.hotspotDetail
+                                glyph: "\ue1e2"
+                                selected: center.hotspotOn
+                                enabled: !quickTiles.running
+                                Accessible.role: Accessible.CheckBox
+                                Accessible.checked: selected
+                                onClicked: quickTiles.act("Hotspot", selected ? "Off" : "On", "")
+                            }
+                            PageNote {
+                                visible: !connectionPage.hotspotPage && (center.vpnState?.partial === true || center.vpnProfiles.length === 0)
+                                text: center.vpnState?.partial ? center.tr("vpnReadFailed") : center.vpnDetail
+                            }
+                            Repeater {
+                                model: popup.page === "vpn" ? center.vpnProfiles : []
+                                delegate: DetailRow {
+                                    id: vpnRow
+                                    required property var modelData
+                                    readonly property bool disconnected: modelData.status === "Disconnected"
+                                    text: modelData.name
+                                    detail: (selected ? ColorSchemes.translate("common.connected")
+                                        : disconnected ? center.tr("vpnDisconnected")
+                                        : center.tr("checking")) + (modelData.shared ? " · " + center.tr("vpnAllUsers") : "")
+                                    glyph: "\ue0da"
+                                    selected: modelData.status === "Connected"
+                                    enabled: !quickTiles.running && (selected || disconnected)
+                                    actionLabel: ColorSchemes.translate(selected ? "bluetooth.disconnect" : "bluetooth.connect")
+                                    Accessible.name: `${actionLabel}: ${text}, ${detail}`
+                                    onClicked: quickTiles.act("Vpn", selected ? "Disconnect" : "Connect", modelData.id)
+                                    onActiveFocusChanged: { if (activeFocus) popup.revealControl(vpnRow) }
+                                }
+                            }
+                            PageNote {
+                                visible: connectionPage.showFeedback
+                                text: center.tileFeedback(quickTiles.feedback)
+                                color: quickTiles.feedback?.error ? center.settings.errorColor : center.settings.popupSecondaryTextColor
+                                Accessible.role: Accessible.StaticText
+                                Accessible.name: text
+                            }
+                            DetailRow {
+                                text: ColorSchemes.translate("common.windowsSettings")
+                                glyph: "\ue89e"
+                                enabled: quickTiles.actingOn === ""
+                                onClicked: center.openWindowsPage(connectionPage.hotspotPage ? "network-mobilehotspot" : "network-vpn")
+                            }
+                            PageNote {
+                                visible: popup.nativeLaunchFailed
+                                text: center.tr("windowsLaunchFailed")
+                                color: center.settings.errorColor
+                            }
                         }
                     }
 
@@ -2513,57 +2522,58 @@ Item {
                         }
                     }
 
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        visible: popup.page === "energy"
-                        spacing: 6
+                    DetailPage {
+                        active: popup.page === "energy"
+                        sourceComponent: ColumnLayout {
+                            spacing: 6
 
-                        DetailRow {
-                            visible: center.hasBattery
-                            text: center.tr("batterySaver")
-                            glyph: "\uefde"
-                            detail: center.hasBattery ? ColorSchemes.translate("format.dotSeparated")
-                                .arg(center.batterySaverDetail).arg(center.tr("batteryLevel").arg(center.battery.data.percent)) : ""
-                            selected: quickTiles.state?.batterySaver === "On"
-                            externalAction: true
-                            onClicked: center.openWindowsPage("batterysaver")
-                        }
-                        PageNote {
-                            visible: popup.nativeLaunchFailed
-                            text: center.tr("windowsLaunchFailed")
-                            color: center.settings.errorColor
-                        }
-                        PowerChoice {
-                            heading: center.tr("powerPlan")
-                            options: PowerPlans.plans
-                            selectedId: center.activePlanId
-                            placeholder: center.planPlaceholder
-                            onSelected: id => PowerPlans.selectPlan(id)
-                        }
-                        PowerChoice {
-                            heading: center.tr(center.hasBattery ? "powerModePluggedIn" : "powerMode")
-                            options: center.modesReady ? center.localizedModes : []
-                            selectedId: PowerModes.acModeId
-                            placeholder: center.tr(center.powerBusy ? "loading" : "unavailableForThisPlan")
-                            onSelected: id => PowerModes.setMode(id, "ac")
-                        }
-                        PowerChoice {
-                            visible: center.hasBattery && center.modesReady
-                            heading: center.tr("powerModeOnBattery")
-                            options: center.localizedModes
-                            selectedId: PowerModes.dcModeId
-                            onSelected: id => PowerModes.setMode(id, "dc")
-                        }
-                        LoadingLine {
-                            Layout.fillWidth: true
-                            visible: running
-                            running: center.powerBusy
-                            color: center.settings.accentColor
-                        }
-                        PageNote {
-                            readonly property string error: PowerPlans.error || PowerModes.error
-                            text: error || center.tr("availablePowerModesDependOnThe")
-                            color: error ? center.settings.errorColor : center.settings.popupSecondaryTextColor
+                            DetailRow {
+                                visible: center.hasBattery
+                                text: center.tr("batterySaver")
+                                glyph: "\uefde"
+                                detail: center.hasBattery ? ColorSchemes.translate("format.dotSeparated")
+                                    .arg(center.batterySaverDetail).arg(center.tr("batteryLevel").arg(center.battery.data.percent)) : ""
+                                selected: quickTiles.state?.batterySaver === "On"
+                                externalAction: true
+                                onClicked: center.openWindowsPage("batterysaver")
+                            }
+                            PageNote {
+                                visible: popup.nativeLaunchFailed
+                                text: center.tr("windowsLaunchFailed")
+                                color: center.settings.errorColor
+                            }
+                            PowerChoice {
+                                heading: center.tr("powerPlan")
+                                options: PowerPlans.plans
+                                selectedId: center.activePlanId
+                                placeholder: center.planPlaceholder
+                                onSelected: id => PowerPlans.selectPlan(id)
+                            }
+                            PowerChoice {
+                                heading: center.tr(center.hasBattery ? "powerModePluggedIn" : "powerMode")
+                                options: center.modesReady ? center.localizedModes : []
+                                selectedId: PowerModes.acModeId
+                                placeholder: center.tr(center.powerBusy ? "loading" : "unavailableForThisPlan")
+                                onSelected: id => PowerModes.setMode(id, "ac")
+                            }
+                            PowerChoice {
+                                visible: center.hasBattery && center.modesReady
+                                heading: center.tr("powerModeOnBattery")
+                                options: center.localizedModes
+                                selectedId: PowerModes.dcModeId
+                                onSelected: id => PowerModes.setMode(id, "dc")
+                            }
+                            LoadingLine {
+                                Layout.fillWidth: true
+                                visible: running
+                                running: center.powerBusy
+                                color: center.settings.accentColor
+                            }
+                            PageNote {
+                                readonly property string error: PowerPlans.error || PowerModes.error
+                                text: error || center.tr("availablePowerModesDependOnThe")
+                                color: error ? center.settings.errorColor : center.settings.popupSecondaryTextColor
+                            }
                         }
                     }
 
@@ -2608,103 +2618,105 @@ Item {
                 }
             }
 
-            PanelMenu {
+            // Only one selector can be open. Release its model with the panel content.
+            Loader {
+                id: menuHost
+                active: contentLoader.active
+                onActiveChanged: if (!active) sourceComponent = null
+            }
+
+            Component {
                 id: choiceMenu
-                property PowerChoice owner: null
-                Instantiator {
-                    model: choiceMenu.owner?.options ?? []
-                    delegate: MenuOption {
-                        required property var modelData
-                        text: modelData.name
-                        current: modelData.id === choiceMenu.owner?.selectedId
-                        onTriggered: choiceMenu.owner?.selected(modelData.id)
+                PanelMenu {
+                    id: selectorMenu
+                    property PowerChoice owner: null
+                    Instantiator {
+                        model: selectorMenu.owner?.options ?? []
+                        delegate: MenuOption {
+                            required property var modelData
+                            text: modelData.name
+                            current: modelData.id === selectorMenu.owner?.selectedId
+                            onTriggered: selectorMenu.owner?.selected(modelData.id)
+                        }
+                        onObjectAdded: (index, object) => selectorMenu.insertItem(index, object)
+                        onObjectRemoved: (index, object) => selectorMenu.removeItem(object)
                     }
-                    onObjectAdded: (index, object) => choiceMenu.insertItem(index, object)
-                    onObjectRemoved: (index, object) => choiceMenu.removeItem(object)
                 }
             }
 
-            PanelMenu {
+            Component {
                 id: screenMenu
-                Instantiator {
-                    model: popup.visible ? center.brightnessTargets : []
-                    delegate: MenuOption {
-                        required property var modelData
-                        text: modelData?.name ?? ""
-                        current: modelData === center.brightnessTarget
-                        onTriggered: center.brightnessMonitor = modelData.monitor
+                PanelMenu {
+                    id: selectorMenu
+                    Instantiator {
+                        model: popup.visible ? center.brightnessTargets : []
+                        delegate: MenuOption {
+                            required property var modelData
+                            text: modelData?.name ?? ""
+                            current: modelData === center.brightnessTarget
+                            onTriggered: center.brightnessMonitor = modelData.monitor
+                        }
+                        onObjectAdded: (index, object) => selectorMenu.insertItem(index, object)
+                        onObjectRemoved: (index, object) => selectorMenu.removeItem(object)
                     }
-                    onObjectAdded: (index, object) => screenMenu.insertItem(index, object)
-                    onObjectRemoved: (index, object) => screenMenu.removeItem(object)
                 }
             }
 
-            PanelMenu {
+            component AudioMenu: PanelMenu {
+                id: selectorMenu
+                required property var service
+                required property AudioWheelLevel wheel
+                Instantiator {
+                    model: popup.visible ? selectorMenu.service?.devices ?? [] : []
+                    delegate: MenuOption {
+                        required property var modelData
+                        text: modelData.name
+                        current: modelData.current
+                        onTriggered: {
+                            if (!modelData.current) {
+                                selectorMenu.wheel.reset()
+                                selectorMenu.service?.setDevice(modelData.id)
+                            }
+                        }
+                    }
+                    onObjectAdded: (index, object) => selectorMenu.insertItem(index, object)
+                    onObjectRemoved: (index, object) => selectorMenu.removeItem(object)
+                }
+                MenuOption {
+                    text: ColorSchemes.translate("common.soundSettings")
+                    trailingGlyph: "\ue89e"
+                    onTriggered: center.openUrl("ms-settings:sound")
+                }
+            }
+
+            Component {
                 id: speakerMenu
-                Instantiator {
-                    model: popup.visible ? center.speakers?.devices ?? [] : []
-                    delegate: MenuOption {
-                        required property var modelData
-                        text: modelData.name
-                        current: modelData.current
-                        onTriggered: {
-                            if (!modelData.current) {
-                                speakerWheel.reset()
-                                center.speakers?.setDevice(modelData.id)
-                            }
-                        }
-                    }
-                    onObjectAdded: (index, object) => speakerMenu.insertItem(index, object)
-                    onObjectRemoved: (index, object) => speakerMenu.removeItem(object)
-                }
-                MenuOption {
-                    text: ColorSchemes.translate("common.soundSettings")
-                    trailingGlyph: "\ue89e"
-                    onTriggered: center.openUrl("ms-settings:sound")
-                }
+                AudioMenu { service: center.speakers; wheel: speakerWheel }
             }
 
-            PanelMenu {
+            Component {
                 id: microphoneMenu
-                Instantiator {
-                    model: popup.visible ? center.microphone?.devices ?? [] : []
-                    delegate: MenuOption {
-                        required property var modelData
-                        text: modelData.name
-                        current: modelData.current
-                        onTriggered: {
-                            if (!modelData.current) {
-                                micWheel.reset()
-                                center.microphone?.setDevice(modelData.id)
-                            }
-                        }
-                    }
-                    onObjectAdded: (index, object) => microphoneMenu.insertItem(index, object)
-                    onObjectRemoved: (index, object) => microphoneMenu.removeItem(object)
-                }
-                MenuOption {
-                    text: ColorSchemes.translate("common.soundSettings")
-                    trailingGlyph: "\ue89e"
-                    onTriggered: center.openUrl("ms-settings:sound")
-                }
+                AudioMenu { service: center.microphone; wheel: micWheel }
             }
 
-            PanelMenu {
+            Component {
                 id: settingsMenu
-                separators: 1
-                width: Math.min(222, surface.width - 16)
+                PanelMenu {
+                    separators: 1
+                    width: Math.min(222, surface.width - 16)
 
-                MenuOption { text: ColorSchemes.translate("controlCenter.windowsUpdate"); onTriggered: center.openUrl("ms-settings:windowsupdate") }
-                MenuOption { text: ColorSchemes.translate("controlCenter.networkInternet"); onTriggered: center.openUrl("ms-settings:network-status") }
-                MenuOption { text: ColorSchemes.translate("controlCenter.bluetoothDevices"); onTriggered: center.openUrl("ms-settings:bluetooth") }
-                MenuOption { text: ColorSchemes.translate("controlCenter.sound"); onTriggered: center.openUrl("ms-settings:sound") }
-                MenuOption { text: ColorSchemes.translate("common.notifications"); onTriggered: center.openUrl("ms-settings:notifications") }
-                MenuOption { text: ColorSchemes.translate("controlCenter.powerBattery"); onTriggered: center.openUrl("ms-settings:powersleep") }
-                MenuOption { text: ColorSchemes.translate("controlCenter.apps"); onTriggered: center.openUrl("ms-settings:appsfeatures") }
-                MenuOption { text: ColorSchemes.translate("controlCenter.accounts"); onTriggered: center.openUrl("ms-settings:yourinfo") }
-                MenuOption { text: ColorSchemes.translate("controlCenter.privacySecurity"); onTriggered: center.openUrl("ms-settings:privacy") }
-                MenuSeparator { implicitHeight: 8 }
-                MenuOption { text: ColorSchemes.translate("controlCenter.allSettings"); onTriggered: center.openUrl("ms-settings:") }
+                    MenuOption { text: ColorSchemes.translate("controlCenter.windowsUpdate"); onTriggered: center.openUrl("ms-settings:windowsupdate") }
+                    MenuOption { text: ColorSchemes.translate("controlCenter.networkInternet"); onTriggered: center.openUrl("ms-settings:network-status") }
+                    MenuOption { text: ColorSchemes.translate("controlCenter.bluetoothDevices"); onTriggered: center.openUrl("ms-settings:bluetooth") }
+                    MenuOption { text: ColorSchemes.translate("controlCenter.sound"); onTriggered: center.openUrl("ms-settings:sound") }
+                    MenuOption { text: ColorSchemes.translate("common.notifications"); onTriggered: center.openUrl("ms-settings:notifications") }
+                    MenuOption { text: ColorSchemes.translate("controlCenter.powerBattery"); onTriggered: center.openUrl("ms-settings:powersleep") }
+                    MenuOption { text: ColorSchemes.translate("controlCenter.apps"); onTriggered: center.openUrl("ms-settings:appsfeatures") }
+                    MenuOption { text: ColorSchemes.translate("controlCenter.accounts"); onTriggered: center.openUrl("ms-settings:yourinfo") }
+                    MenuOption { text: ColorSchemes.translate("controlCenter.privacySecurity"); onTriggered: center.openUrl("ms-settings:privacy") }
+                    MenuSeparator { implicitHeight: 8 }
+                    MenuOption { text: ColorSchemes.translate("controlCenter.allSettings"); onTriggered: center.openUrl("ms-settings:") }
+                }
             }
         }
     }

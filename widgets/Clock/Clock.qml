@@ -735,7 +735,7 @@ Label {
         onHeightChanged: { if (visible) clock.placePopup() }
         onWidthChanged: { if (visible) clock.placePopup() }
 
-        Rectangle {
+        PanelSurface {
             id: surface
             HoverHandler { id: panelHover }
             anchors.fill: parent
@@ -744,9 +744,8 @@ Label {
             border.color: clock.theme.popup.border
             color: ColorSchemes.popupSurface(clock.settings.popupColor)
             clip: true
-            opacity: calendar.reveal
-            scale: 0.85 + calendar.reveal * 0.15
-            transformOrigin: clock.edge === "bottom" ? Item.Bottom : Item.Top
+            progress: calendar.reveal
+            barEdge: clock.edge
 
             Menu {
                 id: reminderMenu

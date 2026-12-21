@@ -993,7 +993,9 @@ Item {
             }
         }
 
-        Rectangle {
+        PanelSurface {
+            progress: popup.reveal
+            barEdge: hardware.bar.edge
             anchors.fill: parent
             radius: (hardware.theme as Themes.FelidbarTheme)?.popupCornerRadius ?? 26
             color: ColorSchemes.popupSurface(Qt.alpha(hardware.theme.popup.background, 1))
@@ -1002,7 +1004,6 @@ Item {
 
             ColumnLayout {
                 id: popupLayout
-                opacity: popup.reveal
                 anchors.fill: parent
                 anchors.margins: 12
                 spacing: 9

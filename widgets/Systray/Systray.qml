@@ -710,7 +710,7 @@ Item {
                 reveal = 0
         }
 
-        Rectangle {
+        PanelSurface {
             id: surface
             HoverHandler { id: panelHover }
 
@@ -719,9 +719,8 @@ Item {
             border.width: (systray.theme as Themes.FelidbarTheme)?.popupOutline ? 1 : 0
             border.color: systray.theme.popup.border
             color: ColorSchemes.popupSurface(systray.settings.popupColor)
-            opacity: popup.reveal
-            scale: 0.85 + popup.reveal * 0.15
-            transformOrigin: systray.edge === "bottom" ? Item.Bottom : Item.Top
+            progress: popup.reveal
+            barEdge: systray.edge
 
             ColumnLayout {
                 x: 12

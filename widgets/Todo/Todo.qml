@@ -797,7 +797,7 @@ Item {
             root.closeTaskMenus()
         }
 
-        Rectangle {
+        PanelSurface {
             id: surface
             HoverHandler { id: panelHover }
             Item {
@@ -823,9 +823,8 @@ Item {
             border.width: (root.theme as Themes.FelidbarTheme)?.popupOutline ? 1 : 0
             border.color: root.theme.popup.border
             color: ColorSchemes.popupSurface(root.settings.popupColor)
-            opacity: popup.reveal
-            scale: 0.95 + popup.reveal * 0.05
-            transformOrigin: root.edge === "bottom" ? Item.Bottom : Item.Top
+            progress: popup.reveal
+            barEdge: root.edge
 
             PanelContentLoader {
                 id: contentLoader

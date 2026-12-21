@@ -18,7 +18,7 @@ Item {
         pending = request
         deadline.restart()
         request.onreadystatechange = () => {
-            if (request.readyState !== XMLHttpRequest.DONE || reader.pending !== request)
+            if (request.readyState !== XMLHttpRequest.DONE || reader?.pending !== request)
                 return
             reader.pending = null
             deadline.stop()
@@ -45,6 +45,7 @@ Item {
     }
 
     onActiveChanged: { if (!active) cancel() }
+    Component.onDestruction: cancel()
 
     Timer {
         interval: reader.interval
