@@ -132,7 +132,7 @@ Item {
 
     function placePopup() {
         if (!popup.manuallyPositioned)
-            popup.place(notifications, edge, settings.popupGap, "center")
+            popup.placeOnMonitor(notifications, edge, settings.popupGap, "center")
     }
 
     function togglePopup() {
@@ -460,7 +460,7 @@ Item {
             ? ColorSchemes.translate("notifications.couldNotSaveThePreference") : ""
         readonly property int itemCount: notifications.visibleItems.length
         readonly property real maxListHeight: Math.max(64, Math.min(notifications.settings.popupHeight,
-            notifications.Screen.desktopAvailableHeight - 40) - header.implicitHeight - nativeCenter.implicitHeight - 40)
+            popup.monitorHeight - 40) - header.implicitHeight - nativeCenter.implicitHeight - 40)
 
         function showActions(entry: var, trigger: Item) {
             if (actions.visible) {

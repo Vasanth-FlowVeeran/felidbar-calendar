@@ -139,7 +139,7 @@ Item {
 
     function placePopup() {
         if (!popup.manuallyPositioned)
-            popup.place(media, edge, settings.popupGap, "center")
+            popup.placeOnMonitor(media, edge, settings.popupGap, "center")
     }
 
     onXChanged: if (popup.visible) Qt.callLater(placePopup)
@@ -489,7 +489,7 @@ Item {
         property int sentVolume: -1
         readonly property string volumeTarget: media.app ? `${media.app.key}:${media.app.pid}` : ""
         readonly property real appVolume: requestedVolume >= 0 ? requestedVolume : media.app?.volume ?? 0
-        readonly property int availableHeight: Math.max(0, media.Screen.desktopAvailableHeight - media.height - 16)
+        readonly property int availableHeight: Math.max(0, popup.monitorHeight - media.height - 16)
 
         function adjustVolume(wheel: var) {
             const pixels = wheel.pixelDelta.y || wheel.pixelDelta.x

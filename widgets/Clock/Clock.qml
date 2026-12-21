@@ -172,7 +172,7 @@ Label {
         // Center along the bar while keeping the clock as the click anchor.
         calendar.horizontalOffset = bar.vertical ? 0 : center.x - start.x - width / 2
         calendar.verticalOffset = bar.vertical ? center.y - start.y - height / 2 : 0
-        calendar.place(clock, edge, settings.popupGap, "center")
+        calendar.placeOnMonitor(clock, edge, settings.popupGap, "center")
     }
 
     color: clockHover.color
@@ -715,7 +715,7 @@ Label {
         objectName: "calendar"
         title: ColorSchemes.translate("calendar.calendar")
         width: Math.min(360, clock.Screen.width - 16)
-        height: Math.min(view?.contentHeight ?? 0, clock.Screen.desktopAvailableHeight - 24
+        height: Math.min(view?.contentHeight ?? 0, calendar.monitorHeight - 24
             - (clock.edge === "top" || clock.edge === "bottom" ? clock.bar.height : 0))
         anchor: clock
         font: clock.settings.popupFont

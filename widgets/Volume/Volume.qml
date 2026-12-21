@@ -100,7 +100,7 @@ Item {
 
     function placePopup() {
         if (!popup.manuallyPositioned)
-            popup.place(volume, edge, settings.popupGap, "center")
+            popup.placeOnMonitor(volume, edge, settings.popupGap, "center")
     }
 
     function togglePopup() {
@@ -438,7 +438,8 @@ Item {
 
         title: ColorSchemes.translate("common.volume")
         width: Math.min(volume.settings.popupWidth, volume.Screen.width - 16)
-        height: Math.min((view?.contentHeight ?? 0) + 28, volume.Screen.desktopAvailableHeight - 44)
+        height: Math.min((view?.contentHeight ?? 0) + 28, Math.max(1, popup.monitorHeight
+            - (volume.bar.vertical ? 16 : volume.bar.height + volume.settings.popupGap + 8)))
         anchor: volume
         font: volume.settings.popupFont
         theme: volume.theme
@@ -710,7 +711,7 @@ Item {
 
                         Layout.fillWidth: true
                         Layout.preferredHeight: {
-                            const budget = Math.min(208, Math.floor(volume.Screen.desktopAvailableHeight * 0.25))
+                            const budget = Math.min(208, Math.floor(popup.monitorHeight * 0.25))
                             if (contentHeight <= budget || audio.apps.length === 0)
                                 return contentHeight
 

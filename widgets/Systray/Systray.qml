@@ -122,7 +122,7 @@ Item {
         if (popup.manuallyPositioned)
             return
         const alignment = settings.popupAlignment
-        popup.place(systray, edge, settings.popupGap, bar.vertical || alignment === "center"
+        popup.placeOnMonitor(systray, edge, settings.popupGap, bar.vertical || alignment === "center"
             ? "center" : alignment === "left" ? "left" : "right")
     }
 
@@ -686,7 +686,7 @@ Item {
         readonly property int rowCount: Math.ceil(iconCount / columns)
         readonly property int chromeHeight: systray.showBlocks ? 106 : 94
         readonly property int shownRows: Math.max(1, Math.min(systray.showBlocks ? systray.settings.blockRows : systray.settings.maxVisibleRows,
-            Math.floor((systray.Screen.desktopAvailableHeight - (systray.vertical ? 0 : systray.height)
+            Math.floor((popup.monitorHeight - (systray.vertical ? 0 : systray.height)
                 - systray.settings.popupGap - 16 - chromeHeight) / rowPitch)))
         readonly property int listHeight: shownRows * rowPitch
         readonly property bool scrollable: rowCount > shownRows

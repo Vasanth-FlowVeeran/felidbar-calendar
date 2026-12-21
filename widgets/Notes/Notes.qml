@@ -670,7 +670,7 @@ Item {
 
         title: ColorSchemes.translate("notes.title")
         width: panelStyle.fitWidth(root.Screen.width, root.settings.popupWidth)
-        height: panelStyle.fitHeight(root.Screen.desktopAvailableHeight, root.edge, root.bar.height, root.settings.popupGap)
+        height: panelStyle.fitHeight(popup.monitorHeight, root.edge, root.bar.height, root.settings.popupGap)
         anchor: root
         font: root.settings.popupFont
         theme: root.theme

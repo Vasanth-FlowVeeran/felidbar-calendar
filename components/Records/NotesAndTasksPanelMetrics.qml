@@ -20,14 +20,14 @@ QtObject {
         if (popup.pinned || popup.manuallyPositioned)
             return
         const settings = widget.settings
-        popup.place(widget, widget.edge, settings.popupGap, "center")
+        popup.placeOnMonitor(widget, widget.edge, settings.popupGap, "center")
         const screen = widget.Screen
         if (settings.popupRight >= 0)
             popup.x = Math.round(Math.max(screen.virtualX + screenInset,
                 screen.virtualX + screen.width - popup.width - Math.max(settings.popupRight, screenInset)))
         if (settings.popupTop >= 0)
             popup.y = Math.round(Math.max(screen.virtualY + screenInset,
-                screen.virtualY + Math.min(settings.popupTop, screen.desktopAvailableHeight - popup.height - screenInset)))
+                screen.virtualY + Math.min(settings.popupTop, popup.monitorHeight - popup.height - screenInset)))
     }
 
     function toggle(popup, widget) {

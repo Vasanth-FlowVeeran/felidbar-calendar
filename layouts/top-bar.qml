@@ -30,8 +30,13 @@ TopBarServices {
     readonly property bool rightGap: barScreenX + width < screenX + Screen.width
     readonly property bool bottomGap: barScreenY + height < screenY + Screen.height
     readonly property bool leftGap: barScreenX > screenX
-    readonly property bool insetGroups: ColorSchemes.options.autoBarGroupInset
-        && (vertical ? topGap && bottomGap : leftGap && rightGap)
+    // Padding affects implicit size while YASB fits the bar to its monitor.
+    property bool insetGroups: false
+    Binding on insetGroups {
+        delayed: true
+        value: ColorSchemes.options.autoBarGroupInset && (classicBar.vertical
+            ? classicBar.topGap && classicBar.bottomGap : classicBar.leftGap && classicBar.rightGap)
+    }
 
     contextMenu: Component {
         TopBarMenu {}

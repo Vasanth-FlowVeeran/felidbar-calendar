@@ -2309,10 +2309,16 @@ Item {
                         }
                     }
 
-                    Loader {
+                    PanelContentLoader {
                         Layout.fillWidth: true
-                        active: popup.visible && popup.page === "customize"
-                        visible: active
+                        panelVisible: popup.visible && popup.page === "customize"
+                        visible: panelVisible
+                        onPanelVisibleChanged: {
+                            if (panelVisible)
+                                active = true
+                            else if (item)
+                                item.tileLimitRejected = false
+                        }
                         sourceComponent: CardEditor {
                             settings: center.settings
                             cards: center.cards

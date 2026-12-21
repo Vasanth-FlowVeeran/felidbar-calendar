@@ -1072,9 +1072,10 @@ Item {
                         width: Math.max(0, viewport.width - 7)
                         spacing: 7
 
-                        Loader {
-                            active: popup.visible && popup.isOverview
-                            visible: active
+                        PanelContentLoader {
+                            panelVisible: popup.visible && popup.isOverview
+                            visible: panelVisible
+                            onPanelVisibleChanged: if (panelVisible) active = true
                             Layout.fillWidth: true
                             sourceComponent: Overview {}
                         }
@@ -1188,7 +1189,7 @@ Item {
                                     }
                                     LoadingLine {
                                         Layout.fillWidth: true
-                                        running: HardwareInventory.readingDisks
+                                        running: popup.visible && popup.isOverview && HardwareInventory.readingDisks
                                         trackColor: hardware.driveSettings.popupDividerColor
                                     }
 

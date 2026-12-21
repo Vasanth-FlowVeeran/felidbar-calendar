@@ -301,7 +301,7 @@ Item {
         // Only centered popups use the center of the bar instead of the widget.
         popup.horizontalOffset = bar.vertical || alignToWidget ? 0 : center.x - start.x - width / 2
         popup.verticalOffset = bar.vertical ? center.y - start.y - height / 2 : 0
-        popup.place(weather, edge, settings.popupGap, alignment)
+        popup.placeOnMonitor(weather, edge, settings.popupGap, alignment)
     }
 
     function togglePopup() {
@@ -871,7 +871,7 @@ Item {
         title: ColorSchemes.translate("weather.title")
         width: Math.min(weather.settings.popupWidth, weather.Screen.width - 16)
         // Never taller than the screen; the days scroll instead
-        height: Math.min(popupContent.implicitHeight, weather.Screen.desktopAvailableHeight - 52)
+        height: Math.min(popupContent.implicitHeight, popup.monitorHeight - 52)
         anchor: weather
         font: weather.settings.popupFont
         theme: weather.theme

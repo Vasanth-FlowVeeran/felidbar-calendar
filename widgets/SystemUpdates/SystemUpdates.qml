@@ -37,7 +37,7 @@ Item {
 
     function place(): void {
         if (!panel.manuallyPositioned)
-            panel.place(root, bar.edge, theme.popup.gap, "center")
+            panel.placeOnMonitor(root, bar.edge, theme.popup.gap, "center")
     }
 
     function toggle(): void {
