@@ -15,6 +15,7 @@ Menu {
 
     // Windows can reopen a reused menu behind its parent popup.
     popupType: Popup.Window
+    readonly property PopupGraphics graphics: PopupGraphics { popup: menu }
     onAboutToShow: contentItem.Window.window?.raise()
     enter: Transition {
         NumberAnimation {

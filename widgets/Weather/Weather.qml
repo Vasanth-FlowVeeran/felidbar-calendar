@@ -785,7 +785,7 @@ Item {
         }
     }
 
-    WindowToolTip {
+    BarInfoToolTip {
         id: weatherTip
 
         property double openedAt: Date.now()
@@ -793,43 +793,21 @@ Item {
         readonly property bool cached: ready && (forecast.error !== ""
             || openedAt - forecast.updated?.getTime() > 2 * forecast.updateInterval)
         readonly property bool showStatus: forecast.hasLocation && (!ready || cached)
-        readonly property real cornerRadius: (weather.theme as Themes.FelidbarTheme)?.popupCornerRadius
+        cornerRadius: (weather.theme as Themes.FelidbarTheme)?.popupCornerRadius
             ?? weather.settings.popupRadius
-        readonly property int gap: 6
 
         objectName: "weatherPreview"
-        parent: weather.bar
-        visible: ColorSchemes.options.barTooltips && weather.settings.tooltip && area.containsMouse && !area.pressed && !popup.visible
-        delay: 400
-        padding: 10
-        topInset: 0
-        bottomInset: 0
-        leftInset: 0
-        rightInset: 0
+        bar: weather.bar
+        anchorItem: weather.bar
+        hoverRequested: weather.settings.tooltip && area.containsMouse && !area.pressed && !popup.visible
+        horizontalPadding: 10
+        verticalPadding: 10
+        surfaceColor: weather.settings.popupColor
         width: Math.min(264, weather.Screen.width - 16)
         font: weather.settings.popupFont
         text: !forecast.hasLocation ? ColorSchemes.translate("weather.chooseAForecastLocation")
             : weather.values.location || forecast.location.name
         onAboutToShow: openedAt = Date.now()
-
-        x: weather.edge === "left" ? weather.bar.width + gap
-            : weather.edge === "right" ? -width - gap : Math.round((weather.bar.width - width) / 2)
-        y: weather.edge === "bottom" ? -height - gap
-            : weather.bar.vertical ? Math.round((weather.bar.height - height) / 2) : weather.bar.height + gap
-
-        enter: Transition {
-            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 140; easing.type: Easing.OutCubic }
-        }
-        exit: Transition {
-            NumberAnimation { property: "opacity"; to: 0; duration: 90; easing.type: Easing.InCubic }
-        }
-
-        background: Rectangle {
-            radius: Math.min(width / 2, height / 2, weatherTip.cornerRadius)
-            color: ColorSchemes.popupSurface(weather.settings.popupColor)
-            border.width: (weather.theme as Themes.FelidbarTheme)?.popupOutline ? 1 : 0
-            border.color: ColorSchemes.popupSurface(weather.theme.popup.border)
-        }
 
         contentItem: ColumnLayout {
             spacing: 6

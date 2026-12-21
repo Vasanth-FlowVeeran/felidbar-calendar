@@ -37,8 +37,17 @@ PopupWatchingBar {
     Component {
         id: powerComponent
         PowerPanel {
+            id: panel
             theme: services.theme
             uptimeText: services.powerUptimeText
+            Timer {
+                interval: 10000
+                running: !panel.opened
+                onTriggered: {
+                    services.powerPanel = null
+                    panel.destroy()
+                }
+            }
         }
     }
 

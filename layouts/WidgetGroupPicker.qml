@@ -4,12 +4,14 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Yasb.Themes
+import "../components" as Shared
 
 ComboBox {
     id: picker
 
     required property Theme theme
     required property real panelHeight
+    readonly property int optionHeight: 30
 
     component Glyph: Text {
         font.family: picker.theme.popup.iconFont.family
@@ -52,7 +54,7 @@ ComboBox {
         required property int index
         readonly property bool selected: index === picker.currentIndex
         width: ListView.view.width
-        implicitHeight: groupPopup.optionHeight
+        implicitHeight: picker.optionHeight
         leftPadding: 8
         rightPadding: 7
         topPadding: 0
@@ -89,11 +91,25 @@ ComboBox {
         }
     }
 
-    popup: Popup {
+    // A popup window per visited row can exhaust Qt's precise timers while Settings stays open.
+    popup: popupFactory.createObject(picker)
+    Component {
+        id: popupFactory
+        GroupPopup {}
+    }
+    component GroupPopup: Popup {
         id: groupPopup
 
-        readonly property int optionHeight: 30
+        parent: picker
+        function discardWindow() {
+            if (visible || picker.popup !== groupPopup)
+                return
+            picker.popup = popupFactory.createObject(picker)
+            groupPopup.destroy()
+        }
+        onClosed: Qt.callLater(discardWindow)
         popupType: Popup.Window
+        readonly property Shared.PopupGraphics graphics: Shared.PopupGraphics { popup: groupPopup }
         width: 144
         x: picker.width - width
         leftPadding: 4
@@ -115,9 +131,9 @@ ComboBox {
         }
 
         contentItem: ListView {
-            implicitHeight: picker.count * groupPopup.optionHeight + Math.max(0, picker.count - 1) * spacing
+            implicitHeight: picker.count * picker.optionHeight + Math.max(0, picker.count - 1) * spacing
             spacing: 2
-            model: picker.delegateModel
+            model: groupPopup.visible ? picker.delegateModel : null
             currentIndex: picker.highlightedIndex
             interactive: false
             clip: true

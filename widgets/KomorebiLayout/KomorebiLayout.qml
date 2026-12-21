@@ -207,14 +207,16 @@ Item {
     }
 
     function openMenu() {
-        if (whkdPopup.visible)
+        if (whkdPopup?.visible)
             return
         viewPreference.refresh()
         layoutMenu.open()
     }
 
     function openWhkdPopup() {
-        if (whkdPopup.visible)
+        if (!whkdPopup)
+            whkdPopup = shortcutsComponent.createObject(root) as WhkdHotkeysPopup
+        if (!whkdPopup || whkdPopup.visible)
             return
         const origin = mapToGlobal(0, 0)
         const gap = theme.popup.gap
@@ -229,7 +231,7 @@ Item {
         whkdPopup.open()
     }
 
-    Component.onDestruction: whkdPopup.hide()
+    Component.onDestruction: whkdPopup?.hide()
 
     function setListMode(useList: bool) {
         if (listMode === useList)
@@ -532,7 +534,7 @@ Item {
     BarInfoToolTip {
         bar: root.bar
         anchorItem: layoutGlyph
-        hoverRequested: layoutArea.containsMouse && !layoutArea.pressed && !layoutMenu.visible && !whkdPopup.visible
+        hoverRequested: layoutArea.containsMouse && !layoutArea.pressed && !layoutMenu.visible && !root.whkdPopup?.visible
         tonalDetail: true
         text: ColorSchemes.translate("komorebi.activeLayout")
         detail: root.statusLabel
@@ -554,6 +556,7 @@ Item {
         }))
         parent: root
         popupType: Popup.Window
+        readonly property PopupGraphics graphics: PopupGraphics { popup: layoutMenu }
         width: root.settings.menuWidth
         height: Math.min(menuContent.implicitHeight + 2 * padding,
             root.Screen.desktopAvailableHeight - (root.bar.vertical ? 0 : root.bar.height) - 16)
@@ -804,22 +807,34 @@ Item {
         }
     }
 
-    WhkdHotkeysPopup {
-        id: whkdPopup
-        property bool returnToLayout: false
-        anchor: root
-        theme: root.theme
-        width: Math.min(448, Math.max(260, root.Screen.width - 16))
-        height: Math.min(492, Math.max(245, root.Screen.desktopAvailableHeight * 0.7))
-        onBackRequested: {
-            returnToLayout = true
-            close()
-        }
-        onVisibleChanged: {
-            if (!visible && returnToLayout)
-                Qt.callLater(root.openMenu)
-            if (!visible)
-                returnToLayout = false
+    property WhkdHotkeysPopup whkdPopup: null
+    Component {
+        id: shortcutsComponent
+        WhkdHotkeysPopup {
+            id: shortcutsPanel
+            property bool returnToLayout: false
+            anchor: root
+            theme: root.theme
+            width: Math.min(448, Math.max(260, root.Screen.width - 16))
+            height: Math.min(492, Math.max(245, root.Screen.desktopAvailableHeight * 0.7))
+            onBackRequested: {
+                returnToLayout = true
+                close()
+            }
+            onVisibleChanged: {
+                if (!visible && returnToLayout) {
+                    returnToLayout = false
+                    Qt.callLater(root.openMenu)
+                }
+            }
+            readonly property Timer unload: Timer {
+                interval: 10000
+                running: !shortcutsPanel.visible && !shortcutsPanel.busy
+                onTriggered: {
+                    root.whkdPopup = null
+                    shortcutsPanel.destroy()
+                }
+            }
         }
     }
 }

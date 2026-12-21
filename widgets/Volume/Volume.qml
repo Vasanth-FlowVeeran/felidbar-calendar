@@ -326,10 +326,26 @@ Item {
         }
 
         HoverHandler { enabled: control.enabled; cursorShape: Qt.PointingHandCursor }
-        WindowToolTip {
-            visible: control.hovered && text !== "" && !control.down
-            delay: 500
+        VolumeHint {
+            anchorItem: control
+            requested: control.hovered && text !== "" && !control.down && popup.visible
             text: control.hint || (control.wrapLabel && buttonLabel?.truncated ? control.text : "")
+        }
+    }
+
+    component VolumeHint: BarInfoToolTip {
+        id: hint
+        bar: volume.bar
+        insidePopup: true
+        delay: 500
+        width: Math.min(message.implicitWidth + 2 * horizontalPadding, maximumWidth, volume.Screen.width - 16)
+        contentItem: Label {
+            id: message
+            text: hint.text
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: volume.theme.colors.text
+            font: volume.settings.popupFont
         }
     }
 
@@ -621,9 +637,9 @@ Item {
                             font: volume.settings.popupFont
 
                             HoverHandler { id: singleOutputHover }
-                            WindowToolTip {
-                                visible: singleOutputHover.hovered && singleOutput.truncated
-                                delay: 500
+                            VolumeHint {
+                                anchorItem: singleOutput
+                                requested: singleOutputHover.hovered && singleOutput.truncated && popup.visible
                                 text: singleOutput.text
                             }
                         }
@@ -800,9 +816,9 @@ Item {
                                                     font: volume.settings.popupFont
 
                                                     HoverHandler { id: appNameHover }
-                                                    WindowToolTip {
-                                                        visible: appNameHover.hovered && appName.truncated
-                                                        delay: 500
+                                                    VolumeHint {
+                                                        anchorItem: appName
+                                                        requested: appNameHover.hovered && appName.truncated && popup.visible
                                                         text: appName.text
                                                     }
                                                 }

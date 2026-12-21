@@ -25,6 +25,7 @@ MovableBackdropPopup {
     property string status: ""
     property bool confirming: false
     property bool fileAvailable: false
+    readonly property bool busy: restartWhkd.running || editor.running
     property real reveal: 0
 
     dragHandle: headerTitle

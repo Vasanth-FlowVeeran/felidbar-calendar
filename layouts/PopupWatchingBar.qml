@@ -1,8 +1,11 @@
 import QtQuick
 import Yasb.Bar as YasbBar
 import Yasb.Common
+import "../components" as Shared
 
 YasbBar.Bar {
+    id: barRoot
+    readonly property Shared.WindowToolTip barTip: Shared.WindowToolTip { bar: barRoot }
     readonly property bool openPopupsOnHover: false
 
     function watchPopup(popup: BackdropPopup, open: var, triggerHovered: var, popupHovered: var,
