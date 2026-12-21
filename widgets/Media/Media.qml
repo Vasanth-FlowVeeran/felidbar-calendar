@@ -194,8 +194,6 @@ Item {
         id: lyrics
         player: media.player
         active: popup.visible && popup.showLyrics
-        onFollowRequested: Qt.callLater(() => (lyricsView.item as LyricsView)?.followPosition())
-        onResetRequested: (lyricsView.item as LyricsView)?.resetFollow()
     }
 
     readonly property AudioOutput audio: SharedOutput

@@ -23,18 +23,25 @@ ListView {
     ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOff }
 
     onMovementStarted: focusAnimation.stop()
-    Component.onCompleted: initialLyricsFocus.restart()
+    Component.onCompleted: followTimer.restart()
     onVisibleChanged: {
         if (visible)
-            initialLyricsFocus.restart()
+            followTimer.restart()
         else {
-            initialLyricsFocus.stop()
+            followTimer.stop()
             focusAnimation.stop()
         }
     }
 
+    // Keep deferred scrolling tied to this view's lifetime, including during shutdown.
+    Connections {
+        target: lyricsList.controller
+        function onFollowRequested() { followTimer.restart() }
+        function onResetRequested() { lyricsList.resetFollow() }
+    }
+
     Timer {
-        id: initialLyricsFocus
+        id: followTimer
         interval: 34
         onTriggered: lyricsList.followPosition()
     }
