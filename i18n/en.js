@@ -790,7 +790,6 @@ var messages = {
     "komorebi.stop": "Stop",
     "komorebi.reload": "Reload",
     "komorebi.stopped": "Stopped",
-    "komorebi.unavailable": "Disconnected",
     "komorebi.commandFailed": "Could not run the Komorebi command.",
     "komorebi.workspaceNumber": "Workspace %1",
     "komorebi.oneWindow": "%1 window",

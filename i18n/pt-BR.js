@@ -790,7 +790,6 @@ var messages = {
     "komorebi.stop": "Parar",
     "komorebi.reload": "Recarregar",
     "komorebi.stopped": "Parado",
-    "komorebi.unavailable": "Sem conexão",
     "komorebi.commandFailed": "Não foi possível executar o comando do Komorebi.",
     "komorebi.workspaceNumber": "Área de trabalho %1",
     "komorebi.oneWindow": "%1 janela",
