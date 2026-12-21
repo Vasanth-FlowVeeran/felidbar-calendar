@@ -3,6 +3,7 @@
     "version": 2,
     "date": "2026-12-20",
     "changes": [
+      "Show the widget list immediately when saved pill links exist. Keep unsaved widget edits when switching settings pages.",
       "Share one window between Getting Started, Settings and What’s New. Open any of them from the bar context menu and configure the bar in step 3.",
       "Open Getting Started even when the default YASB setup left notes or tasks behind. Resume an unfinished guide at the last page.",
       "Apply bar placement, widget order and visibility directly to config.yaml. Check for external edits before writing and restore the saved layout on an unchanged default configuration after an update.",
@@ -20,13 +21,12 @@
     "changes": [
       "Initial release of Felidbar for YASB 3 on Windows, with a setup guide in English and Brazilian Portuguese.",
       "Limit notification image sizes and load visible rows on demand to prevent freezes and excessive memory use.",
-      "Start with 18 widgets and six Control Center tiles, plus audio controls and a media player. Bluetooth, Displays, Zoomies and Updates are optional bar widgets.",
+      "Start with 18 widgets and six Control Center tiles, plus audio controls and a media player. Bluetooth, Displays and Updates are optional bar widgets.",
       "Reduce background work for wallpaper colors, hardware monitoring and closed panels. Keep unsaved Notes and Tasks drafts in memory for ten minutes after closing.",
       "Place the bar on any screen edge, adjust floating margins and switch between Classic and Pills. Customize widget groups, order, visibility and labels.",
       "Choose from 24 color schemes, use the Windows accent or generate Material You colors from your wallpaper with Matugen.",
       "Customize Control Center, launch apps, monitor hardware and check for updates.",
       "Manage notes, tasks and clipboard history, check weather and calendar events, and follow synchronized lyrics in the media player.",
-      "Zoomies, created entirely by markox92, animates a cat, dog, horse or parrot in response to CPU usage.",
       "Felidbar saves the applied bar layout and exports a restored config.yaml when needed after an update."
     ]
   }

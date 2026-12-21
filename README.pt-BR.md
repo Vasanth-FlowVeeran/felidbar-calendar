@@ -49,7 +49,7 @@ Novos perfis começam em inglês, com Catppuccin Mocha, destaque Lavender e barr
 4. **Atalhos** — personalize as teclas e a tela de abertura do Iniciador rápido e da Galeria.
 5. **Geral e sistema** — escolha o idioma, as telas e os avisos de atualização do YASB.
 
-Se você pular o guia sem fazer alterações, o Material You ficará desligado e 18 widgets estarão ativos. O Iniciador rápido fica logo após a Central de controle, à esquerda. Ative Zoomies ou Atualizações em **Widgets → Organizar**. Você também pode ocultar a Central e o Menu de energia separadamente.
+Se você pular o guia sem fazer alterações, o Material You ficará desligado e 18 widgets estarão ativos. O Iniciador rápido fica logo após a Central de controle, à esquerda. Ative Atualizações em **Widgets → Organizar**. Você também pode ocultar a Central e o Menu de energia separadamente.
 
 **Novidade da v2:** abra a Central de controle para gerenciar Rede, Bluetooth, Energia e Monitores. Escolha até dez cartões rápidos, além dos controles de áudio e do mini player. Clima e Relógio ficam no centro. Clique com o botão direito no relógio para ver o dia da semana por extenso. O Monitor de hardware exibe CPU, GPU (quando disponível) e RAM. Ative Discos ou Rede em **Widgets → Organizar**.
 
@@ -178,6 +178,6 @@ Um agradecimento especial aos criadores que inspiraram a Felidbar:
 - [MrDLingters](https://github.com/MrDLingters) — [Akira](https://github.com/MrDLingters/Akira_YASB), [Shibumi](https://github.com/MrDLingters/Shibumi_YASB), [Okinami](https://github.com/MrDLingters/Okinami_YASB) e [Kirakira](https://github.com/MrDLingters/Kirakira_YASB)
 - [SleepyCatHey](https://github.com/SleepyCatHey) — [Ultimate Win11 Setup](https://github.com/SleepyCatHey/Ultimate-Win11-Setup)
 - [AshbornXS](https://github.com/AshbornXS) — [Yasbelestia](https://github.com/AshbornXS/yasbelestia)
-- [markox92](https://github.com/markox92) — [Orrery](https://github.com/amnweb/yasb-addons/tree/main/configs/markox92/orrery) e [Zoomies](https://github.com/amnweb/yasb-addons/tree/main/widgets/markox92/zoomies)
+- [markox92](https://github.com/markox92) — [Orrery](https://github.com/amnweb/yasb-addons/tree/main/configs/markox92/orrery)
 
 Obrigado aos desenvolvedores do [YASB](https://github.com/amnweb/yasb) e aos [autores de addons](https://github.com/amnweb/yasb-addons) por compartilharem seu trabalho. Consulte os [créditos de terceiros](THIRD_PARTY_NOTICES.md) e a [licença MIT](LICENSE).

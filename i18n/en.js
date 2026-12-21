@@ -1283,6 +1283,5 @@ var messages = {
     "widgets.right": "Right",
     "widgets.saveFailed": "Couldn't save the widget list to config.yaml.",
     "widgets.tab": "Widgets",
-    "widgets.workspaces": "Workspaces",
-    "widgets.zoomies": "Zoomies"
+    "widgets.workspaces": "Workspaces"
 }

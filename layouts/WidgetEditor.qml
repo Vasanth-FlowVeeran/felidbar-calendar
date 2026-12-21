@@ -22,7 +22,8 @@ QtObject {
             || entries.some((entry, index) => entry.index !== original[index].index)
     })
     readonly property bool editPills: ColorSchemes.options.barFormat === "pills"
-    property var linkDraft: []
+    property var linkEdits: null
+    readonly property var linkDraft: linkEdits ?? ColorSchemes.options.pillLinks
     property var textDraft: null
     property bool textVertical: anchor.vertical
     readonly property var textChoices: BarConfig.widgetText(textVertical, textDraft ?? ColorSchemes.options.widgetText ?? {})
@@ -31,7 +32,9 @@ QtObject {
     readonly property var indicatorLayout: indicatorDraft ?? Hardware.IndicatorPreferences.layout
     readonly property var indicatorPreview: previewActive ? indicatorDraft : null
     property bool moveTogether: false
-    readonly property bool linksChanged: editPills && JSON.stringify(linkDraft) !== JSON.stringify(ColorSchemes.options.pillLinks)
+    readonly property bool linksChanged: editPills && linkEdits !== null
+        && (linkEdits.length !== ColorSchemes.options.pillLinks.length
+            || linkEdits.some((key, i) => key !== ColorSchemes.options.pillLinks[i]))
     readonly property var linkPreview: previewActive && linksChanged ? linkDraft : null
     readonly property bool widgetConfigChanged: widgetOrderChanged || Object.keys(widgetSelection).length > 0
     readonly property bool widgetsChanged: widgetConfigChanged || linksChanged || indicatorDraft !== null || textDraft !== null
@@ -56,7 +59,6 @@ QtObject {
         AudioVisualizer: "widgets.audioVisualizer",
         Media: "widgets.media",
         Systray: "systray.systemTray",
-        "local.zoomies": "widgets.zoomies",
         HardwareMonitor: "hardware.title",
         SystemUpdates: "updates.title",
         Volume: "common.volume",
@@ -96,7 +98,7 @@ QtObject {
         textVertical = anchor.vertical
         textDraft = null
         indicatorDraft = null
-        linkDraft = ColorSchemes.options.pillLinks
+        linkEdits = null
         moveTogether = false
         widgetBlock = BarConfig.widgetBlock(FileStore.read("config.yaml"), anchor.name)
         const groups = widgetBlock ? widgetBlock.groups.map(group => group.entries) : []
@@ -134,8 +136,7 @@ QtObject {
     }
 
     function previewWidgetFile(name: string): var {
-        const filename = name === "local.zoomies" ? "Zoomies"
-            : name === "local.clipboardhistory" ? "ClipboardHistory" : name.split(".").pop()
+        const filename = name === "local.clipboardhistory" ? "ClipboardHistory" : name.split(".").pop()
         const folder = `../widgets/${name}`
         const localUrl = Qt.resolvedUrl(`${folder}/${filename}.qml`)
         const manifestUrl = Qt.resolvedUrl(`${folder}/manifest.json`)
@@ -200,7 +201,7 @@ QtObject {
 
     function toggleLink(a, b) {
         const key = BarConfig.linkKey(a, b)
-        linkDraft = linkDraft.includes(key) ? linkDraft.filter(item => item !== key) : linkDraft.concat(key).sort()
+        linkEdits = linkDraft.includes(key) ? linkDraft.filter(item => item !== key) : linkDraft.concat(key).sort()
         widgetMessageKey = ""
     }
 
@@ -284,7 +285,7 @@ QtObject {
             return
         const text = FileStore.read("config.yaml")
         const current = BarConfig.widgetBlock(text, anchor.name)
-        if (!current || current.body !== widgetBlock.body) {
+        if (!current || current.body !== widgetBlock?.body) {
             loadWidgets()
             if (widgetBlock)
                 widgetMessageKey = "widgets.configChanged"

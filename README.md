@@ -49,7 +49,7 @@ New profiles start in English with Catppuccin Mocha, Lavender accents and a top 
 4. **Shortcuts** — customize hotkeys and the screen where launchers open.
 5. **General and system** — choose the language, screens and YASB update notifications.
 
-If you skip setup without making changes, Material You stays off and 18 widgets are enabled. QuickLaunch follows Control Center on the left. Enable Zoomies or Updates under **Widgets → Organize**. You can also hide Control Center and Power Menu independently.
+If you skip setup without making changes, Material You stays off and 18 widgets are enabled. QuickLaunch follows Control Center on the left. Enable Updates under **Widgets → Organize**. You can also hide Control Center and Power Menu independently.
 
 **New in v2:** Open Control Center to manage Network, Bluetooth, Energy and Monitors. Choose up to ten quick tiles, plus audio controls and a mini player. Weather and Clock sit in the center. Right-click the clock to expand the weekday. Hardware Monitor shows CPU, GPU (when available) and RAM. Enable Drives or Network under **Widgets → Organize**.
 
@@ -178,6 +178,6 @@ Special thanks to the creators who inspired Felidbar:
 - [MrDLingters](https://github.com/MrDLingters) — [Akira](https://github.com/MrDLingters/Akira_YASB), [Shibumi](https://github.com/MrDLingters/Shibumi_YASB), [Okinami](https://github.com/MrDLingters/Okinami_YASB) and [Kirakira](https://github.com/MrDLingters/Kirakira_YASB)
 - [SleepyCatHey](https://github.com/SleepyCatHey) — [Ultimate Win11 Setup](https://github.com/SleepyCatHey/Ultimate-Win11-Setup)
 - [AshbornXS](https://github.com/AshbornXS) — [Yasbelestia](https://github.com/AshbornXS/yasbelestia)
-- [markox92](https://github.com/markox92) — [Orrery](https://github.com/amnweb/yasb-addons/tree/main/configs/markox92/orrery) and [Zoomies](https://github.com/amnweb/yasb-addons/tree/main/widgets/markox92/zoomies)
+- [markox92](https://github.com/markox92) — [Orrery](https://github.com/amnweb/yasb-addons/tree/main/configs/markox92/orrery)
 
 Thanks to the [YASB](https://github.com/amnweb/yasb) developers and [addon authors](https://github.com/amnweb/yasb-addons) for sharing their work. See [third-party notices](THIRD_PARTY_NOTICES.md) and the [MIT license](LICENSE).

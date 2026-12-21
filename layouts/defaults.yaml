@@ -42,7 +42,6 @@ bars:
         - Media
         - Volume
         - Systray
-        # yasb-disabled: - local.zoomies
         - HardwareMonitor
         # yasb-disabled: - SystemUpdates
         - Notifications
