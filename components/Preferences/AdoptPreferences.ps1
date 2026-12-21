@@ -12,7 +12,6 @@ $widgetNames = @{
     'control-center-cards.json' = 'ControlCenter'
     'hardware-monitor-indicators.json' = 'HardwareMonitor'
     'systray-view.txt' = 'Systray'
-    'komorebi-layout-view.txt' = 'KomorebiLayout'
 }
 
 function Get-Revision([byte[]]$Bytes) {
