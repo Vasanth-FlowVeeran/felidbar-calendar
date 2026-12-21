@@ -49,7 +49,7 @@ New profiles start in English with Catppuccin Mocha, Lavender accents and a top 
 4. **Shortcuts** — customize hotkeys and the screen where launchers open.
 5. **General and system** — choose the language, screens and YASB update notifications.
 
-If you skip setup without making changes, Material You stays off and 18 widgets are enabled. QuickLaunch follows Control Center on the left. Enable Updates under **Widgets → Organize**. You can also hide Control Center and Power Menu independently.
+If you skip setup without making changes, Material You stays off and 18 widgets are enabled. Quick Launch is keyboard-only by default (`Alt + Space`). Show its icon under **Settings → Widgets → Options → Quick Launch**. Enable Updates under **Widgets → Organize**. You can also hide Control Center and Power Menu independently.
 
 **New in v2:** Open Control Center to manage Network, Bluetooth, Energy and Monitors. Choose up to ten quick tiles, plus audio controls and a mini player. Weather and Clock sit in the center. Right-click the clock to expand the weekday. Hardware Monitor shows CPU, GPU (when available) and RAM. Enable Drives or Network under **Widgets → Organize**.
 

@@ -379,7 +379,7 @@ QtObject {
                 ? saved.widgetText : {},
             autoBarGroupInset: saved.autoBarGroupInset !== false,
             barTooltips: saved.barTooltips !== false,
-            quickLaunchBarIcon: saved.quickLaunchBarIcon !== false,
+            quickLaunchBarIcon: saved.quickLaunchBarIcon === true,
             alwaysShowNotificationIcon: saved.alwaysShowNotificationIcon === true,
             popupOutline: typeof saved.popupOutline === "boolean" ? saved.popupOutline : saved.popupSeam === true,
             barOpacity: Number.isFinite(saved.barOpacity) ? Math.max(55, Math.min(100, saved.barOpacity)) : 100,

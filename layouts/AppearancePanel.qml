@@ -31,6 +31,9 @@ PopupWindow {
     readonly property string pageKey: "gettingStarted." + (guiding ? steps[step] : "changes")
     property bool saveFailed: false
     property string finishing: ""
+    readonly property string launcherHint: ColorSchemes.savedShortcuts.launcher === ""
+        ? ColorSchemes.translate("appearance.launcherNoShortcut")
+        : ColorSchemes.translate("appearance.launcherShortcut").arg(ColorSchemes.shortcutText(ColorSchemes.savedShortcuts.launcher))
 
     function startGuide() {
         const saved = Addon.GettingStartedState.resumePage
@@ -2057,6 +2060,7 @@ PopupWindow {
                                     onToggled: ColorSchemes.updateOptions({ quickLaunchBarIcon: checked })
                                 }
                             }
+                            SettingNote { text: panel.launcherHint }
                         }
 
                         SettingsCard {
@@ -2992,7 +2996,7 @@ PopupWindow {
                             }
                             BodyLabel {
                                 visible: panel.guiding && panel.step === 3
-                                text: ColorSchemes.translate("gettingStarted.tourTools")
+                                text: panel.launcherHint + " " + ColorSchemes.translate("gettingStarted.tourTools")
                             }
                             BodyLabel {
                                 visible: panel.guiding && panel.step === 3
