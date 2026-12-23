@@ -1,5 +1,13 @@
 [
   {
+    "version": 3,
+    "date": "2026-12-23",
+    "changes": [
+      "Subscribe to read-only iCalendar feeds in Day. See recurring events, meeting links and the next appointment alongside local reminders.",
+      "Use the QML filename declared by namespaced addons when previewing disabled widgets such as amnweb.agenda."
+    ]
+  },
+  {
     "version": 2,
     "date": "2026-12-21",
     "changes": [

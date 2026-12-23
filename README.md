@@ -24,7 +24,7 @@ Run YASB as a regular Windows user. Check that **Segoe UI Variable**, **Material
 yasbc addons install scartoni.felidbar
 ```
 
-This installs the latest version approved in the YASB catalog. If the catalog still shows v1, use the manual instructions below for v2.
+This installs the latest approved catalog version. For **v3** and its calendar changes, use the manual installation below until the catalog catches up.
 
 **Future updates:** Back up your active `config.yaml`, run `yasbc addons update scartoni.felidbar` and restart YASB. If you customized the bar, check the [layout recovery steps](#recovering-a-layout-after-an-update).
 
@@ -70,6 +70,18 @@ Changing the **edge, margins, widget order or visibility, screens or update chec
 Felidbar saves the **applied** layout in `layout.json` in its data folder. When a newer version starts with the unmodified default YAML, it merges your primary bar’s edge, margins, screens (all or primary), update checks, widget positions and visibility with the new defaults. New widgets keep their shipped settings.
 
 Recovery applies automatically to an unchanged default configuration. Back up custom YAML, including extra bars, duplicate widget IDs and custom screen lists, separately.
+
+## Calendar subscriptions (v3)
+
+Click the time and select the calendar icon beside the pin. Name your calendar and paste its **iCal subscription link** (HTTPS or webcal). For Google Calendar, use the secret address in iCal format. For Outlook, use the published ICS link. For iCloud, use a shared calendar link only if you are comfortable with its sharing settings. A web page or sign-in link will not work.
+
+Subscriptions are read-only. The calendar shows events in local time, including common daily, weekly, monthly and yearly recurrences. Select a marked day to see events. **Join** opens supported Google Meet, Teams, Zoom or Webex links. The clock tooltip shows the next event within 31 days. Local reminders stay separate.
+
+Open the calendar or hover over the clock to check for updates (30-minute interval, or 5 minutes after a failure). Use the refresh icon for an immediate check. You can hide or remove individual calendars. The last successful copy remains available offline. Some complex recurrence rules and time zone changes may differ from the provider.
+
+**Privacy:** Treat calendar URLs like passwords. Prefer a variable such as `%WORK_ICAL%` with its full HTTPS URL set in your private YASB `.env`. Direct URLs and cached calendar contents are stored in plain text under `%LOCALAPPDATA%\YASB\data\scartoni.felidbar\Clock`. Keep those files, links and event details out of public reports. Removing a subscription clears its cached content.
+
+The separate `amnweb.agenda` addon is optional. If installed, use its exact ID in `config.yaml`. The widget editor now respects the QML filename declared in its `qmldir` when previewing the disabled addon.
 
 ## Gallery
 

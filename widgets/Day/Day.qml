@@ -10,6 +10,7 @@ import Yasb.Bar as Bars
 import Yasb.Themes
 import "MoonPhase.js" as MoonPhase
 import "../../components"
+import "../../components/Agenda"
 import "../../themes/ColorSchemes"
 
 Item {
@@ -321,6 +322,7 @@ Item {
 
         property date today: new Date()
         property var nextReminder: null
+        readonly property var upcoming: visible ? Feeds.next : null
         readonly property string holiday: clock.showHolidays ? Addon.Holidays.nameOn(today) : ""
         readonly property string moonPhase: MoonPhase.forDate(today)
         readonly property string alternateZone: clock.settings.timeZones.find(zone => zone !== "" && zone !== clock.timeZone) ?? ""
@@ -334,6 +336,7 @@ Item {
         text: ColorSchemes.translate("calendar.calendar")
         onAboutToShow: {
             today = clock.currentCivilDay()
+            Feeds.open(today.getFullYear(), today.getMonth())
             if (clock.showHolidays)
                 Addon.Holidays.load(today.getFullYear())
             if (!clock.reminderStore.load()) {
@@ -425,6 +428,17 @@ Item {
                 elide: Text.ElideRight
             }
 
+            PopupText {
+                Layout.fillWidth: true
+                visible: !!calendarTip.upcoming
+                text: visible ? ColorSchemes.translate("agenda.next").arg(clock.eventTime(calendarTip.upcoming, true))
+                    .arg(calendarTip.upcoming.title || ColorSchemes.translate("agenda.untitled")) : ""
+                color: clock.settings.accentColor
+                font: clock.settings.popupSmallFont
+                wrapMode: Text.Wrap
+                maximumLineCount: 2
+                elide: Text.ElideRight
+            }
             PopupText {
                 Layout.fillWidth: true
                 visible: !!calendarTip.nextReminder
@@ -579,6 +593,151 @@ Item {
         }
     }
 
+    function eventTime(event: var, withDate: bool): string {
+        const start = new Date(event.start)
+        const time = event.allDay ? ColorSchemes.translate("agenda.allDay")
+            : Qt.formatTime(start, settings.timePattern)
+        return withDate ? ColorSchemes.locale.toString(start, "dd MMM") + " · " + time : time
+    }
+
+    function feedColor(index: int): color {
+        return [settings.accentColor, settings.currentDayColor, settings.holidayColor, settings.reminderColor][index]
+    }
+
+    component SubscriptionForm: ColumnLayout {
+        id: subscriptions
+        property string removing: ""
+        spacing: 8
+        RowLayout {
+            PopupText {
+                Layout.fillWidth: true
+                text: ColorSchemes.translate("agenda.title")
+                font: clock.settings.popupTitleFont
+                elide: Text.ElideRight
+            }
+            CalendarButton {
+                leadingGlyph: "\ue5d5"
+                Accessible.name: ColorSchemes.translate("agenda.refresh")
+                enabled: !Feeds.pending && Feeds.sources.some(c => c.visible)
+                onClicked: Feeds.refresh(true)
+            }
+            CalendarButton {
+                leadingGlyph: "\ue5cd"
+                Accessible.name: ColorSchemes.translate("calendar.calendar")
+                onClicked: calendar.manageFeeds = false
+            }
+        }
+        Repeater {
+            model: Feeds.sources
+            delegate: RowLayout {
+                id: sourceRow
+                required property var modelData
+                readonly property bool confirm: subscriptions.removing === modelData.id
+                Rectangle {
+                    implicitWidth: 10
+                    implicitHeight: 10
+                    radius: 5
+                    color: clock.feedColor(sourceRow.modelData.color)
+                }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+                    PopupText {
+                        Layout.fillWidth: true
+                        text: sourceRow.confirm ? ColorSchemes.translate("common.deleteConfirmation").arg(sourceRow.modelData.name)
+                            : sourceRow.modelData.name
+                        wrapMode: Text.Wrap
+                    }
+                    PopupText {
+                        Layout.fillWidth: true
+                        visible: text !== ""
+                        text: !sourceRow.modelData.visible ? ColorSchemes.translate("agenda.hidden")
+                            : Feeds.pending === sourceRow.modelData.id ? ColorSchemes.translate("agenda.syncing")
+                            : Feeds.failures[sourceRow.modelData.id] ? ColorSchemes.translate("agenda.failed") : ""
+                        font: clock.settings.popupSmallFont
+                        color: clock.settings.popupSecondaryColor
+                        wrapMode: Text.Wrap
+                    }
+                }
+                CalendarButton {
+                    leadingGlyph: sourceRow.confirm ? "\ue5cd" : sourceRow.modelData.visible ? "\ue8f4" : "\ue8f5"
+                    Accessible.name: ColorSchemes.translate(sourceRow.confirm ? "common.cancel"
+                        : sourceRow.modelData.visible ? "agenda.hide" : "agenda.show") + " " + sourceRow.modelData.name
+                    onClicked: {
+                        if (sourceRow.confirm) subscriptions.removing = ""
+                        else Feeds.change(sourceRow.modelData.id, false)
+                    }
+                }
+                CalendarButton {
+                    leadingGlyph: sourceRow.confirm ? "\ue5ca" : "\ue872"
+                    tone: clock.settings.reminderColor
+                    filled: sourceRow.confirm
+                    Accessible.name: ColorSchemes.translate("common.delete") + " " + sourceRow.modelData.name
+                    onClicked: {
+                        const id = sourceRow.modelData.id
+                        if (!sourceRow.confirm) subscriptions.removing = id
+                        else {
+                            subscriptions.removing = ""
+                            Feeds.change(id, true)
+                        }
+                    }
+                }
+            }
+        }
+        Rectangle {
+            Layout.fillWidth: true
+            visible: Feeds.sources.length < 8
+            implicitHeight: form.implicitHeight + 20
+            radius: 18
+            color: clock.settings.popupCardColor
+            ColumnLayout {
+                id: form
+                anchors.fill: parent
+                anchors.margins: 10
+                spacing: 8
+                ReminderField {
+                    id: feedName
+                    caption: ColorSchemes.translate("agenda.name")
+                    Accessible.name: caption
+                    maximumLength: 48
+                }
+                ReminderField {
+                    id: feedUrl
+                    caption: ColorSchemes.translate("agenda.address")
+                    Accessible.name: caption
+                    echoMode: TextInput.Password
+                    maximumLength: 4096
+                }
+                PopupText {
+                    Layout.fillWidth: true
+                    text: ColorSchemes.translate("agenda.privacy")
+                    color: clock.settings.popupSecondaryColor
+                    font: clock.settings.popupSmallFont
+                    wrapMode: Text.Wrap
+                }
+                CalendarButton {
+                    Layout.fillWidth: true
+                    text: ColorSchemes.translate("agenda.add")
+                    enabled: !!feedName.text.trim() && !!feedUrl.text.trim()
+                    filled: true
+                    onClicked: {
+                        if (Feeds.add(feedName.text, feedUrl.text)) {
+                            feedName.clear()
+                            feedUrl.clear()
+                        }
+                    }
+                }
+            }
+        }
+        PopupText {
+            Layout.fillWidth: true
+            visible: !!Feeds.errorKey
+            text: Feeds.errorKey ? ColorSchemes.translate(Feeds.errorKey) : ""
+            color: clock.settings.reminderColor
+            wrapMode: Text.Wrap
+        }
+    }
+
     component ReminderMenuItem: MenuItem {
         id: action
 
@@ -614,6 +773,10 @@ Item {
         property int month: today.getMonth()
         property int year: today.getFullYear()
         property bool holidaysExpanded: false
+        property bool manageFeeds: false
+        readonly property int feedMonth: daysActive ? year * 12 + month : -1
+        onFeedMonthChanged: if (feedMonth >= 0) Feeds.open(year, month)
+        onManageFeedsChanged: if (view) view.contentY = 0
         readonly property bool remindersExpanded: !holidaysExpanded
         property bool editingReminder: false
         property var pendingRemoval: null
@@ -755,6 +918,7 @@ Item {
                 pendingRemoval = null
                 closeReminderEditor()
                 daysActive = false
+                manageFeeds = false
             }
         }
         onHeightChanged: { if (visible) clock.placePopup() }
@@ -832,7 +996,15 @@ Item {
                 readonly property alias dateInput: dateField
                 readonly property alias timeInput: timeField
                 contentWidth: width
-                contentHeight: popupContent.implicitHeight + 24
+                contentHeight: (calendar.manageFeeds ? manager.implicitHeight : popupContent.implicitHeight) + 24
+                Loader {
+                    id: manager
+                    x: 12
+                    y: 12
+                    width: calendarScroll.width - 24
+                    active: calendar.manageFeeds
+                    sourceComponent: SubscriptionForm {}
+                }
                 boundsBehavior: Flickable.StopAtBounds
                 flickableDirection: Flickable.VerticalFlick
                 onContentYChanged: reminderMenu.close()
@@ -840,6 +1012,7 @@ Item {
 
                 ColumnLayout {
                     id: popupContent
+                    visible: !calendar.manageFeeds
                     x: 12
                     y: 12
                     width: calendarScroll.width - 24
@@ -880,6 +1053,13 @@ Item {
                                     }
                                 }
                             }
+                        }
+                        CalendarButton {
+                            leadingGlyph: "\ue878"
+                            Accessible.name: ColorSchemes.translate("agenda.title")
+                            ToolTip.visible: hovered || visualFocus
+                            ToolTip.text: Accessible.name
+                            onClicked: calendar.manageFeeds = true
                         }
                         PopupPinButton { panelWindow: calendar }
                     }
@@ -980,6 +1160,7 @@ Item {
                                         readonly property string holiday: inMonth && clock.showHolidays ? Addon.Holidays.nameOn(date) : ""
                                         readonly property bool hasReminder: inMonth
                                             && (clock.reminderStore.pendingDays[clock.reminderStore.dateKey(date)] ?? false)
+                                        readonly property var eventColors: inMonth ? Feeds.colorsFor(clock.reminderStore.dateKey(date)) : []
                                         readonly property color selectionTone: holiday ? clock.settings.holidayColor : today
                                             ? clock.settings.currentDayColor : clock.settings.accentColor
                                         readonly property color selectionInk: clock.filledText(selectionTone)
@@ -1010,7 +1191,7 @@ Item {
                                             opacity: day.inMonth ? 1 : 0.40
                                             horizontalAlignment: Text.AlignHCenter
                                             verticalAlignment: Text.AlignVCenter
-                                            bottomPadding: day.holiday || day.hasReminder ? 4 : 0
+                                            bottomPadding: day.holiday || day.hasReminder || day.eventColors.length ? 4 : 0
                                         }
                                         background: Item {
                                             Rectangle {
@@ -1046,6 +1227,16 @@ Item {
                                                     radius: height / 2
                                                     color: day.selectedDay ? day.selectionInk : clock.settings.reminderColor
                                                 }
+                                                Repeater {
+                                                    model: day.eventColors
+                                                    delegate: Rectangle {
+                                                        required property int modelData
+                                                        width: 4
+                                                        height: 4
+                                                        radius: 2
+                                                        color: day.selectedDay ? day.selectionInk : clock.feedColor(modelData)
+                                                    }
+                                                }
                                             }
                                         }
                                     }
@@ -1054,6 +1245,55 @@ Item {
                         }
                     }
 
+                    Repeater {
+                        model: calendar.daysActive && !calendar.editingReminder && calendar.remindersExpanded
+                            ? Feeds.events(clock.reminderStore.dateKey(calendar.selected)) : []
+                        delegate: Rectangle {
+                            id: meeting
+                            required property var modelData
+                            readonly property var event: modelData.event
+                            Layout.fillWidth: true
+                            implicitHeight: eventInfo.implicitHeight + 16
+                            radius: 14
+                            color: clock.settings.popupCardColor
+                            RowLayout {
+                                id: eventInfo
+                                anchors.fill: parent
+                                anchors.margins: 8
+                                Rectangle {
+                                    Layout.fillHeight: true
+                                    implicitWidth: 4
+                                    radius: 2
+                                    color: clock.feedColor(meeting.modelData.color)
+                                }
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 2
+                                    PopupText {
+                                        Layout.fillWidth: true
+                                        text: meeting.event.title || ColorSchemes.translate("agenda.untitled")
+                                        wrapMode: Text.Wrap
+                                        maximumLineCount: 3
+                                        elide: Text.ElideRight
+                                    }
+                                    PopupText {
+                                        Layout.fillWidth: true
+                                        text: ColorSchemes.translate("format.dotSeparated")
+                                            .arg(clock.eventTime(meeting.event, false)).arg(meeting.modelData.name)
+                                        font: clock.settings.popupSmallFont
+                                        color: clock.settings.popupSecondaryColor
+                                        elide: Text.ElideRight
+                                    }
+                                }
+                                CalendarButton {
+                                    visible: !!meeting.event.link
+                                    text: ColorSchemes.translate("agenda.join")
+                                    filled: true
+                                    onClicked: Qt.openUrlExternally(meeting.event.link)
+                                }
+                            }
+                        }
+                    }
                     RowLayout {
                         Layout.fillWidth: true
                         visible: !calendar.editingReminder

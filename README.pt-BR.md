@@ -24,7 +24,7 @@ Execute o YASB como usuário comum do Windows. Confira se **Segoe UI Variable**,
 yasbc addons install scartoni.felidbar
 ```
 
-O comando instala a última versão aprovada no catálogo do YASB. Se o catálogo ainda mostrar a v1, siga as instruções de instalação manual abaixo para obter a v2.
+O comando instala a última versão aprovada no catálogo do YASB. Para obter a **v3** com as mudanças no calendário, siga a instalação manual abaixo até o catálogo ser atualizado.
 
 **Atualizações futuras:** faça uma cópia do `config.yaml` ativo, execute `yasbc addons update scartoni.felidbar` e reinicie o YASB. Se personalizou a barra, confira [como recuperar o layout](#recuperar-o-layout-após-uma-atualização).
 
@@ -70,6 +70,18 @@ Alterações de **posição, margens, ordem ou visibilidade de widgets, telas e 
 A Felidbar salva o layout **aplicado** em `layout.json` na pasta de dados. Quando uma versão mais recente inicia com o YAML padrão intacto, ela combina as preferências da barra principal com os novos padrões: posição, margens, telas (todas ou principal), verificação de atualizações, ordem, setores e visibilidade dos widgets. Widgets novos mantêm os padrões da nova versão.
 
 A recuperação é automática sobre a configuração padrão intacta. Mantenha um backup de alterações manuais, como barras extras, IDs de widgets repetidos e listas personalizadas de monitores.
+
+## Assinaturas de calendários (v3)
+
+Clique na hora e selecione o ícone de calendário ao lado do alfinete. Dê um nome ao calendário e cole o **link de assinatura iCal** (HTTPS ou webcal). No Google Agenda, use o endereço secreto no formato iCal. No Outlook, use o link ICS publicado. No iCloud, use um link compartilhado apenas se concordar com as condições de compartilhamento. Links de páginas ou de login não funcionam.
+
+As assinaturas são somente leitura. O calendário apresenta os eventos no horário local e aceita recorrências diárias, semanais, mensais e anuais comuns. Selecione um dia marcado para ver os compromissos. **Entrar** abre links compatíveis do Google Meet, Teams, Zoom ou Webex. A prévia do relógio mostra o próximo evento em até 31 dias. Os lembretes locais permanecem separados.
+
+Ao abrir o calendário ou passar o mouse sobre o relógio, a Felidbar verifica se já passaram 30 minutos desde a última atualização ou 5 minutos após uma falha. Use o botão de atualizar para consultar na hora. Você pode ocultar ou remover cada calendário. A última cópia válida permanece disponível sem conexão. Regras complexas de repetição e mudanças de fuso podem divergir do serviço de origem.
+
+**Privacidade:** trate os links como senhas. Prefira uma variável como `%TRABALHO_ICAL%`, com a URL HTTPS completa no `.env` privado do YASB. Links diretos e conteúdo em cache ficam em texto simples em `%LOCALAPPDATA%\YASB\data\scartoni.felidbar\Clock`. Não publique esses arquivos, links ou dados de eventos. Remover uma assinatura limpa o conteúdo do cache correspondente.
+
+O complemento `amnweb.agenda` é opcional. Se estiver instalado, use esse ID exato no `config.yaml`. Ao reativar o complemento, a prévia do editor respeita as maiúsculas e minúsculas do arquivo QML declarado no `qmldir`.
 
 ## Galeria
 

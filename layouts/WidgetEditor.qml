@@ -136,8 +136,16 @@ QtObject {
     }
 
     function previewWidgetFile(name: string): var {
-        const filename = name === "local.clipboardhistory" ? "ClipboardHistory" : name.split(".").pop()
         const folder = `../widgets/${name}`
+        let filename = name === "local.clipboardhistory" ? "ClipboardHistory" : name.split(".").pop()
+        // Disabled addons have no canonical URL in BarContext. Qt requires the exact case even on Windows.
+        if (name.includes(".")) {
+            const module = FileStore.read(String(Qt.resolvedUrl(`${folder}/qmldir`)))
+            const files = module.match(/[\w]+\.qml(?=\s*(?:#.*)?$)/gm) ?? []
+            const entry = files.find(file => file.toLowerCase() === filename.toLowerCase() + ".qml")
+            if (entry)
+                filename = entry.slice(0, -4)
+        }
         const localUrl = Qt.resolvedUrl(`${folder}/${filename}.qml`)
         const manifestUrl = Qt.resolvedUrl(`${folder}/manifest.json`)
         const hasLocalFile = FileStore.exists(String(localUrl))

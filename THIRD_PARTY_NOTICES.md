@@ -6,6 +6,8 @@ Thanks to [MrDLingters](https://github.com/MrDLingters), [SleepyCatHey](https://
 
 ## Components and references
 
+- [Agenda v1](https://github.com/amnweb/yasb-addons/tree/9bfe58159aa630adba91c8042c17f6b9485fd81f/widgets/amnweb/agenda/1) by amnweb (MIT, 2026). `components/Agenda/CalendarWorker.js` adapts its iCalendar reader and recurrence logic.
+
 - [YASB](https://github.com/amnweb/yasb) — adapted QML widgets and bundled Quick Launch and Weather artwork. Original project: [da-rth/yasb](https://github.com/da-rth/yasb).
 - [YASB Addons](https://github.com/amnweb/yasb-addons) — community components and palette references, including Orrery by markox92.
 - [avodahrwx](https://github.com/avodahrwx) (Randy W. Sims) - [Displays](widgets/ControlCenter/Displays/LICENSE), [Drives](widgets/HardwareMonitor/Drives/LICENSE) and [PrefsReader](https://github.com/avodahrwx/yasb-addons-prefs).
