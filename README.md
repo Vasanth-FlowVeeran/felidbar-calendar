@@ -188,6 +188,8 @@ If Felidbar and the Windows taskbar share the bottom edge, [Taskbar Hide (THide)
 
 Created by [scartoni](https://github.com/scartoni), with inspiration from [Catppuccin](https://catppuccin.com/), Material You and [Material 3 Expressive](https://m3.material.io/).
 
+Scartoni maintains Felidbar, with AI-assisted development using OpenCode.
+
 Special thanks to the creators who inspired Felidbar:
 
 - [MrDLingters](https://github.com/MrDLingters) — [Akira](https://github.com/MrDLingters/Akira_YASB), [Shibumi](https://github.com/MrDLingters/Shibumi_YASB), [Okinami](https://github.com/MrDLingters/Okinami_YASB) and [Kirakira](https://github.com/MrDLingters/Kirakira_YASB)

@@ -16,9 +16,11 @@ QtObject {
     property var loaded: ({})
     property var checked: ({})
     property var queue: []
-    property string pending: ""
+    property var cacheQueue: []
+    property var job: null
+    property int sequence: 0
+    readonly property string pending: job?.id ?? ""
     property var request: null
-    property string download: ""
     property string errorKey: ""
     property int revision: 0
     property real from: 0
@@ -35,15 +37,34 @@ QtObject {
     readonly property TimeZones zones: TimeZones {}
     readonly property Timer timeout: Timer {
         interval: 15000
-        onTriggered: feeds.finish(false)
+        onTriggered: {
+            if (!feeds.job)
+                return
+            if (feeds.job.phase === "initialization")
+                feeds.resetWorker()
+            feeds.finish("timeout")
+        }
     }
     readonly property Component factory: Component {
         WorkerScript {
-            source: Qt.resolvedUrl("CalendarWorker.js")
-            onMessage: reply => feeds.receive(reply)
+            id: instance
+            source: Qt.resolvedUrl("CalendarEntry.mjs")
+            onMessage: reply => {
+                if (feeds.worker === instance)
+                    feeds.receive(reply)
+            }
         }
     }
     property var worker: null
+    property bool initialized: false
+
+    Component.onDestruction: {
+        job = null
+        worker = null
+        const xhr = request
+        request = null
+        xhr?.abort()
+    }
 
     function readSources(): var {
         if (!FileStore.exists(path))
@@ -97,20 +118,17 @@ QtObject {
             : sources.map(c => c.id === id ? Object.assign({}, c, { visible: !c.visible }) : c)
         if (!save(list))
             return
+        if (pending === id)
+            finish("", true)
         if (remove) {
-            worker?.sendMessage({ id, remove: true })
+            if (initialized)
+                worker.sendMessage({ id, remove: true })
             delete results[id]
             delete checked[id]
             delete loaded[id]
             delete failures[id]
             if (FileStore.exists(cache(id)) && !FileStore.write(cache(id), ""))
                 errorKey = "agenda.cache"
-        }
-        if (pending === id)
-            finish(false)
-        if (!sources.length && worker) {
-            worker.destroy()
-            worker = null
         }
         if (!remove && list.some(c => c.id === id && c.visible))
             open(new Date(from).getFullYear(), new Date(from).getMonth())
@@ -122,87 +140,129 @@ QtObject {
         from = new Date(year, month, 1).getTime()
         to = new Date(year, month + 1, 1).getTime()
         revision++
-        for (const item of sources) {
-            if (!item.visible)
-                continue
-            if (loaded[item.id])
-                index(item.id, "")
-            else {
-                const text = FileStore.read(cache(item.id))
-                if (text)
-                    index(item.id, text)
-            }
-        }
+        cacheQueue = sources.filter(c => c.visible).map(c => c.id)
         refresh()
     }
 
-    function index(id: string, text: string) {
-        if (!worker)
-            worker = factory.createObject(feeds)
-        const message = { id, from, to, revision, now: Date.now(), fresh: pending === id && !!download && text === download }
-        if (text) {
-            const offsets = {}
-            const pattern = /;TZID="?\/?([A-Za-z_]+\/[A-Za-z0-9_+/-]+)"?[:;]/g
-            let match
-            let count = 0
-            while ((match = pattern.exec(text)) && count < 32) {
-                const zone = match[1]
-                if (zone in offsets)
-                    continue
-                const date = zones.format(zone, "yyyy-MM-dd HH:mm", "C")
-                const parts = /^(\d+)-(\d+)-(\d+) (\d+):(\d+)$/.exec(date)
-                if (parts) {
-                    const there = Date.UTC(+parts[1], +parts[2] - 1, +parts[3], +parts[4], +parts[5])
-                    offsets[zone] = Math.round((there - Date.now()) / 900000) * 15
-                }
-                count++
-            }
-            message.text = text
-            message.offsets = offsets
+    function resetWorker() {
+        const previous = worker
+        worker = null
+        initialized = false
+        loaded = {}
+        previous?.destroy()
+    }
+
+    function process(text: string) {
+        job.text = text
+        job.phase = "initialization"
+        timeout.restart()
+        try {
+            if (!worker)
+                worker = factory.createObject(feeds)
+            if (!worker)
+                finish("create")
+            else if (initialized)
+                dispatch()
+        } catch (_) {
+            finish("create")
         }
-        worker.sendMessage(message)
+    }
+
+    function dispatch() {
+        if (job?.phase !== "initialization")
+            return
+        job.phase = "processing"
+        try {
+            const message = { id: job.id, token: job.token, from, to, revision, now: Date.now() }
+            if (job.text)
+                message.text = job.text
+            worker.sendMessage(message)
+        } catch (_) {
+            finish("dispatch")
+        }
+    }
+
+    function zoneOffsets(names: var): var {
+        const offsets = {}
+        for (const zone of names) {
+            const date = zones.format(zone, "yyyy-MM-dd HH:mm", "C")
+            const parts = /^(\d+)-(\d+)-(\d+) (\d+):(\d+)$/.exec(date)
+            if (parts) {
+                const there = Date.UTC(+parts[1], +parts[2] - 1, +parts[3], +parts[4], +parts[5])
+                offsets[zone] = Math.round((there - Date.now()) / 900000) * 15
+            }
+        }
+        return offsets
     }
 
     function receive(reply: var) {
-        const id = reply.id
-        if (!sources.some(c => c.id === id))
+        if (reply.initialized) {
+            initialized = true
+            dispatch()
             return
-        if (!reply.failed) {
-            loaded[id] = true
-            if (reply.revision === revision)
-                results = Object.assign({}, results, { [id]: reply })
-            else
-                index(id, "")
         }
-        if (reply.fresh && id === pending && download) {
-            if (!reply.failed && !FileStore.write(cache(id), download))
-                errorKey = "agenda.cache"
-            finish(!reply.failed)
+        if (!job || job.phase !== "processing" || reply.token !== job.token || reply.id !== job.id)
+            return
+        if (reply.zones) {
+            try {
+                worker.sendMessage({ id: job.id, token: job.token, offsets: zoneOffsets(reply.zones) })
+            } catch (_) {
+                finish("timezone")
+            }
+            return
         }
+        if (reply.reason) {
+            finish(reply.reason)
+            return
+        }
+        const id = job.id
+        loaded[id] = true
+        if (reply.revision === revision) {
+            cacheQueue = cacheQueue.filter(key => key !== id)
+            results = Object.assign({}, results, { [id]: reply })
+        }
+        if (job.fresh && !FileStore.write(cache(id), job.text)) {
+            errorKey = "agenda.cache"
+            console.warn("FelidDay iCal: cache/write")
+        }
+        finish("")
     }
 
     function refresh(force = false) {
         const now = Date.now()
-        queue = sources.filter(c => c.visible && c.id !== pending
-            && (force || (checked[c.id] ?? 0) <= now)).map(c => c.id)
+        queue = sources.filter(c => c.visible && !(job?.fresh && c.id === pending)
+            && (force || queue.includes(c.id) || (checked[c.id] ?? 0) <= now)).map(c => c.id)
         advance()
     }
 
     function advance() {
-        if (pending || !queue.length)
+        if (job)
             return
-        const id = queue[0]
-        queue = queue.slice(1)
-        const item = sources.find(c => c.id === id && c.visible)
-        if (!item) {
-            advance()
+        // Serialize cache reads, reindexing and downloads. A month change replaces
+        // the queued views, never the active download or its timeout.
+        while (cacheQueue.length || queue.length) {
+            const fresh = !cacheQueue.length
+            const id = fresh ? queue.shift() : cacheQueue.shift()
+            const item = sources.find(c => c.id === id && c.visible)
+            if (!item)
+                continue
+            const text = fresh || loaded[id] ? "" : FileStore.read(cache(id))
+            if (!fresh && !loaded[id] && !text)
+                continue
+            job = { id, token: ++sequence, fresh, phase: fresh ? "download" : "cache" }
+            if (fresh)
+                fetchCalendar(item)
+            else
+                process(text)
             return
         }
-        pending = id
+    }
+
+    function fetchCalendar(item: var) {
         const address = item.url.startsWith("%") ? Environment.value(item.url.slice(1, -1)) : item.url
         const url = (address || "").replace(/^webcal:/i, "https:")
         if (!valid(url) || !/^https:\/\//i.test(url)) {
-            finish(false)
+            finish(address ? "invalid-address" : "missing-variable")
             return
         }
         const xhr = new XMLHttpRequest()
@@ -211,36 +271,52 @@ QtObject {
             if (xhr !== feeds.request || xhr.readyState !== XMLHttpRequest.DONE)
                 return
             feeds.request = null
-            feeds.timeout.stop()
-            if (xhr.status !== 200 || !xhr.responseText || xhr.responseText.length > 4194304) {
-                feeds.finish(false)
+            xhr.onreadystatechange = null
+            if (xhr.status < 200 || xhr.status >= 300) {
+                feeds.finish(xhr.status ? "http-" + xhr.status : "network")
                 return
             }
-            feeds.download = xhr.responseText
-            feeds.index(id, feeds.download)
+            const body = xhr.responseText
+            if (!body)
+                feeds.finish("empty")
+            else if (body.length > 4194304)
+                feeds.finish("size-limit")
+            else
+                feeds.process(body)
         }
         try {
             xhr.open("GET", url)
             timeout.restart()
             xhr.send()
         } catch (_) {
-            finish(false)
+            finish("request")
         }
     }
 
-    function finish(ok: bool) {
+    function finish(reason: string, cancelled = false) {
+        const task = job
+        if (!task)
+            return
         timeout.stop()
         const xhr = request
         request = null
+        job = null
         xhr?.abort()
-        const id = pending
-        if (sources.some(c => c.id === id)) {
-            checked[id] = Date.now() + (ok ? 1800000 : 300000)
-            failures = Object.assign({}, failures, { [id]: !ok })
+        const id = task.id
+        if (task.phase === "processing" && (cancelled || reason === "timeout" || reason === "timezone")) {
+            // The worker may still finish. Discard its in-memory result in FIFO order.
+            delete loaded[id]
+            worker.sendMessage({ id, remove: true })
         }
-        download = ""
-        pending = ""
-        advance()
+        if (cancelled)
+            return
+        if (reason)
+            console.warn("FelidDay iCal:", task.fresh ? "sync" : "cache", task.phase, reason)
+        if (task.fresh || reason) {
+            checked[id] = Date.now() + (reason ? 300000 : 1800000)
+            failures = Object.assign({}, failures, { [id]: !!reason })
+        }
+        Qt.callLater(advance)
     }
 
     function events(key: string): var {

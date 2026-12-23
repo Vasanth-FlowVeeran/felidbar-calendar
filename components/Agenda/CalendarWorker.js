@@ -157,7 +157,15 @@ function unescapeText(value) {
     return value.replace(/\\([\\;,nN])/g, (m, c) => c === "n" || c === "N" ? "\n" : c)
 }
 
+const noParams = Object.freeze({})
+
 function parseLine(line) {
+    const colon = line.indexOf(":")
+    if (colon < 0)
+        return null
+    const semi = line.indexOf(";")
+    if (semi < 0 || semi > colon)
+        return { name: line.slice(0, colon).toUpperCase(), params: noParams, value: line.slice(colon + 1) }
     let quoted = false
     let i = 0
     for (; i < line.length; i++) {
@@ -272,13 +280,17 @@ function parseIcs(text, ianaOffset) {
         return { name: "", events: [], error: "not an iCalendar file" }
     const lines = text.replace(/\r\n?/g, "\n").replace(/\n[ \t]/g, "").split("\n")
     const zones = Object.create(null)
-    const raw = []
+    // Keep only line offsets until all VTIMEZONE definitions are available.
+    const ranges = []
     let name = ""
     let stack = []
-    let current = null
+    let firstLine = -1
     let zone = null
     let zonePart = null
-    for (const line of lines) {
+    for (let i = 0; i < lines.length; ++i) {
+        const line = lines[i]
+        if (firstLine >= 0 && !/^(?:BEGIN|END):/i.test(line))
+            continue
         const prop = parseLine(line)
         if (!prop)
             continue
@@ -286,7 +298,7 @@ function parseIcs(text, ianaOffset) {
             const kind = prop.value.trim().toUpperCase()
             stack.push(kind)
             if (kind === "VEVENT")
-                current = []
+                firstLine = i + 1
             else if (kind === "VTIMEZONE")
                 zone = { id: "", parts: [] }
             else if (zone && (kind === "STANDARD" || kind === "DAYLIGHT"))
@@ -295,9 +307,9 @@ function parseIcs(text, ianaOffset) {
         }
         if (prop.name === "END") {
             const kind = stack.pop()
-            if (kind === "VEVENT" && current) {
-                raw.push(current)
-                current = null
+            if (kind === "VEVENT" && firstLine >= 0) {
+                ranges.push(firstLine, i)
+                firstLine = -1
             } else if (kind === "VTIMEZONE" && zone) {
                 if (zone.id)
                     zones[zone.id] = zone.parts
@@ -309,9 +321,7 @@ function parseIcs(text, ianaOffset) {
             }
             continue
         }
-        if (current && stack[stack.length - 1] === "VEVENT")
-            current.push(prop)
-        else if (zonePart) {
+        if (zonePart) {
             if (prop.name === "TZOFFSETTO")
                 zonePart.offset = parseOffset(prop.value)
             else if (prop.name === "DTSTART")
@@ -344,7 +354,10 @@ function parseIcs(text, ianaOffset) {
 
     const events = []
     const moved = []
-    for (const props of raw) {
+    for (let entry = 0; entry < ranges.length; entry += 2) {
+        // Bound temporary allocations in the worker's JS heap on large feeds.
+        if (entry > 0 && entry % 2048 === 0)
+            gc()
         const ev = { uid: "", title: "", location: "", notes: "", allDay: false, start: 0, end: 0, rule: null,
             exdates: [] }
         let startSt = null
@@ -353,7 +366,21 @@ function parseIcs(text, ianaOffset) {
         let duration = null
         let recurrence = null
         let cancelled = false
-        for (const p of props) {
+        let depth = 0
+        for (let line = ranges[entry]; line < ranges[entry + 1]; ++line) {
+            const p = parseLine(lines[line])
+            if (!p)
+                continue
+            if (p.name === "BEGIN") {
+                ++depth
+                continue
+            }
+            if (p.name === "END") {
+                --depth
+                continue
+            }
+            if (depth)
+                continue
             switch (p.name) {
             case "UID": ev.uid = p.value.trim(); break
             case "SUMMARY": ev.title = unescapeText(p.value).trim(); break
@@ -448,28 +475,66 @@ function index(events, from, to) {
     return rows.sort((a, b) => a.start - b.start)
 }
 
+// Scan large bodies here. Only the bounded list of time zones needs the UI API.
+function zoneNames(text) {
+    const pattern = /;TZID="?\/?([A-Za-z_]+\/[A-Za-z0-9_+/-]+)"?[:;]/g
+    const names = []
+    let match
+    while (names.length < 32 && (match = pattern.exec(text))) {
+        if (!names.includes(match[1]))
+            names.push(match[1])
+    }
+    return names
+}
+
+let waiting = null
 WorkerScript.onMessage = msg => {
-    const { id, revision, from, to, now } = msg
+    const { id, token } = msg
     if (msg.remove) {
+        if (waiting?.id === id)
+            waiting = null
         calendars.delete(id)
         return
     }
     try {
-        if (msg.text !== undefined) {
+        const previous = calendars.get(id)
+        if (msg.offsets) {
+            if (waiting?.token !== token || waiting.id !== id)
+                return
+            waiting.offsets = msg.offsets
+            msg = waiting
+            waiting = null
+        } else if (msg.text !== undefined) {
+            const zones = msg.text === previous?.text ? previous.zones : zoneNames(msg.text)
+            msg.zones = zones
+            if (zones.length) {
+                waiting = msg
+                WorkerScript.sendMessage({ id, token, zones })
+                return
+            }
+            msg.offsets = {}
+        }
+        const { revision, from, to, now } = msg
+        let events = previous?.events
+        if (msg.text !== undefined && (msg.text !== previous?.text ||
+                JSON.stringify(msg.offsets) !== JSON.stringify(previous.offsets))) {
             if (!/^\s*BEGIN:VCALENDAR\b/i.test(msg.text) || !/END:VCALENDAR\s*$/i.test(msg.text))
                 throw new Error("calendar")
             const result = parseIcs(msg.text, zone => msg.offsets[zone] ?? null)
-            if (result.error || result.events.length > 20000)
-                throw new Error("events")
+            if (result.error)
+                throw new Error("calendar")
+            if (result.events.length > 20000)
+                throw new Error("event-limit")
             for (const event of result.events) {
                 event.link = meeting(event)
                 delete event.location
                 delete event.notes
                 delete event.url
             }
-            calendars.set(id, result.events)
+            events = result.events
         }
-        const events = calendars.get(id) ?? []
+        if (!events)
+            throw new Error("missing-cache")
         const rows = index(events, from, to)
         const next = (from <= now && to >= addDays(now, 31) ? rows : index(events, now, addDays(now, 31)))
             .find(row => row.start >= now && row.start < addDays(now, 31))
@@ -488,8 +553,14 @@ WorkerScript.onMessage = msg => {
                 date.setDate(date.getDate() + 1)
             }
         }
-        WorkerScript.sendMessage({ id, revision, fresh: msg.fresh, days, next: next ?? null })
-    } catch (_) {
-        WorkerScript.sendMessage({ id, revision, fresh: msg.fresh, failed: true })
+        if (msg.text !== undefined && events !== previous?.events)
+            calendars.set(id, { text: msg.text, zones: msg.zones, offsets: msg.offsets, events })
+        if (msg.text?.length > 262144)
+            gc()
+        WorkerScript.sendMessage({ id, token, revision, days, next: next ?? null })
+    } catch (error) {
+        const known = ["calendar", "event-limit", "missing-cache", "range", "days"]
+        const reason = known.includes(error.message) ? error.message : "parse"
+        WorkerScript.sendMessage({ id, token, reason })
     }
 }

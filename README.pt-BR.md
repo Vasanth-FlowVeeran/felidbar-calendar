@@ -188,6 +188,8 @@ Se a Felidbar e a barra de tarefas do Windows ocuparem a borda inferior, o [Task
 
 Criada por [scartoni](https://github.com/scartoni), com inspiração em [Catppuccin](https://catppuccin.com/), Material You e [Material 3 Expressive](https://m3.material.io/).
 
+Scartoni mantém a Felidbar, com assistência de IA no desenvolvimento por meio do OpenCode.
+
 Um agradecimento especial aos criadores que inspiraram a Felidbar:
 
 - [MrDLingters](https://github.com/MrDLingters) — [Akira](https://github.com/MrDLingters/Akira_YASB), [Shibumi](https://github.com/MrDLingters/Shibumi_YASB), [Okinami](https://github.com/MrDLingters/Okinami_YASB) e [Kirakira](https://github.com/MrDLingters/Kirakira_YASB)
