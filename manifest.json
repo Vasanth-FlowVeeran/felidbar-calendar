@@ -3,6 +3,6 @@
   "type": "config",
   "title": "Felidbar",
   "description": "A compact bar for any screen edge, with adaptive colors, customizable pill groups and a bilingual setup guide.",
-  "version": 3,
+  "version": 2,
   "released": "2026-12-23"
 }

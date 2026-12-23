@@ -1,16 +1,10 @@
 [
   {
-    "version": 3,
+    "version": 2,
     "date": "2026-12-23",
     "changes": [
       "Subscribe to read-only iCalendar feeds in Day. See recurring events, meeting links and the next appointment alongside local reminders.",
-      "Use the QML filename declared by namespaced addons when previewing disabled widgets such as amnweb.agenda."
-    ]
-  },
-  {
-    "version": 2,
-    "date": "2026-12-21",
-    "changes": [
+      "Use the QML filename declared by namespaced addons when previewing disabled widgets such as amnweb.agenda.",
       "Open the forecast from the temperature or the calendar from the clock. Both views share a panel, and the date follows the clock color.",
       "Switch between Notes and Tasks in one panel. Keep separate data files and restore the position and visibility of the combined widgets from saved layouts.",
       "Refresh tray icons after startup and on demand. Bring newly registered apps into view without changing the saved order, and release hidden tray rows when the panel closes.",

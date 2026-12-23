@@ -24,7 +24,7 @@ Run YASB as a regular Windows user. Check that **Segoe UI Variable**, **Material
 yasbc addons install scartoni.felidbar
 ```
 
-This installs the latest approved catalog version. For **v3** and its calendar changes, use the manual installation below until the catalog catches up.
+This installs the latest approved catalog version. For **v2** and its calendar changes, use the manual installation below until v2 is available in the catalog.
 
 **Future updates:** Back up your active `config.yaml`, run `yasbc addons update scartoni.felidbar` and restart YASB. If you customized the bar, check the [layout recovery steps](#recovering-a-layout-after-an-update).
 
@@ -71,7 +71,7 @@ Felidbar saves the **applied** layout in `layout.json` in its data folder. When 
 
 Recovery applies automatically to an unchanged default configuration. Back up custom YAML, including extra bars, duplicate widget IDs and custom screen lists, separately.
 
-## Calendar subscriptions (v3)
+## Calendar subscriptions (v2)
 
 Click the time and select the calendar icon beside the pin. Name your calendar and paste its **iCal subscription link** (HTTPS or webcal). For Google Calendar, use the secret address in iCal format. For Outlook, use the published ICS link. For iCloud, use a shared calendar link only if you are comfortable with its sharing settings. A web page or sign-in link will not work.
 

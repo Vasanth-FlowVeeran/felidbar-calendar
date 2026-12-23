@@ -24,7 +24,7 @@ Execute o YASB como usuário comum do Windows. Confira se **Segoe UI Variable**,
 yasbc addons install scartoni.felidbar
 ```
 
-O comando instala a última versão aprovada no catálogo do YASB. Para obter a **v3** com as mudanças no calendário, siga a instalação manual abaixo até o catálogo ser atualizado.
+O comando instala a última versão aprovada no catálogo do YASB. Para obter a **v2** com as mudanças no calendário, siga a instalação manual abaixo até a v2 estar disponível no catálogo.
 
 **Atualizações futuras:** faça uma cópia do `config.yaml` ativo, execute `yasbc addons update scartoni.felidbar` e reinicie o YASB. Se personalizou a barra, confira [como recuperar o layout](#recuperar-o-layout-após-uma-atualização).
 
@@ -71,7 +71,7 @@ A Felidbar salva o layout **aplicado** em `layout.json` na pasta de dados. Quand
 
 A recuperação é automática sobre a configuração padrão intacta. Mantenha um backup de alterações manuais, como barras extras, IDs de widgets repetidos e listas personalizadas de monitores.
 
-## Assinaturas de calendários (v3)
+## Assinaturas de calendários (v2)
 
 Clique na hora e selecione o ícone de calendário ao lado do alfinete. Dê um nome ao calendário e cole o **link de assinatura iCal** (HTTPS ou webcal). No Google Agenda, use o endereço secreto no formato iCal. No Outlook, use o link ICS publicado. No iCloud, use um link compartilhado apenas se concordar com as condições de compartilhamento. Links de páginas ou de login não funcionam.
 
