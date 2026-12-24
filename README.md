@@ -41,24 +41,19 @@ Use `yasbc addons update scartoni.felidbar` for catalog-managed updates. The v2 
 
 Illustrative previews use sample data. Click an image to open it at full size.
 
+[![Classic and Pills, full-width and floating](.github/assets/01-Make-it-yours.png)](.github/assets/01-Make-it-yours.png)
+
+[![Adaptive colors](.github/assets/02-Adaptive-colors.png)](.github/assets/02-Adaptive-colors.png)
+
 | Control Center | Everyday essentials |
 | :---: | :---: |
-| [![Control Center](.github/assets/03-Control-Center.png)](.github/assets/03-Control-Center.png) | [![Notes, tasks, calendar and forecast](.github/assets/04-Everyday-essentials.png)](.github/assets/04-Everyday-essentials.png) |
+| [![Control Center](.github/assets/03-Control-Center.png)](.github/assets/03-Control-Center.png) | [![Everyday essentials](.github/assets/04-Everyday-essentials.png)](.github/assets/04-Everyday-essentials.png) |
 | **Quick tools** | **Hardware Monitor** |
-| [![Notifications, updates, tray and Komorebi](.github/assets/07-Quick-Tools.png)](.github/assets/07-Quick-Tools.png) | [![Hardware Monitor](.github/assets/05-Hardware-Monitor.png)](.github/assets/05-Hardware-Monitor.png) |
-
-<details>
-<summary>More previews: appearance, settings and cover</summary>
-
-| Classic and Pills | Adaptive colors |
-| :---: | :---: |
-| [![Bar formats](.github/assets/01-Make-it-yours.png)](.github/assets/01-Make-it-yours.png) | [![Adaptive colors](.github/assets/02-Adaptive-colors.png)](.github/assets/02-Adaptive-colors.png) |
+| [![Quick tools](.github/assets/07-Quick-Tools.png)](.github/assets/07-Quick-Tools.png) | [![Hardware Monitor](.github/assets/05-Hardware-Monitor.png)](.github/assets/05-Hardware-Monitor.png) |
 
 [![Settings and customization](.github/assets/06-Settings-Customization.png)](.github/assets/06-Settings-Customization.png)
 
 <p align="center"><a href=".github/assets/00-Cover.png"><img src=".github/assets/00-Cover.png" alt="Felidbar cover" width="240"></a></p>
-
-</details>
 
 ## Make it yours
 
@@ -74,7 +69,7 @@ Open **Getting Started** or right-click the bar to access **Settings**. Change t
 <summary>More usage and layout recovery details</summary>
 
 - The tray has List and five-column Compact modes. Compatible Logitech devices appear when detected. The temperature opens the forecast; the clock opens the calendar.
-- Notes autosave and blank notes are removed on exit. Task edits confirm on Enter, outside click or panel close; Esc cancels. New unsubmitted tasks stay in memory without a timeout until submitted or YASB reloads. Expand truncated tasks to read them.
+- **Notes and tasks:** quick notes and task management in a shared panel.
 
 ### Applying layout changes
 

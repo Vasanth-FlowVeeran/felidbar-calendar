@@ -41,24 +41,19 @@ Use `yasbc addons update scartoni.felidbar` para atualizar instalações gerenci
 
 As prévias ilustrativas usam dados de exemplo. Clique na imagem para abrir em tamanho original.
 
+[![Clássico e Pílulas, barra de largura completa e flutuante](.github/assets/01-Make-it-yours.png)](.github/assets/01-Make-it-yours.png)
+
+[![Cores adaptáveis](.github/assets/02-Adaptive-colors.png)](.github/assets/02-Adaptive-colors.png)
+
 | Central de Controle | Dia a dia |
 | :---: | :---: |
-| [![Central de Controle](.github/assets/03-Control-Center.png)](.github/assets/03-Control-Center.png) | [![Notas, tarefas, calendário e previsão](.github/assets/04-Everyday-essentials.png)](.github/assets/04-Everyday-essentials.png) |
+| [![Central de Controle](.github/assets/03-Control-Center.png)](.github/assets/03-Control-Center.png) | [![Dia a dia](.github/assets/04-Everyday-essentials.png)](.github/assets/04-Everyday-essentials.png) |
 | **Ferramentas rápidas** | **Monitor de hardware** |
-| [![Notificações, atualizações, bandeja e Komorebi](.github/assets/07-Quick-Tools.png)](.github/assets/07-Quick-Tools.png) | [![Monitor de hardware](.github/assets/05-Hardware-Monitor.png)](.github/assets/05-Hardware-Monitor.png) |
-
-<details>
-<summary>Mais prévias: aparência, configurações e capa</summary>
-
-| Clássico e Pílulas | Cores adaptáveis |
-| :---: | :---: |
-| [![Formatos da barra](.github/assets/01-Make-it-yours.png)](.github/assets/01-Make-it-yours.png) | [![Cores adaptáveis](.github/assets/02-Adaptive-colors.png)](.github/assets/02-Adaptive-colors.png) |
+| [![Ferramentas rápidas](.github/assets/07-Quick-Tools.png)](.github/assets/07-Quick-Tools.png) | [![Monitor de hardware](.github/assets/05-Hardware-Monitor.png)](.github/assets/05-Hardware-Monitor.png) |
 
 [![Configurações e personalização](.github/assets/06-Settings-Customization.png)](.github/assets/06-Settings-Customization.png)
 
 <p align="center"><a href=".github/assets/00-Cover.png"><img src=".github/assets/00-Cover.png" alt="Capa da Felidbar" width="240"></a></p>
-
-</details>
 
 ## Personalização
 
@@ -74,7 +69,7 @@ Abra **Primeiros passos** ou clique com o botão direito na barra para acessar *
 <summary>Mais detalhes de uso e recuperação de layout</summary>
 
 - A bandeja tem os modos Lista e Compacto, com cinco ícones por linha. Periféricos Logitech compatíveis aparecem quando detectados. A temperatura abre a previsão; o relógio abre o calendário.
-- Notas são salvas enquanto você digita; notas vazias são removidas ao sair. Edições de tarefas confirmam com Enter, clique fora ou fechamento do painel; Esc cancela. Novas tarefas não enviadas ficam na memória sem expiração até serem adicionadas ou o YASB recarregar. Expanda o texto cortado para ler tudo.
+- **Notas e tarefas:** notas rápidas e organização de tarefas em um painel compartilhado.
 
 ### Como aplicar mudanças de layout
 
