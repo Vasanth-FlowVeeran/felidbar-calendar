@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Layouts
 import "../../themes/ColorSchemes"
 
 ItemDelegate {
@@ -19,10 +18,16 @@ ItemDelegate {
     required property int priority
     required property string group
     required property real created
+    required property bool opened
+    signal toggleRequested()
 
     readonly property bool done: group === "done"
     readonly property bool late: group === "overdue"
     readonly property bool editingInline: controller.editingUid === uid
+    readonly property bool expanded: opened && expandable
+    readonly property bool expandable: collapsedWidth > 0 && measurement.advanceWidth > collapsedWidth
+    readonly property real collapsedWidth: availableWidth - taskName.x - (deadline ? dateBadge.width + 6 : 0)
+    property bool sliding: false
     readonly property bool active: hovered || (controller.taskOptionsVisible && menu.uid === uid)
     readonly property bool hasPriority: !done && priority > 0
     readonly property string priorityLabel: !hasPriority ? ""
@@ -33,7 +38,8 @@ ItemDelegate {
         : group === "today" ? controller.settings.todayColor : controller.settings.popupSecondaryTextColor
 
     width: ListView.view?.width ?? 0
-    implicitHeight: editingInline ? inlineLoader.implicitHeight + 16 : 44
+    implicitHeight: editingInline ? inlineLoader.implicitHeight + 16
+        : expanded ? 44 + Math.ceil(taskName.implicitHeight) : 44
     height: implicitHeight
     leftInset: 0
     rightInset: task.ListView.view?.contentHeight > task.ListView.view?.height ? metrics.scrollGutter : 0
@@ -48,6 +54,29 @@ ItemDelegate {
     Accessible.name: text
     Accessible.description: [deadline, priorityLabel].filter(Boolean).join(", ")
     onDoubleClicked: if (!editingInline) controller.openEditor(uid)
+
+    // Measure without the chevron so it cannot cause its own truncation.
+    TextMetrics {
+        id: measurement
+        font: taskName.font
+        text: task.controller.singleLine(task.text)
+    }
+
+    Behavior on implicitHeight {
+        enabled: task.sliding && !task.editingInline
+        NumberAnimation {
+            duration: 160
+            easing.type: Easing.OutCubic
+            onRunningChanged: {
+                if (running)
+                    return
+                task.sliding = false
+                const list = task.ListView.view
+                if (task.expanded && list)
+                    list.positionViewAtIndex(task.index, task.height > list.height ? ListView.Beginning : ListView.Contain)
+            }
+        }
+    }
 
     ToolTip {
         id: info
@@ -109,14 +138,15 @@ ItemDelegate {
         })
     }
 
-    contentItem: RowLayout {
+    contentItem: Item {
         visible: !task.editingInline
-        spacing: 6
+        clip: task.sliding
 
         CheckBox {
             id: doneToggle
-            Layout.preferredWidth: 26
-            Layout.preferredHeight: 30
+            width: 26
+            height: 30
+            y: 3
             checked: task.done
             Accessible.name: task.text
             Accessible.description: task.Accessible.description
@@ -149,11 +179,17 @@ ItemDelegate {
         }
 
         Text {
-            Layout.fillWidth: true
-            Layout.minimumWidth: 0
-            text: task.controller.singleLine(task.text)
+            id: taskName
+            x: doneToggle.width + 6
+            y: task.expanded ? 4 : 0
+            width: Math.max(0, task.expanded ? task.availableWidth - x
+                : task.collapsedWidth - (task.expandable ? disclosure.width + 6 : 0))
+            height: task.expanded ? implicitHeight : 36
+            verticalAlignment: Text.AlignVCenter
+            text: task.expanded ? task.text : measurement.text
             textFormat: Text.PlainText
-            elide: Text.ElideRight
+            wrapMode: task.expanded ? Text.Wrap : Text.NoWrap
+            elide: task.expanded ? Text.ElideNone : Text.ElideRight
             color: task.done ? task.controller.settings.popupSecondaryTextColor : task.controller.settings.popupTextColor
             font.family: task.controller.settings.popupFont.family
             font.pixelSize: task.controller.settings.popupFont.pixelSize
@@ -162,9 +198,12 @@ ItemDelegate {
         }
 
         Rectangle {
+            id: dateBadge
             visible: task.deadline !== ""
-            Layout.preferredWidth: Math.min(task.controller.settings.dateWidth, Math.max(58, dateText.implicitWidth + 16))
-            Layout.preferredHeight: 23
+            x: task.expanded ? taskName.x : task.availableWidth - width
+            y: task.expanded ? taskName.y + taskName.height + 4 : 6
+            width: Math.min(task.controller.settings.dateWidth, Math.max(58, dateText.implicitWidth + 16))
+            height: 23
             radius: 8
             color: Qt.alpha(task.late || task.group === "today" ? task.tone : task.ink, 0.15)
             Text {
@@ -181,5 +220,36 @@ ItemDelegate {
             }
         }
 
+        ToolButton {
+            id: disclosure
+            visible: task.expandable
+            width: 28
+            height: 28
+            x: (task.expanded || !task.deadline ? task.availableWidth : dateBadge.x - 6) - width
+            y: task.expanded ? taskName.y + taskName.height + 2 : 4
+            padding: 0
+            Accessible.expanded: task.expanded
+            Accessible.name: ColorSchemes.translate(task.expanded ? "notifications.collapse" : "notifications.expand").arg(task.text)
+            onClicked: {
+                task.sliding = true
+                task.toggleRequested()
+            }
+            HoverHandler { cursorShape: Qt.PointingHandCursor }
+            background: Rectangle {
+                radius: 10
+                color: Qt.alpha(task.tone, disclosure.down ? 0.22 : disclosure.hovered ? 0.13 : 0)
+                border.width: disclosure.visualFocus ? 2 : 0
+                border.color: task.tone
+            }
+            contentItem: Text {
+                text: task.expanded ? "\ue5ce" : "\ue5cf"
+                font.family: task.controller.theme.popup.iconFont.family
+                font.pixelSize: 18
+                color: task.ink
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                Accessible.ignored: true
+            }
+        }
     }
 }

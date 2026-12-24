@@ -7,6 +7,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Yasb
 import Yasb.Bar as Bars
+import Yasb.Common as Common
 import Yasb.Themes
 import "MoonPhase.js" as MoonPhase
 import "../../components"
@@ -59,15 +60,12 @@ Item {
     required property Bars.BarBase bar
     readonly property bool showText: bar.widgetText.Clock
     property string formattedTime: ""
-    readonly property string shortDate: vertical || showAlternate || bar.compactLabels ? "" : dateStamp
+    readonly property string shortDate: showAlternate || bar.compactLabels ? "" : dateStamp
     property string dateStamp: ""
     property bool forecastOpen: false
-    readonly property bool vertical: bar.vertical
-    readonly property int gap: vertical ? 6 : 8
-    implicitWidth: vertical ? Math.max(sky.implicitWidth, timeLabel.implicitWidth)
-        : sky.implicitWidth + gap + 1 + gap + timeLabel.implicitWidth
-    implicitHeight: vertical ? sky.implicitHeight + gap + 1 + gap + timeLabel.implicitHeight
-        : Math.max(sky.implicitHeight, timeLabel.implicitHeight)
+    readonly property int gap: 8
+    implicitWidth: sky.implicitWidth + 2 * gap + 1 + timeLabel.implicitWidth
+    implicitHeight: Math.max(sky.implicitHeight, timeLabel.implicitHeight)
 
     readonly property ReminderStore reminderStore: ReminderStore {}
     readonly property bool showHolidays: ColorSchemes.options.showHolidays
@@ -97,7 +95,6 @@ Item {
         ? (bar.compactLabels ? "dd MMM" : settings.alternateFormat) : settings.timePattern
     readonly property string timeZone: settings.timeZones.length > 0
         ? settings.timeZones[timeZoneIndex % settings.timeZones.length] : ""
-    readonly property string edge: bar.edge
 
     function nextTick(): int {
         const time = new Date()
@@ -121,8 +118,7 @@ Item {
     }
 
     function refresh() {
-        const verticalFormat = showAlternate ? "dd\nMM" : settings.timePattern.replace(":", "\n").replace(" AP", "\nAP")
-        formattedTime = zones.format(timeZone, bar.vertical ? verticalFormat : activeFormat, settings.locale)
+        formattedTime = zones.format(timeZone, activeFormat, settings.locale)
         dateStamp = zones.format(timeZone, "ddd dd", settings.locale).replace(/\./g, "").toUpperCase()
         if (calendar.visible)
             calendar.refreshNow()
@@ -158,6 +154,7 @@ Item {
             weatherLoader.item.reset()
         } else {
             calendarLoader.active = true
+            calendar.view.tab = 0
             if (opening || !calendar.daysActive) {
                 calendar.refreshNow()
                 calendar.showToday()
@@ -185,9 +182,8 @@ Item {
         const start = mapToGlobal(0, 0)
         const center = bar.mapToGlobal(bar.width / 2, bar.height / 2)
         // Center along the bar while keeping the clock as the click anchor.
-        calendar.horizontalOffset = bar.vertical ? 0 : center.x - start.x - width / 2
-        calendar.verticalOffset = bar.vertical ? center.y - start.y - height / 2 : 0
-        calendar.placeOnMonitor(clock, edge, settings.popupGap, "center")
+        calendar.horizontalOffset = center.x - start.x - width / 2
+        calendar.placeOnMonitor(clock, settings.popupGap, "center")
     }
 
     WeatherStrip {
@@ -196,30 +192,29 @@ Item {
         panel: calendar
         anchorItem: clock
         selected: clock.forecastOpen
-        width: clock.vertical ? parent.width : implicitWidth
-        height: clock.vertical ? implicitHeight : parent.height
+        width: implicitWidth
+        height: parent.height
         onRequested: clock.showPage(true, true)
         onBackRequested: clock.showPage(false)
     }
 
     Rectangle {
         id: divider
-        x: clock.vertical ? (parent.width - width) / 2 : sky.width + clock.gap
-        y: clock.vertical ? sky.height + clock.gap : (parent.height - height) / 2
-        width: clock.vertical ? 16 : 1
-        height: clock.vertical ? 1 : 16
+        x: sky.width + clock.gap
+        y: (parent.height - height) / 2
+        width: 1
+        height: 16
         color: Qt.alpha(clock.settings.accentColor, 0.30)
     }
 
     Label {
         id: timeLabel
-        x: clock.vertical ? 0 : divider.x + 1 + clock.gap
-        y: clock.vertical ? divider.y + 1 + clock.gap : 0
-        width: clock.vertical ? parent.width : implicitWidth
-        height: clock.vertical ? implicitHeight : parent.height
+        x: divider.x + 1 + clock.gap
+        width: implicitWidth
+        height: parent.height
         rightPadding: dateLabel.visible ? dateLabel.implicitWidth + 7 : 0
         verticalAlignment: Text.AlignVCenter
-        horizontalAlignment: clock.vertical ? Text.AlignHCenter : Text.AlignLeft
+        horizontalAlignment: Text.AlignLeft
         text: clock.showText ? clock.formattedTime : "\ue935"
         font: clock.showText ? clock.settings.font : clock.theme.bar.iconFont
         color: clockHover.color
@@ -262,8 +257,7 @@ Item {
             id: clockArea
 
             anchors.fill: parent
-            anchors.leftMargin: clock.vertical ? 0 : -clock.gap
-            anchors.topMargin: clock.vertical ? -clock.gap : 0
+            anchors.leftMargin: -clock.gap
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
@@ -280,7 +274,6 @@ Item {
 
     Component.onCompleted: refresh()
     onActiveFormatChanged: refresh()
-    onVerticalChanged: if (zones && tick) refresh()
     onTimeZoneChanged: refresh()
     Component.onDestruction: {
         restoreBarActivation()
@@ -505,10 +498,15 @@ Item {
         property color tone: clock.settings.accentColor
         property bool filled: false
         property string leadingGlyph: ""
+        property int glyphSize: 14
+        property real cornerRadius: height / 2
         property string trailingGlyph: ""
-        readonly property color fill: !enabled ? clock.settings.popupCardColor : filled ? tone
-            : Qt.tint(clock.settings.popupColor, Qt.alpha(tone, down ? 0.29 : hovered ? 0.24 : 0.13))
-        readonly property color ink: !enabled ? clock.theme.colors.textDisabled
+        property color baseSurface: clock.settings.popupColor
+        property color disabledFill: clock.settings.popupCardColor
+        property color disabledInk: clock.theme.colors.textDisabled
+        readonly property color fill: !enabled ? disabledFill : filled ? tone
+            : Qt.tint(baseSurface, Qt.alpha(tone, down ? 0.29 : hovered ? 0.24 : 0.13))
+        readonly property color ink: !enabled ? disabledInk
             : filled ? clock.filledText(fill) : clock.surfaceText(tone, fill)
 
         implicitWidth: Math.max(34, implicitContentWidth + leftPadding + rightPadding)
@@ -534,7 +532,7 @@ Item {
                     visible: control.leadingGlyph !== ""
                     text: control.leadingGlyph
                     font.family: clock.theme.popup.iconFont.family
-                    font.pixelSize: 14
+                    font.pixelSize: control.glyphSize
                     color: control.ink
                     Accessible.ignored: true
                 }
@@ -556,7 +554,7 @@ Item {
             }
         }
         background: Rectangle {
-            radius: control.down ? 10 : height / 2
+            radius: control.down ? 10 : control.cornerRadius
             color: control.fill
             border.width: control.visualFocus ? 1 : 0
             border.color: control.filled ? clock.filledText(control.tone) : control.tone
@@ -564,32 +562,291 @@ Item {
         }
     }
 
-    component ReminderField: TextField {
+    component DayField: TextField {
         id: field
 
         required property string caption
+        property bool compact: false
         Layout.fillWidth: true
-        implicitHeight: 50
+        implicitHeight: compact ? 41 : 50
         leftPadding: 10
         rightPadding: 10
-        topPadding: 16
+        topPadding: compact ? 13 : 16
         bottomPadding: 0
         font: clock.settings.popupFont
         color: clock.settings.popupTextColor
         placeholderTextColor: clock.settings.popupSecondaryColor
         selectByMouse: true
+        Accessible.name: caption
         PopupText {
             x: 10
-            y: 5
+            y: field.compact ? 4 : 5
             text: field.caption
-            font.pixelSize: 11
+            font.pixelSize: field.compact ? 10 : 11
             color: field.activeFocus ? clock.settings.accentColor : clock.settings.popupSecondaryColor
         }
         background: Rectangle {
             radius: 12
             color: clock.settings.popupColor
-            border.width: field.activeFocus ? 1 : 0
+            border.width: field.activeFocus || field.compact ? 1 : 0
+            border.color: field.activeFocus ? clock.settings.accentColor
+                : Qt.tint(clock.theme.colors.cardBorder, Qt.alpha(clock.settings.popupSecondaryColor, 0.18))
+        }
+    }
+
+    AlarmClock { id: alarms }
+
+    Common.PopupWindow {
+        id: alert
+        readonly property var ring: alarms.ringing
+        objectName: "dayAlert"
+        title: ColorSchemes.translate(ring?.kind === "timer" ? "day.timer" : "day.alarm")
+        width: Math.min(336, clock.Screen.width - 16)
+        height: alertContent.implicitHeight + 28
+        flags: Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
+            | Qt.NoDropShadowWindowHint | Qt.WindowDoesNotAcceptFocus
+        onRingChanged: {
+            if (ring) {
+                place(clock, clock.bar.edge, clock.settings.popupGap, "center")
+                show()
+            } else {
+                hide()
+            }
+        }
+        Rectangle {
+            anchors.fill: parent
+            radius: clock.settings.popupRadius
+            color: clock.settings.popupColor
             border.color: clock.settings.accentColor
+            ColumnLayout {
+                id: alertContent
+                anchors.fill: parent
+                anchors.margins: 14
+                spacing: 8
+                PopupText {
+                    text: alert.title + " · " + Qt.formatTime(new Date(alert.ring?.at ?? 0), clock.settings.timePattern)
+                }
+                PopupText {
+                    Layout.fillWidth: true
+                    visible: text.length > 0
+                    text: alert.ring?.name ?? ""
+                    font: clock.settings.popupTitleFont
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 3
+                    elide: Text.ElideRight
+                }
+                RowLayout {
+                    CalendarButton {
+                        Layout.fillWidth: true
+                        text: ColorSchemes.translate("day.snooze").arg(5)
+                        onClicked: alarms.snooze(5)
+                    }
+                    CalendarButton {
+                        Layout.fillWidth: true
+                        text: ColorSchemes.translate("notifications.dismiss")
+                        filled: true
+                        onClicked: alarms.stop()
+                    }
+                }
+            }
+        }
+    }
+
+    component ClockTools: ColumnLayout {
+        id: page
+        required property bool timers
+        property int editing: 0
+        property var days: []
+        readonly property int duration: Number(hours.text) * 3600 + Number(minutes.text) * 60 + Number(seconds.text)
+        spacing: 8
+
+        function digits(value: int): string {
+            return String(value).padStart(2, "0")
+        }
+
+        function remaining(value: int): string {
+            return digits(Math.floor(value / 3600)) + ":" + digits(Math.floor(value / 60) % 60) + ":" + digits(value % 60)
+        }
+
+        function weekday(day: int): string {
+            return calendar.locale.standaloneDayName(day + 1, Locale.ShortFormat).replace(/\.$/, "")
+        }
+
+        function edit(entry: var) {
+            editing = entry?.id ?? 0
+            days = entry?.days ?? []
+            labelField.text = entry?.name ?? ""
+            hours.text = digits(entry?.hour ?? 7)
+            minutes.text = digits(entry?.minute ?? 0)
+            calendar.view.contentY = 0
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: form.implicitHeight + 20
+            radius: 20
+            color: clock.settings.popupCardColor
+            ColumnLayout {
+                id: form
+                anchors.fill: parent
+                anchors.margins: 10
+                spacing: 8
+                DayField {
+                    id: labelField
+                    caption: ColorSchemes.translate("day.name")
+                    maximumLength: 80
+                }
+                RowLayout {
+                    DayField {
+                        id: hours
+                        caption: ColorSchemes.translate(page.timers ? "day.hours" : "day.localHour")
+                        text: page.timers ? "00" : "07"
+                        maximumLength: 2
+                        validator: RegularExpressionValidator { regularExpression: page.timers ? /[0-9]{1,2}/ : /([01]?[0-9]|2[0-3])/ }
+                    }
+                    DayField {
+                        id: minutes
+                        caption: ColorSchemes.translate("day.minutes")
+                        text: page.timers ? "05" : "00"
+                        maximumLength: 2
+                        validator: RegularExpressionValidator { regularExpression: /[0-5]?[0-9]/ }
+                    }
+                    DayField {
+                        id: seconds
+                        visible: page.timers
+                        caption: ColorSchemes.translate("day.seconds")
+                        text: "00"
+                        maximumLength: 2
+                        validator: minutes.validator
+                    }
+                }
+                PopupText {
+                    visible: !page.timers
+                    text: ColorSchemes.translate(page.days.length ? "day.repeat" : "day.once")
+                    color: clock.settings.popupSecondaryColor
+                }
+                RowLayout {
+                    visible: !page.timers
+                    spacing: 4
+                    Repeater {
+                        model: page.timers ? 0 : 7
+                        delegate: CalendarButton {
+                            required property int index
+                            Layout.fillWidth: true
+                            leftPadding: 0
+                            rightPadding: 0
+                            text: page.weekday(index)
+                            Accessible.name: calendar.locale.standaloneDayName(index + 1)
+                            Accessible.checked: filled
+                            Accessible.checkable: true
+                            filled: page.days.includes(index)
+                            onClicked: page.days = filled ? page.days.filter(d => d !== index) : [...page.days, index]
+                        }
+                    }
+                }
+                RowLayout {
+                    CalendarButton {
+                        visible: page.editing !== 0
+                        text: ColorSchemes.translate("common.cancel")
+                        onClicked: page.edit(null)
+                    }
+                    CalendarButton {
+                        Layout.fillWidth: true
+                        filled: true
+                        text: ColorSchemes.translate(page.timers ? "day.start" : page.editing ? "common.save" : "day.add")
+                        enabled: hours.acceptableInput && minutes.acceptableInput
+                            && (!page.timers || (seconds.acceptableInput && page.duration > 0))
+                        onClicked: {
+                            if (page.timers) {
+                                alarms.runTimer(page.duration, labelField.text.trim())
+                                labelField.clear()
+                            } else {
+                                alarms.saveAlarm(page.editing, Number(hours.text), Number(minutes.text), page.days, labelField.text.trim())
+                                page.edit(null)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Repeater {
+            model: page.timers ? alarms.timers : alarms.alarms
+            delegate: Rectangle {
+                id: row
+                required property var modelData
+                readonly property var entry: modelData
+                Layout.fillWidth: true
+                implicitHeight: controls.implicitHeight + 20
+                radius: 16
+                color: clock.settings.popupCardColor
+                RowLayout {
+                    id: controls
+                    anchors.fill: parent
+                    anchors.margins: 10
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        spacing: 2
+                        PopupText {
+                            font: clock.settings.popupTitleFont
+                            text: page.timers
+                                ? page.remaining(row.entry.paused || Math.max(0, Math.ceil((row.entry.endsAt - alarms.now) / 1000)))
+                                : Qt.formatTime(new Date(2000, 0, 1, row.entry.hour, row.entry.minute), clock.settings.timePattern)
+                        }
+                        PopupText {
+                            Layout.fillWidth: true
+                            visible: text.length > 0
+                            text: row.entry.name
+                            elide: Text.ElideRight
+                            id: alarmName
+                            InternalToolTip {
+                                theme: clock.theme
+                                requested: nameHover.hovered && alarmName.truncated
+                                text: alarmName.text
+                            }
+                            HoverHandler { id: nameHover }
+                        }
+                        PopupText {
+                            Layout.fillWidth: true
+                            visible: !page.timers
+                            color: clock.settings.popupSecondaryColor
+                            font: clock.settings.popupSmallFont
+                            wrapMode: Text.Wrap
+                            text: page.timers ? "" : row.entry.snoozedUntil
+                                ? ColorSchemes.translate("day.until").arg(Qt.formatTime(new Date(row.entry.snoozedUntil), clock.settings.timePattern))
+                                : row.entry.days.length ? row.entry.days.map(d => page.weekday(d)).join(" · ")
+                                : ColorSchemes.translate("day.once")
+                        }
+                    }
+                    CalendarButton {
+                        visible: !page.timers
+                        filled: !!row.entry.on
+                        text: ColorSchemes.translate(filled ? "common.enabled" : "common.disabled")
+                        onClicked: alarms.turnAlarm(row.entry.id, !row.entry.on)
+                    }
+                    CalendarButton {
+                        leadingGlyph: page.timers ? (row.entry.paused ? "\ue037" : "\ue034") : "\ue3c9"
+                        Accessible.name: ColorSchemes.translate(page.timers ? (row.entry.paused ? "day.resume" : "common.pause") : "common.edit")
+                        onClicked: {
+                            if (!page.timers) page.edit(row.entry)
+                            else if (row.entry.paused) alarms.resumeTimer(row.entry.id)
+                            else alarms.pauseTimer(row.entry.id)
+                        }
+                    }
+                    CalendarButton {
+                        leadingGlyph: page.timers ? "\ue5cd" : "\ue872"
+                        tone: clock.settings.reminderColor
+                        Accessible.name: ColorSchemes.translate(page.timers ? "common.cancel" : "common.delete")
+                        onClicked: {
+                            if (page.timers) alarms.cancelTimer(row.entry.id)
+                            else {
+                                if (page.editing === row.entry.id) page.edit(null)
+                                alarms.removeAlarm(row.entry.id)
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -604,120 +861,232 @@ Item {
         return [settings.accentColor, settings.currentDayColor, settings.holidayColor, settings.reminderColor][index]
     }
 
+    component AgendaAction: CalendarButton {
+        implicitWidth: 34
+        leftPadding: 0
+        rightPadding: 0
+        cornerRadius: 12
+        glyphSize: 23
+        baseSurface: Qt.tint(clock.settings.popupColor, Qt.alpha(clock.settings.accentColor, 0.05))
+        tone: Qt.tint(clock.settings.popupTextColor, Qt.alpha(clock.settings.accentColor, 0.52))
+    }
+
     component SubscriptionForm: ColumnLayout {
         id: subscriptions
+        readonly property alias handle: managerTitle
         property string removing: ""
-        spacing: 8
+        spacing: 5
         RowLayout {
-            PopupText {
-                Layout.fillWidth: true
-                text: ColorSchemes.translate("agenda.title")
-                font: clock.settings.popupTitleFont
-                elide: Text.ElideRight
+            Layout.fillWidth: true
+            spacing: 10
+            AgendaAction {
+                leadingGlyph: "\ue5c4"
+                Accessible.name: ColorSchemes.translate("barMenu.back")
+                onClicked: calendar.manageFeeds = false
             }
-            CalendarButton {
+            Item {
+                id: managerTitle
+                Layout.fillWidth: true
+                Layout.preferredHeight: 34
+                PopupText {
+                    anchors.fill: parent
+                    verticalAlignment: Text.AlignVCenter
+                    text: ColorSchemes.translate("agenda.title")
+                    font.pixelSize: 21
+                    font.weight: Font.DemiBold
+                    Accessible.role: Accessible.Heading
+                    elide: Text.ElideRight
+                }
+            }
+            AgendaAction {
                 leadingGlyph: "\ue5d5"
                 Accessible.name: ColorSchemes.translate("agenda.refresh")
                 enabled: !Feeds.pending && Feeds.sources.some(c => c.visible)
                 onClicked: Feeds.refresh(true)
             }
-            CalendarButton {
-                leadingGlyph: "\ue5cd"
-                Accessible.name: ColorSchemes.translate("calendar.calendar")
-                onClicked: calendar.manageFeeds = false
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            PopupText {
+                Layout.fillWidth: true
+                text: ColorSchemes.translate("agenda.connected")
+                font.weight: Font.DemiBold
+                color: clock.settings.popupSecondaryColor
+                Accessible.role: Accessible.Heading
+            }
+            Rectangle {
+                implicitWidth: 42
+                implicitHeight: 23
+                radius: 11
+                color: Qt.tint(clock.settings.popupColor, Qt.alpha(clock.settings.accentColor, 0.2))
+                PopupText {
+                    anchors.centerIn: parent
+                    text: String(Feeds.sources.length)
+                    font.weight: Font.DemiBold
+                    color: clock.surfaceText(clock.settings.accentColor, parent.color)
+                }
             }
         }
         Repeater {
             model: Feeds.sources
-            delegate: RowLayout {
+            delegate: Rectangle {
                 id: sourceRow
                 required property var modelData
                 readonly property bool confirm: subscriptions.removing === modelData.id
-                Rectangle {
-                    implicitWidth: 10
-                    implicitHeight: 10
-                    radius: 5
-                    color: clock.feedColor(sourceRow.modelData.color)
-                }
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 2
-                    PopupText {
+                Layout.fillWidth: true
+                implicitHeight: Math.max(57, sourceContent.implicitHeight + 14)
+                radius: 17
+                color: Qt.tint(clock.settings.popupCardColor, Qt.alpha(clock.settings.accentColor, 0.05))
+                RowLayout {
+                    id: sourceContent
+                    anchors.fill: parent
+                    anchors.leftMargin: 10
+                    anchors.rightMargin: 10
+                    spacing: 6
+                    Rectangle {
+                        implicitWidth: 14
+                        implicitHeight: 14
+                        radius: 7
+                        color: clock.feedColor(sourceRow.modelData.color)
+                    }
+                    ColumnLayout {
                         Layout.fillWidth: true
-                        text: sourceRow.confirm ? ColorSchemes.translate("common.deleteConfirmation").arg(sourceRow.modelData.name)
-                            : sourceRow.modelData.name
-                        wrapMode: Text.Wrap
+                        Layout.minimumWidth: 0
+                        Layout.leftMargin: 2
+                        spacing: 1
+                        PopupText {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            text: sourceRow.confirm ? ColorSchemes.translate("common.deleteConfirmation").arg(sourceRow.modelData.name)
+                                : sourceRow.modelData.name
+                            font.pixelSize: 14
+                            font.weight: Font.DemiBold
+                            wrapMode: Text.Wrap
+                        }
+                        PopupText {
+                            Layout.fillWidth: true
+                            text: !sourceRow.modelData.visible ? ColorSchemes.translate("agenda.hidden")
+                                : Feeds.pending === sourceRow.modelData.id ? ColorSchemes.translate("agenda.syncing")
+                                : Feeds.failures[sourceRow.modelData.id] ? ColorSchemes.translate("agenda.failed")
+                                : ColorSchemes.translate("agenda.active")
+                            font.pixelSize: 11
+                            color: clock.settings.popupSecondaryColor
+                            wrapMode: Text.Wrap
+                        }
                     }
-                    PopupText {
-                        Layout.fillWidth: true
-                        visible: text !== ""
-                        text: !sourceRow.modelData.visible ? ColorSchemes.translate("agenda.hidden")
-                            : Feeds.pending === sourceRow.modelData.id ? ColorSchemes.translate("agenda.syncing")
-                            : Feeds.failures[sourceRow.modelData.id] ? ColorSchemes.translate("agenda.failed") : ""
-                        font: clock.settings.popupSmallFont
-                        color: clock.settings.popupSecondaryColor
-                        wrapMode: Text.Wrap
+                    AgendaAction {
+                        implicitWidth: 32
+                        implicitHeight: 32
+                        baseSurface: sourceRow.color
+                        leadingGlyph: sourceRow.confirm ? "\ue5cd" : sourceRow.modelData.visible ? "\ue8f4" : "\ue8f5"
+                        Accessible.name: ColorSchemes.translate(sourceRow.confirm ? "common.cancel"
+                            : sourceRow.modelData.visible ? "agenda.hide" : "agenda.show") + " " + sourceRow.modelData.name
+                        onClicked: {
+                            if (sourceRow.confirm) subscriptions.removing = ""
+                            else Feeds.change(sourceRow.modelData.id, false)
+                        }
                     }
-                }
-                CalendarButton {
-                    leadingGlyph: sourceRow.confirm ? "\ue5cd" : sourceRow.modelData.visible ? "\ue8f4" : "\ue8f5"
-                    Accessible.name: ColorSchemes.translate(sourceRow.confirm ? "common.cancel"
-                        : sourceRow.modelData.visible ? "agenda.hide" : "agenda.show") + " " + sourceRow.modelData.name
-                    onClicked: {
-                        if (sourceRow.confirm) subscriptions.removing = ""
-                        else Feeds.change(sourceRow.modelData.id, false)
-                    }
-                }
-                CalendarButton {
-                    leadingGlyph: sourceRow.confirm ? "\ue5ca" : "\ue872"
-                    tone: clock.settings.reminderColor
-                    filled: sourceRow.confirm
-                    Accessible.name: ColorSchemes.translate("common.delete") + " " + sourceRow.modelData.name
-                    onClicked: {
-                        const id = sourceRow.modelData.id
-                        if (!sourceRow.confirm) subscriptions.removing = id
-                        else {
-                            subscriptions.removing = ""
-                            Feeds.change(id, true)
+                    AgendaAction {
+                        implicitWidth: 32
+                        implicitHeight: 32
+                        baseSurface: sourceRow.color
+                        leadingGlyph: sourceRow.confirm ? "\ue5ca" : "\ue872"
+                        tone: clock.settings.reminderColor
+                        filled: sourceRow.confirm
+                        Accessible.name: ColorSchemes.translate("common.delete") + " " + sourceRow.modelData.name
+                        onClicked: {
+                            const id = sourceRow.modelData.id
+                            if (!sourceRow.confirm) subscriptions.removing = id
+                            else {
+                                subscriptions.removing = ""
+                                Feeds.change(id, true)
+                            }
                         }
                     }
                 }
             }
         }
+        PopupText {
+            Layout.fillWidth: true
+            Layout.topMargin: 2
+            visible: Feeds.sources.length < 8
+            text: ColorSchemes.translate("agenda.add")
+            font.pixelSize: 14
+            font.weight: Font.DemiBold
+            Accessible.role: Accessible.Heading
+        }
         Rectangle {
             Layout.fillWidth: true
             visible: Feeds.sources.length < 8
-            implicitHeight: form.implicitHeight + 20
+            implicitHeight: form.implicitHeight + 14
             radius: 18
             color: clock.settings.popupCardColor
             ColumnLayout {
                 id: form
                 anchors.fill: parent
-                anchors.margins: 10
-                spacing: 8
-                ReminderField {
+                anchors.leftMargin: 10
+                anchors.rightMargin: 10
+                anchors.topMargin: 7
+                anchors.bottomMargin: 7
+                spacing: 3
+                DayField {
                     id: feedName
+                    compact: true
                     caption: ColorSchemes.translate("agenda.name")
                     Accessible.name: caption
                     maximumLength: 48
                 }
-                ReminderField {
+                DayField {
                     id: feedUrl
+                    compact: true
                     caption: ColorSchemes.translate("agenda.address")
                     Accessible.name: caption
                     echoMode: TextInput.Password
                     maximumLength: 4096
                 }
-                PopupText {
+                Rectangle {
                     Layout.fillWidth: true
-                    text: ColorSchemes.translate("agenda.privacy")
-                    color: clock.settings.popupSecondaryColor
-                    font: clock.settings.popupSmallFont
-                    wrapMode: Text.Wrap
+                    implicitHeight: privacy.implicitHeight + 6
+                    radius: 10
+                    color: Qt.tint(clock.settings.popupCardColor, Qt.alpha(clock.settings.accentColor, 0.09))
+                    Text {
+                        x: 5
+                        y: 5
+                        text: "\ue88e"
+                        font.family: clock.theme.popup.iconFont.family
+                        font.pixelSize: 15
+                        color: clock.settings.accentColor
+                        Accessible.ignored: true
+                    }
+                    Column {
+                        id: privacy
+                        x: 23
+                        y: 3
+                        width: parent.width - 30
+                        PopupText {
+                            width: parent.width
+                            text: ColorSchemes.translate("agenda.providers")
+                            font.pixelSize: 11
+                            font.weight: Font.DemiBold
+                            wrapMode: Text.Wrap
+                        }
+                        PopupText {
+                            width: parent.width
+                            text: ColorSchemes.translate("agenda.privacy")
+                            color: clock.settings.popupSecondaryColor
+                            font.pixelSize: 10
+                            wrapMode: Text.Wrap
+                        }
+                    }
                 }
                 CalendarButton {
                     Layout.fillWidth: true
+                    implicitHeight: 29
+                    leadingGlyph: "\ue145"
+                    font.weight: Font.DemiBold
                     text: ColorSchemes.translate("agenda.add")
+                    disabledFill: Qt.tint(clock.settings.popupCardColor, Qt.alpha(tone, 0.22))
+                    disabledInk: clock.surfaceText(clock.settings.popupSecondaryColor, disabledFill)
                     enabled: !!feedName.text.trim() && !!feedUrl.text.trim()
                     filled: true
                     onClicked: {
@@ -904,7 +1273,7 @@ Item {
         title: ColorSchemes.translate("day.title")
         width: Math.min(360, clock.Screen.width - 16)
         height: Math.min(clock.forecastOpen ? weatherView?.implicitHeight ?? 0 : view?.contentHeight ?? 0,
-            calendar.monitorHeight - 24 - (clock.edge === "top" || clock.edge === "bottom" ? clock.bar.height : 0))
+            calendar.monitorHeight - 24 - clock.bar.height)
         anchor: clock
         font: clock.settings.popupFont
         theme: clock.theme
@@ -933,7 +1302,6 @@ Item {
             color: ColorSchemes.popupSurface(clock.settings.popupColor)
             clip: true
             progress: calendar.reveal
-            barEdge: clock.edge
 
             Menu {
                 id: reminderMenu
@@ -991,12 +1359,20 @@ Item {
 
             component CalendarView: Flickable {
                 id: calendarScroll
-                readonly property alias handle: clockCard
+                readonly property Item handle: calendar.manageFeeds ? (manager.item as SubscriptionForm)?.handle ?? null : clockCard
                 readonly property alias titleInput: titleField
                 readonly property alias dateInput: dateField
                 readonly property alias timeInput: timeField
                 contentWidth: width
-                contentHeight: (calendar.manageFeeds ? manager.implicitHeight : popupContent.implicitHeight) + 24
+                property int tab: 0
+                onTabChanged: {
+                    reminderMenu.close()
+                    contentY = 0
+                }
+                contentHeight: calendar.manageFeeds ? manager.implicitHeight + 24 : header.implicitHeight + 32 + (tab === 0 ? popupContent.implicitHeight : tools.implicitHeight)
+                boundsBehavior: Flickable.StopAtBounds
+                flickableDirection: Flickable.VerticalFlick
+                onContentYChanged: reminderMenu.close()
                 Loader {
                     id: manager
                     x: 12
@@ -1005,13 +1381,10 @@ Item {
                     active: calendar.manageFeeds
                     sourceComponent: SubscriptionForm {}
                 }
-                boundsBehavior: Flickable.StopAtBounds
-                flickableDirection: Flickable.VerticalFlick
-                onContentYChanged: reminderMenu.close()
                 ScrollBar.vertical: ThemedScrollBar { ink: clock.settings.popupSecondaryColor }
 
                 ColumnLayout {
-                    id: popupContent
+                    id: header
                     visible: !calendar.manageFeeds
                     x: 12
                     y: 12
@@ -1020,49 +1393,104 @@ Item {
 
                     RowLayout {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 47
-                        spacing: 8
+                        Layout.preferredHeight: 45
+                        spacing: 7
                         Item {
                             id: clockCard
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             RowLayout {
                                 anchors.fill: parent
-                                spacing: 14
+                                spacing: 9
                                 PopupText {
                                     text: calendar.currentTime
                                     color: clock.surfaceText(clock.settings.currentTimeColor, clock.settings.popupColor)
-                                    font.pixelSize: text.length > 5 ? 25 : 36
+                                    Layout.maximumWidth: 92
+                                    Layout.minimumWidth: 0
+                                    fontSizeMode: Text.HorizontalFit
+                                    minimumPixelSize: 17
+                                    font.pixelSize: text.length > 5 ? 24 : 34
                                     font.weight: Font.DemiBold
                                 }
                                 ColumnLayout {
                                     Layout.fillWidth: true
+                                    Layout.minimumWidth: 0
                                     spacing: 1
                                     PopupText {
                                         Layout.fillWidth: true
                                         readonly property string weekday: calendar.locale.toString(calendar.today, "dddd")
                                         text: weekday.charAt(0).toUpperCase() + weekday.slice(1)
+                                        font.pixelSize: 12
                                         font.weight: Font.DemiBold
                                         elide: Text.ElideRight
                                     }
                                     PopupText {
                                         Layout.fillWidth: true
                                         text: calendar.locale.toString(calendar.today, ColorSchemes.translate("day.date"))
+                                        font.pixelSize: 12
+                                        fontSizeMode: Text.HorizontalFit
+                                        minimumPixelSize: 10
                                         color: clock.settings.popupSecondaryColor
                                         elide: Text.ElideRight
                                     }
                                 }
                             }
                         }
-                        CalendarButton {
-                            leadingGlyph: "\ue878"
-                            Accessible.name: ColorSchemes.translate("agenda.title")
-                            ToolTip.visible: hovered || visualFocus
-                            ToolTip.text: Accessible.name
+                        AgendaAction {
+                            Layout.preferredWidth: Math.max(85, implicitContentWidth + 14)
+                            leadingGlyph: "\ue157"
+                            glyphSize: 19
+                            text: ColorSchemes.translate("agenda.title")
+                            font.pixelSize: 12
+                            font.weight: Font.DemiBold
                             onClicked: calendar.manageFeeds = true
                         }
-                        PopupPinButton { panelWindow: calendar }
+                        PopupPinButton {
+                            panelWindow: calendar
+                            Layout.preferredWidth: 34
+                            Layout.preferredHeight: 34
+                        }
                     }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 4
+                        Repeater {
+                            model: ["calendar.calendar", "day.alarms", "day.timers"]
+                            delegate: CalendarButton {
+                                required property int index
+                                required property string modelData
+                                Layout.fillWidth: true
+                                leftPadding: 5
+                                rightPadding: 5
+                                text: ColorSchemes.translate(modelData)
+                                filled: calendarScroll.tab === index
+                                Accessible.selected: filled
+                                onClicked: calendarScroll.tab = index
+                            }
+                        }
+                    }
+                }
+
+                Loader {
+                    id: tools
+                    visible: !calendar.manageFeeds
+                    x: header.x
+                    y: header.y + header.implicitHeight + 8
+                    width: header.width
+                    active: calendar.visible && !clock.forecastOpen && calendarScroll.tab !== 0
+                    sourceComponent: calendarScroll.tab === 1 ? alarmPage : timerPage
+                }
+                Component { id: alarmPage; ClockTools { timers: false } }
+                Component { id: timerPage; ClockTools { timers: true } }
+
+                ColumnLayout {
+                    id: popupContent
+                    visible: !calendar.manageFeeds && calendarScroll.tab === 0
+                    x: header.x
+                    y: tools.y
+                    width: header.width
+                    spacing: 8
 
                     Loader {
                         Layout.fillWidth: true
@@ -1253,16 +1681,21 @@ Item {
                             required property var modelData
                             readonly property var event: modelData.event
                             Layout.fillWidth: true
-                            implicitHeight: eventInfo.implicitHeight + 16
+                            implicitHeight: Math.max(46, eventInfo.implicitHeight + 12)
                             radius: 14
-                            color: clock.settings.popupCardColor
+                            color: Qt.tint(clock.settings.popupCardColor, Qt.alpha(clock.feedColor(modelData.color), 0.04))
                             RowLayout {
                                 id: eventInfo
                                 anchors.fill: parent
-                                anchors.margins: 8
+                                anchors.margins: 9
+                                anchors.topMargin: 6
+                                anchors.bottomMargin: 6
+                                spacing: 7
                                 Rectangle {
                                     Layout.fillHeight: true
-                                    implicitWidth: 4
+                                    Layout.topMargin: 3
+                                    Layout.bottomMargin: 3
+                                    implicitWidth: 3
                                     radius: 2
                                     color: clock.feedColor(meeting.modelData.color)
                                 }
@@ -1272,6 +1705,8 @@ Item {
                                     PopupText {
                                         Layout.fillWidth: true
                                         text: meeting.event.title || ColorSchemes.translate("agenda.untitled")
+                                        font.weight: Font.DemiBold
+                                        font.pixelSize: 12
                                         wrapMode: Text.Wrap
                                         maximumLineCount: 3
                                         elide: Text.ElideRight
@@ -1280,7 +1715,7 @@ Item {
                                         Layout.fillWidth: true
                                         text: ColorSchemes.translate("format.dotSeparated")
                                             .arg(clock.eventTime(meeting.event, false)).arg(meeting.modelData.name)
-                                        font: clock.settings.popupSmallFont
+                                        font.pixelSize: 11
                                         color: clock.settings.popupSecondaryColor
                                         elide: Text.ElideRight
                                     }
@@ -1451,7 +1886,7 @@ Item {
                                 text: calendar.editingId === "" ? ColorSchemes.translate("calendar.newReminder") : ColorSchemes.translate("calendar.editReminder")
                                 font: clock.settings.popupTitleFont
                             }
-                            ReminderField {
+                            DayField {
                                 id: titleField
                                 caption: ColorSchemes.translate("common.title")
                                 Accessible.name: caption
@@ -1460,7 +1895,7 @@ Item {
                             }
                             RowLayout {
                                 Layout.fillWidth: true
-                                ReminderField {
+                                DayField {
                                     id: dateField
                                     caption: ColorSchemes.translate("calendar.dateLabel")
                                     placeholderText: ColorSchemes.translate("calendar.ddMmYyyy")
@@ -1468,7 +1903,7 @@ Item {
                                     maximumLength: 10
                                     onAccepted: calendar.saveReminder()
                                 }
-                                ReminderField {
+                                DayField {
                                     id: timeField
                                     caption: ColorSchemes.translate("calendar.timeLabel")
                                     placeholderText: ColorSchemes.translate("format.hourMinutePlaceholder")
@@ -1566,6 +2001,9 @@ Item {
                         CalendarButton {
                             visible: clock.showHolidays
                             Layout.fillWidth: true
+                            implicitHeight: 28
+                            font.weight: Font.DemiBold
+                            font.pixelSize: 12
                             tone: clock.settings.holidayColor
                             text: ColorSchemes.translate("calendar.holidayList")
                             trailingGlyph: calendar.holidaysExpanded ? "\ue5ce" : "\ue5cf"
@@ -1579,6 +2017,9 @@ Item {
                         }
                         CalendarButton {
                             Layout.fillWidth: true
+                            implicitHeight: 28
+                            font.weight: Font.DemiBold
+                            font.pixelSize: 12
                             text: ColorSchemes.translate("calendar.newReminder")
                             leadingGlyph: "\ue145"
                             filled: true

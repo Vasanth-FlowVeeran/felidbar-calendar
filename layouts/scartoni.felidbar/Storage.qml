@@ -10,7 +10,42 @@ QtObject {
     readonly property DataFolder folder: DataFolder {}
     readonly property string configOutput: "config.yaml"
     readonly property bool exportOnly: configOutput !== "config.yaml"
-    property bool recoveryReady: false
+    property var proposal: null
+    readonly property bool recoveryReady: proposal !== null
+    property bool recoveryFailed: false
+
+    function resolveRecovery(restore: bool): bool {
+        const request = proposal
+        if (!request)
+            return false
+        const path = file("layout.json")
+        if (FileStore.read("config.yaml") !== request.original
+                || FileStore.exists(path) !== request.exists
+                || (request.exists && FileStore.read(path) !== request.raw)
+                || FileStore.read("manifest.json") !== request.manifest) {
+            recoveryFailed = true
+            return false
+        }
+        if (restore && !writeChecked(request.updated, request.original)) {
+            recoveryFailed = true
+            return false
+        }
+        proposal = null
+        recoveryFailed = false
+        // Declining a legacy YAML conversion leaves its profile untouched.
+        if (!restore && request.legacy)
+            return true
+        const profile = BarConfig.layoutProfile(restore ? request.updated : request.original, "primary-bar")
+        if (profile)
+            remember(path, request.raw, request.version, profile)
+        return true
+    }
+
+    function remember(path: string, raw: string, version: int, profile: var) {
+        const next = JSON.stringify({ schema: 1, version, topOnly: true, pending: false, profile })
+        if (next !== raw && (FileStore.exists(path) ? FileStore.read(path) : "") === raw && !FileStore.write(path, next))
+            console.warn("Felidbar: could not save the layout profile")
+    }
 
     function syncLayout(name: string) {
         if (name !== "primary-bar" || !FileStore.exists("manifest.json"))
@@ -18,9 +53,10 @@ QtObject {
         const path = file("layout.json")
         const exists = FileStore.exists(path)
         const raw = exists ? FileStore.read(path) : ""
+        const manifestText = FileStore.read("manifest.json")
         let manifest, saved
         try {
-            manifest = JSON.parse(FileStore.read("manifest.json"))
+            manifest = JSON.parse(manifestText)
             saved = exists ? JSON.parse(raw) : null
         } catch (error) {
             console.warn("Felidbar: invalid manifest or layout profile")
@@ -30,11 +66,13 @@ QtObject {
         if (manifest?.id !== "scartoni.felidbar" || !Number.isSafeInteger(version)
                 || (exists && (saved?.schema !== 1 || !Number.isSafeInteger(saved.version) || saved.version > version)))
             return
-        const text = FileStore.read("config.yaml")
-        let profile = BarConfig.layoutProfile(text, name)
+        const original = FileStore.read("config.yaml")
+        const text = BarConfig.upgradeLayout(original, name)
+        if (!text)
+            return
+        const profile = BarConfig.layoutProfile(text, name)
         if (!profile)
             return
-        recoveryReady = false
         // The first v1 build shipped a different layout under the same catalog version.
         const previousV1 = version === 1 && saved?.version === 1 && !saved.released
         // Earlier v2 downloads used separate weather, clock and task widgets.
@@ -42,34 +80,33 @@ QtObject {
             && Array.isArray(saved.profile?.groups)
             && saved.profile.groups.some(group => Array.isArray(group)
                 && group.some(item => ["Weather", "Clock", "Todo"].includes(item?.name)))
-        if (saved && (saved.version < version || saved.pending || previousV1 || splitWidgets)) {
-            // Only replace a pristine installation, never a manually edited YAML.
+        const legacyLayout = saved && (saved.profile?.edge !== "top" || saved.topOnly !== true)
+        let updated = text
+        if (original === text && saved && (saved.version < version || saved.pending || previousV1 || splitWidgets || legacyLayout)) {
+            // Never merge a saved profile into a custom configuration.
             const template = FileStore.exists("layouts/defaults.yaml") ? "layouts/defaults.yaml" : "tools/config.yaml.in"
             if (!FileStore.exists(template))
                 return
-            const pristine = FileStore.read(template).replace(/\r\n/g, "\n")
-            if (text.replace(/\r\n/g, "\n") === pristine) {
-                const merged = BarConfig.mergeLayout(text, name, saved.profile)
-                if (!merged)
+            if (original.replace(/\r\n/g, "\n") === FileStore.read(template).replace(/\r\n/g, "\n")) {
+                updated = BarConfig.mergeLayout(text, name, saved.profile)
+                if (!updated || !BarConfig.layoutProfile(updated, name))
                     return
-                if (merged !== text) {
-                    const output = exportOnly ? file("restored/config.yaml") : configOutput
-                    if (FileStore.read("config.yaml") !== text)
-                        return
-                    if (!(exportOnly && FileStore.exists(output) && FileStore.read(output) === merged)
-                            && !FileStore.write(output, merged))
-                        return
-                    profile = BarConfig.layoutProfile(merged, name)
-                    recoveryReady = exportOnly
-                }
             }
         }
-        const next = JSON.stringify({ schema: 1, version, released: manifest.released, pending: recoveryReady, profile })
-        if (next !== raw && !FileStore.write(path, next))
-            console.warn("Felidbar: could not save the layout profile")
+        if (updated !== original) {
+            proposal = { original, updated, raw, exists, version, manifest: manifestText, legacy: original !== text }
+            recoveryFailed = false
+            return
+        }
+        if (!proposal && FileStore.read("config.yaml") === original)
+            remember(path, raw, version, profile)
     }
 
     function saveConfig(text: string, original: string): bool {
+        return !recoveryReady && writeChecked(text, original)
+    }
+
+    function writeChecked(text: string, original: string): bool {
         if (!original || !text || FileStore.read(configOutput) !== original)
             return false
         return text === original || FileStore.write(configOutput, text)

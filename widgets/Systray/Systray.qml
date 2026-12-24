@@ -26,7 +26,7 @@ Item {
         // Button label; empty shows the chevron.
         property string labelCollapsed: ""
         property string labelExpanded: ""
-        // Button side relative to pinned icons: left or right (top or bottom on a vertical bar).
+        // Button side relative to pinned icons: left or right.
         property string labelPosition: "left"
         property int iconSize: theme.bar.iconFont.pixelSize
         readonly property int pinnedIconSize: Math.max(1, Math.round(iconSize * 0.8))
@@ -91,8 +91,6 @@ Item {
         theme: systray.theme
     }
 
-    readonly property string edge: bar.edge
-    readonly property bool vertical: bar.vertical
 
     readonly property int pinKey: {
         switch (settings.pinModifier.toLowerCase()) {
@@ -122,7 +120,7 @@ Item {
         if (popup.manuallyPositioned)
             return
         const alignment = settings.popupAlignment
-        popup.placeOnMonitor(systray, edge, settings.popupGap, bar.vertical || alignment === "center"
+        popup.placeOnMonitor(systray, settings.popupGap, alignment === "center"
             ? "center" : alignment === "left" ? "left" : "right")
     }
 
@@ -159,9 +157,7 @@ Item {
             if (!icon)
                 continue
             const point = icon.mapFromItem(pinnedDrop, x, y)
-            const along = vertical ? point.y : point.x
-            const length = vertical ? icon.height : icon.width
-            if (along < length / 2)
+            if (point.x < icon.width / 2)
                 return index
         }
         return pinnedRepeater.count
@@ -185,7 +181,7 @@ Item {
     }
 
     // In Pills the surface needs the full tray width, including the space after the last icon.
-    implicitWidth: layout.implicitWidth - (vertical || bar.pillFormat === true ? 0
+    implicitWidth: layout.implicitWidth - (bar.pillFormat === true ? 0
         : pinnedDrop.empty ? 4 : layout.second === pinnedDrop ? 3 : 0)
     implicitHeight: layout.implicitHeight
 
@@ -268,13 +264,17 @@ Item {
     component ViewButton: Button {
         id: viewButton
 
-        leftPadding: systray.showBlocks ? 6 : 9
+        leftPadding: systray.showBlocks ? 7 : 9
         rightPadding: leftPadding
         topPadding: 0
         bottomPadding: 0
-        implicitHeight: systray.showBlocks ? 21 : 25
+        implicitHeight: systray.showBlocks ? 19 : 25
         implicitWidth: implicitContentWidth + leftPadding + rightPadding
-        font: systray.settings.popupSmallFont
+        font: systray.showBlocks ? Qt.font({
+            family: systray.settings.popupSmallFont.family,
+            pixelSize: 11,
+            weight: checked ? Font.DemiBold : Font.Normal
+        }) : systray.settings.popupSmallFont
         Accessible.selected: checked
         HoverHandler { cursorShape: Qt.PointingHandCursor }
 
@@ -319,10 +319,9 @@ Item {
         }
 
         objectName: "trayIcon"
-        implicitWidth: !inPopup && !systray.vertical ? systray.settings.pinnedIconSize + 2
+        implicitWidth: !inPopup ? systray.settings.pinnedIconSize + 2
             : systray.settings.iconSize + 2 * padding
-        implicitHeight: !inPopup && systray.vertical ? systray.settings.pinnedIconSize + 6
-            : systray.settings.iconSize + 2 * padding
+        implicitHeight: systray.settings.iconSize + 2 * padding
         opacity: Drag.active ? 0.3 : 1
         activeFocusOnTab: inPopup
         Accessible.role: Accessible.Button
@@ -349,14 +348,16 @@ Item {
         Rectangle {
             anchors.fill: parent
             anchors.margins: button.blockTile ? 2 : 0
-            radius: button.blockTile ? 8 : button.listRow ? 5 : 4
+            radius: button.blockTile ? 9 : button.listRow ? 5 : 4
             topLeftRadius: button.listRow && (button.index === 0 || button.y === iconList.contentY) ? 16 : radius
             topRightRadius: topLeftRadius
             bottomLeftRadius: button.listRow && (button.index === popup.iconCount - 1
                 || button.y + popup.rowPitch === iconList.contentY + iconList.height) ? 16 : radius
             bottomRightRadius: bottomLeftRadius
             color: button.inPopup
-                ? button.highlighted ? systray.settings.highlightColor
+                ? button.highlighted ? (button.blockTile
+                    ? Qt.tint(systray.settings.popupCardColor, Qt.alpha(systray.settings.popupAccent, 0.16))
+                    : systray.settings.highlightColor)
                     : button.blockTile ? "transparent" : systray.settings.rowColor
                 : button.dragOver ? Qt.alpha(systray.settings.popupAccent, 0.22)
                 : button.highlighted ? systray.settings.hoveredColor : "transparent"
@@ -453,25 +454,19 @@ Item {
 
         readonly property Item first: systray.settings.labelPosition === "right" ? pinnedDrop : toggle
         readonly property Item second: systray.settings.labelPosition === "right" ? toggle : pinnedDrop
-        readonly property int toggleGap: systray.vertical || pinnedDrop.empty ? 0 : 4
+        readonly property int toggleGap: pinnedDrop.empty ? 0 : 4
 
         function xOf(item: Item): real {
-            if (systray.vertical)
-                return Math.round((width - item.width) / 2)
             return item === second ? first.width + toggleGap : 0
         }
 
         function yOf(item: Item): real {
-            if (systray.vertical)
-                return item === second ? first.height : 0
             return Math.round((height - item.height) / 2)
         }
 
-        anchors.verticalCenter: systray.vertical ? undefined : parent.verticalCenter
-        anchors.horizontalCenter: systray.vertical ? parent.horizontalCenter : undefined
-        implicitWidth: systray.vertical ? Math.max(toggle.width, pinnedDrop.width)
-            : toggle.width + toggleGap + pinnedDrop.width
-        implicitHeight: systray.vertical ? toggle.height + pinnedDrop.height : Math.max(toggle.height, pinnedDrop.height)
+        anchors.verticalCenter: parent.verticalCenter
+        implicitWidth: toggle.width + toggleGap + pinnedDrop.width
+        implicitHeight: Math.max(toggle.height, pinnedDrop.height)
 
         // Opens the popup with the unpinned icons
         Item {
@@ -520,7 +515,6 @@ Item {
                 anchors.centerIn: parent
                 visible: !toggle.showsLabel
                 text: popup.visible ? systray.settings.chevronExpanded : systray.settings.chevronClosed
-                rotation: systray.edge === "bottom" ? 180 : systray.edge === "left" ? -90 : systray.edge === "right" ? 90 : 0
                 color: chevronHover.color
                 font.family: systray.settings.iconFont.family
                 font.weight: systray.settings.iconFont.weight
@@ -585,8 +579,7 @@ Item {
             Flow {
                 id: pinned
 
-                flow: systray.vertical ? Flow.TopToBottom : Flow.LeftToRight
-                spacing: systray.vertical ? 0 : 6
+                spacing: 6
 
                 Repeater {
                     id: pinnedRepeater
@@ -611,14 +604,10 @@ Item {
             required property point position
             required property rect area
 
-            // Open at the click, away from the bar edge and within the screen.
-            readonly property real wantedX: systray.edge === "right" ? position.x - width : position.x
-            readonly property real wantedY: systray.edge === "bottom" ? position.y - height : position.y
-
             flags: Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.NoDropShadowWindowHint
             color: "transparent"
-            x: systray.clamp(wantedX, area.x, area.x + area.width - width)
-            y: systray.clamp(wantedY, area.y, area.y + area.height - height)
+            x: systray.clamp(position.x, area.x, area.x + area.width - width)
+            y: systray.clamp(position.y, area.y, area.y + area.height - height)
             width: menu.width
             height: menu.implicitHeight
 
@@ -674,7 +663,7 @@ Item {
 
     MovableBackdropPopup {
         id: popup
-        dragHandle: panelHeading
+        dragHandle: null
         Component.onCompleted: Qt.callLater(() => (systray.bar as Layouts.PopupWatchingBar)?.watchPopup(popup, () => systray.openPopup(),
             () => toggleHover.hovered, () => panelHover.hovered, null))
 
@@ -685,7 +674,7 @@ Item {
         readonly property int rowCount: Math.ceil(iconCount / columns)
         readonly property int chromeHeight: systray.showBlocks ? 50 : 94
         readonly property int shownRows: Math.max(1, Math.min(systray.showBlocks ? Math.min(rowCount, systray.settings.blockRows) : systray.settings.maxVisibleRows,
-            Math.floor((popup.monitorHeight - (systray.vertical ? 0 : systray.height)
+            Math.floor((popup.monitorHeight - systray.height
                 - systray.settings.popupGap - 16 - chromeHeight) / rowPitch)))
         readonly property int listHeight: shownRows * rowPitch
         readonly property bool scrollable: rowCount > shownRows
@@ -720,17 +709,16 @@ Item {
             border.color: systray.theme.popup.border
             color: ColorSchemes.popupSurface(systray.settings.popupColor)
             progress: popup.reveal
-            barEdge: systray.edge
 
             ColumnLayout {
                 x: systray.showBlocks ? 11 : 12
-                y: systray.showBlocks ? 9 : 11
+                y: systray.showBlocks ? 6 : 11
                 width: parent.width - 2 * x
                 spacing: systray.showBlocks ? 7 : 12
 
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.leftMargin: 2
+                    Layout.leftMargin: systray.showBlocks ? 1 : 2
                     Layout.rightMargin: 1
                     Layout.preferredHeight: systray.showBlocks ? 25 : 29
                     spacing: systray.showBlocks ? 3 : 8
@@ -770,8 +758,8 @@ Item {
                     Item { Layout.fillWidth: true }
 
                     Rectangle {
-                        implicitWidth: viewButtons.implicitWidth + 4
-                        implicitHeight: viewButtons.implicitHeight + 4
+                        implicitWidth: viewButtons.implicitWidth + (systray.showBlocks ? 6 : 4)
+                        implicitHeight: viewButtons.implicitHeight + (systray.showBlocks ? 6 : 4)
                         radius: height / 2
                         color: systray.settings.popupCardColor
 
@@ -799,7 +787,19 @@ Item {
                     Layout.fillWidth: true
                     Layout.preferredHeight: popup.listHeight
                     radius: 18
-                    color: !popup.iconCount ? Qt.alpha(systray.settings.popupAccent, 0.045) : "transparent"
+                    color: !systray.showBlocks && !popup.iconCount ? Qt.alpha(systray.settings.popupAccent, 0.045) : "transparent"
+
+                    // Extend only the surface so drag and drop keeps the grid's coordinates.
+                    Rectangle {
+                        visible: systray.showBlocks
+                        anchors.fill: parent
+                        anchors.leftMargin: -1
+                        anchors.rightMargin: -1
+                        anchors.topMargin: -2
+                        anchors.bottomMargin: -2
+                        radius: 12
+                        color: systray.settings.popupCardColor
+                    }
 
                     DropArea {
                         id: unpinnedDrop

@@ -9,6 +9,7 @@ QtObject {
 
     readonly property string filePath: Storage.file("getting-started.json")
     property bool appearanceChecked: false
+    property bool appearanceProfile: false
     // Installing from the catalog can leave notes and preferences from the default bar.
     readonly property bool shouldAutoOpen: appearanceChecked && (status === "pending"
         || (storage.state === "missing" && filePath !== "" && !FileStore.exists(filePath)))

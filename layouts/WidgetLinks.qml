@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Yasb.Themes
+import "../components" as Shared
 import "../themes/ColorSchemes"
 import "../widgets/HardwareMonitor" as Hardware
 import "TopBarConfig.js" as BarConfig
@@ -94,9 +95,12 @@ ColumnLayout {
                                 color: links.theme.colors.accent
                                 Accessible.name: node.modelData.label
                                 HoverHandler { id: iconHover }
-                                ToolTip.visible: iconHover.hovered
-                                ToolTip.text: node.modelData.label
-                                ToolTip.delay: 250
+                                Shared.InternalToolTip {
+                                    theme: links.theme
+                                    requested: iconHover.hovered
+                                    text: node.modelData.label
+                                    delay: 250
+                                }
                             }
                             Button {
                                 id: link
@@ -107,9 +111,12 @@ ColumnLayout {
                                 padding: 0
                                 Accessible.name: !visible ? "" : ColorSchemes.translate(node.connected ? "widgets.unlink" : "widgets.link")
                                     .arg(section.entries[node.index - 1].label).arg(node.modelData.label)
-                                ToolTip.visible: hovered || visualFocus
-                                ToolTip.delay: 300
-                                ToolTip.text: Accessible.name
+                                Shared.InternalToolTip {
+                                    theme: links.theme
+                                    requested: link.hovered || link.visualFocus
+                                    delay: 300
+                                    text: link.Accessible.name
+                                }
                                 Keys.onReturnPressed: click()
                                 HoverHandler { cursorShape: Qt.PointingHandCursor }
                                 background: Rectangle {

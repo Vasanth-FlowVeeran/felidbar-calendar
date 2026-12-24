@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 import "../../components"
 import "../../themes/ColorSchemes"
@@ -9,27 +10,37 @@ ColumnLayout {
     id: cardEditor
     required property var settings
     required property var cards
-    required property Flickable viewport
+    readonly property alias viewport: list
     required property color activeColor
     property bool tileLimitRejected: false
-    signal reveal(Item control)
+    function reveal(control: Item) {
+        const top = control.mapToItem(list.contentItem, 0, 0).y
+        if (top < list.contentY)
+            list.contentY = top
+        else if (top + control.height > list.contentY + list.height)
+            list.contentY = Math.max(0, top + control.height - list.height)
+    }
 
     function tr(key: string): string {
         return ColorSchemes.translate("controlCenter." + key)
     }
 
-    spacing: 5
+    spacing: 6
 
-    readonly property int cardHeight: 44
-    readonly property int stride: cardHeight + spacing
+    readonly property int cardHeight: 38
+    readonly property int stride: cardHeight + 3
+    readonly property int sectionHeight: 26
+    readonly property int panelStart: CardPreferences.cards.length - CardPreferences.panels.length
     property int sourceIndex: -1
     property int targetIndex: -1
     property real pressY: 0
     property real pointerY: 0
     property real startScrollY: 0
     onVisibleChanged: {
-        if (!visible)
+        if (!visible) {
             sourceIndex = -1
+            list.contentY = 0
+        }
     }
 
     function updateDrag() {
@@ -67,19 +78,44 @@ ColumnLayout {
         settings: cardEditor.settings
         text: cardEditor.tr("customizeHint")
     }
-    CenterNote {
-        id: tileLimitNote
-        settings: cardEditor.settings
-        text: cardEditor.tileLimitRejected ? cardEditor.tr("tileLimitReached")
-            : cardEditor.tr("tileCount").arg(CardPreferences.enabledTileCount).arg(CardPreferences.tileLimit)
-        color: cardEditor.tileLimitRejected ? settings.errorColor : settings.popupSecondaryTextColor
-        Accessible.role: Accessible.StaticText
-        Accessible.name: text
+    Flickable {
+        id: list
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        Layout.minimumHeight: 0
+        clip: true
+        contentWidth: width
+        contentHeight: cardEdits.count * cardEditor.stride + 2 * cardEditor.sectionHeight - 3
+        flickableDirection: Flickable.VerticalFlick
+        boundsBehavior: Flickable.StopAtBounds
+        ScrollBar.vertical: ThemedScrollBar {
+            ink: cardEditor.settings.popupSecondaryTextColor
+        }
+        SectionTitle {
+            id: tileLimitNote
+            text: cardEditor.tileLimitRejected ? cardEditor.tr("tileLimitReached")
+                : cardEditor.tr("tileCount").arg(CardPreferences.enabledTileCount).arg(CardPreferences.tileLimit)
+            color: cardEditor.tileLimitRejected ? cardEditor.settings.errorColor : cardEditor.settings.accentColor
+        }
+        SectionTitle {
+            y: cardEditor.sectionHeight + cardEditor.panelStart * cardEditor.stride
+            text: cardEditor.tr("cardPanels")
+        }
+        Repeater {
+            id: cardEdits
+            model: CardPreferences.cards
+            delegate: EditorRow {}
+        }
     }
-    Repeater {
-        id: cardEdits
-        model: CardPreferences.cards
-        delegate: Rectangle {
+    component SectionTitle: Text {
+        x: 6
+        height: cardEditor.sectionHeight
+        verticalAlignment: Text.AlignVCenter
+        font: cardEditor.settings.popupTitleFont
+        color: cardEditor.settings.accentColor
+        Accessible.role: Accessible.Heading
+    }
+    component EditorRow: Rectangle {
             id: editRow
             required property var modelData
             required property int index
@@ -87,10 +123,15 @@ ColumnLayout {
             readonly property bool shown: modelData.shown
             property alias visibilityButton: visibilityToggle
             property alias reorderButton: reorder
-            Layout.fillWidth: true
+            width: list.width - 9
+            y: index * cardEditor.stride + cardEditor.sectionHeight * (index < cardEditor.panelStart ? 1 : 2)
             implicitHeight: cardEditor.cardHeight
             z: cardEditor.sourceIndex === index ? 1 : 0
-            radius: 14
+            radius: 6
+            topLeftRadius: index === 0 || index === cardEditor.panelStart ? 15 : radius
+            topRightRadius: topLeftRadius
+            bottomLeftRadius: index === cardEditor.panelStart - 1 || index === cardEdits.count - 1 ? 15 : radius
+            bottomRightRadius: bottomLeftRadius
             color: shown ? cardEditor.activeColor : cardEditor.settings.popupCardColor
             transform: Translate {
                 y: {
@@ -115,6 +156,8 @@ ColumnLayout {
                 spacing: 4
                 CenterButton {
                     id: reorder
+                    implicitWidth: 32
+                    implicitHeight: 32
                     settings: cardEditor.settings
                     glyph: "\ue945"
                     glyphSize: 20
@@ -160,27 +203,15 @@ ColumnLayout {
                         onCanceled: cardEditor.sourceIndex = -1
                     }
                 }
-                ColumnLayout {
+                Text {
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
                     Layout.leftMargin: 4
-                    spacing: 1
-                    Text {
-                        Layout.fillWidth: true
-                        textFormat: Text.PlainText
-                        color: cardEditor.settings.popupTextColor
-                        text: editRow.cardTitle
-                        font: cardEditor.settings.popupTitleFont
-                        elide: Text.ElideRight
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        textFormat: Text.PlainText
-                        text: cardEditor.tr(editRow.shown ? "cardVisible" : "cardHidden")
-                        font: cardEditor.settings.popupSmallFont
-                        color: cardEditor.settings.popupSecondaryTextColor
-                        elide: Text.ElideRight
-                    }
+                    textFormat: Text.PlainText
+                    color: cardEditor.settings.popupTextColor
+                    text: editRow.cardTitle
+                    font: cardEditor.settings.popupTitleFont
+                    elide: Text.ElideRight
                 }
                 PanelSwitch {
                     id: visibilityToggle
@@ -204,7 +235,6 @@ ColumnLayout {
                     }
                 }
             }
-        }
     }
     CenterNote {
         settings: cardEditor.settings
@@ -215,9 +245,9 @@ ColumnLayout {
     CenterButton {
         id: restoreCards
         settings: cardEditor.settings
-        Layout.alignment: Qt.AlignRight
+        Layout.fillWidth: true
+        glyph: "\ue166"
         text: cardEditor.tr("restoreCards")
-        onActiveFocusChanged: { if (activeFocus) cardEditor.reveal(restoreCards) }
         onClicked: {
             cardEditor.tileLimitRejected = false
             CardPreferences.restore()

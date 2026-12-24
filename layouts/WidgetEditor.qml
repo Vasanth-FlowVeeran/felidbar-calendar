@@ -25,8 +25,7 @@ QtObject {
     property var linkEdits: null
     readonly property var linkDraft: linkEdits ?? ColorSchemes.options.pillLinks
     property var textDraft: null
-    property bool textVertical: anchor.vertical
-    readonly property var textChoices: BarConfig.widgetText(textVertical, textDraft ?? ColorSchemes.options.widgetText ?? {})
+    readonly property var textChoices: BarConfig.widgetText(textDraft ?? ColorSchemes.options.widgetText ?? {})
     readonly property var textPreview: previewActive ? textDraft : null
     property var indicatorDraft: null
     readonly property var indicatorLayout: indicatorDraft ?? Hardware.IndicatorPreferences.layout
@@ -42,7 +41,7 @@ QtObject {
         ? previewWidgetGroups() : null
     property string widgetMessageKey: ""
     property var pendingWidgets: null
-    readonly property var groupLabels: BarConfig.slotNames(anchor.vertical).map(key => ColorSchemes.translate("widgets." + key))
+    readonly property var groupLabels: BarConfig.slotNames.map(key => ColorSchemes.translate("widgets." + key))
     readonly property var fixedWidgets: ["ControlCenter", "PowerMenu"]
     readonly property var widgetNames: ({
         ControlCenter: "controlCenter.controlCenter",
@@ -95,7 +94,6 @@ QtObject {
     }
 
     function loadWidgets() {
-        textVertical = anchor.vertical
         textDraft = null
         indicatorDraft = null
         linkEdits = null
@@ -116,7 +114,7 @@ QtObject {
     }
 
     function previewWidgetGroups(): var {
-        const names = BarConfig.slotNames(anchor.vertical)
+        const names = BarConfig.slotNames
         const loaded = new Map()
         for (let group = 0; group < names.length; ++group) {
             const entries = widgetBlock.groups[group].entries.filter(entry => entry.enabled)
@@ -196,9 +194,9 @@ QtObject {
     function toggleText(name: string) {
         const saved = ColorSchemes.options.widgetText
         const next = Object.assign({}, textDraft ?? saved)
-        const key = BarConfig.textKey(name, textVertical)
+        const key = BarConfig.textKey(name)
         const value = !textChoices[name]
-        if (value === BarConfig.textDefaults(textVertical)[name])
+        if (value === BarConfig.textDefaults()[name])
             delete next[key]
         else
             next[key] = value

@@ -14,9 +14,9 @@ TopBarServices {
     readonly property Themes.FelidbarTheme felidbarTheme: theme as Themes.FelidbarTheme
     readonly property bool pillFormat: ColorSchemes.options.barFormat === "pills"
     // Reserve room for the end controls before the native slots reach their minimum widths.
-    readonly property bool compactLabels: !vertical && width < 1280
+    readonly property bool compactLabels: width < 1280
     readonly property bool iconsOnlyWeather: compactLabels && width < 1024
-    readonly property bool compactWindow: !vertical && width < 1500
+    readonly property bool compactWindow: width < 1500
     readonly property int pillHeight: 26
     readonly property int compactPairInset: 4
     readonly property real surfaceOpacity: ColorSchemes.options.barOpacity / 100
@@ -34,8 +34,7 @@ TopBarServices {
     property bool insetGroups: false
     Binding on insetGroups {
         delayed: true
-        value: ColorSchemes.options.autoBarGroupInset && (classicBar.vertical
-            ? classicBar.topGap && classicBar.bottomGap : classicBar.leftGap && classicBar.rightGap)
+        value: ColorSchemes.options.autoBarGroupInset && classicBar.leftGap && classicBar.rightGap
     }
 
     contextMenu: Component {
@@ -43,44 +42,19 @@ TopBarServices {
     }
 
     color: Qt.alpha(theme.bar.background, surfaceOpacity)
-    radius: ColorSchemes.options.barRadius
-    leftPadding: vertical ? 0 : insetGroups ? 6 : pillFormat ? 4 : 0
+    radius: leftGap && rightGap ? ColorSchemes.floatingBarRadius : ColorSchemes.options.barRadius
+    leftPadding: insetGroups ? 6 : pillFormat ? 4 : 0
     rightPadding: leftPadding
-    topPadding: !vertical ? 0 : insetGroups ? 6 : pillFormat ? 4 : 0
+    topPadding: 0
     bottomPadding: topPadding
     spacing: 12
-    readonly property int startGap: pillFormat ? 14 : 10
-    readonly property int middleGap: pillFormat ? 14 : 7
-    readonly property int endGap: pillFormat ? 16 : 10
-    // Measure loaders, not contentLength: the latter already includes the spacing we set.
-    readonly property int sideGapLimit: {
-        if (!vertical)
-            return endGap
-        let room = height - topPadding - bottomPadding
-        const gaps = [leftSlot, centerSlot, rightSlot].map(slot => {
-            let count = 0
-            for (const child of slot.content.children) {
-                const loader = child as Loader
-                if (loader?.visible && loader.height > 0) {
-                    room -= loader.height
-                    ++count
-                }
-            }
-            return Math.max(0, count - 1)
-        })
-        if (room >= gaps[0] * startGap + gaps[1] * middleGap + gaps[2] * endGap)
-            return endGap
-        const count = gaps[0] + gaps[1] + gaps[2]
-        // Leave room between sections as well as between neighboring widgets.
-        return Math.max(0, Math.floor(room / (count + 2)))
-    }
-    leftSlot.spacing: Math.min(startGap, sideGapLimit)
-    centerSlot.spacing: Math.min(middleGap, sideGapLimit)
-    rightSlot.spacing: Math.min(endGap, sideGapLimit)
+    leftSlot.spacing: pillFormat ? 14 : 10
+    centerSlot.spacing: pillFormat ? 14 : 7
+    rightSlot.spacing: pillFormat ? 16 : 10
     // A temporary name leaves the native repeater empty while the preview supplies that slot.
-    leftSlot.name: widgetPreview?.[0] ? "preview-left" : vertical ? "top" : "left"
+    leftSlot.name: widgetPreview?.[0] ? "preview-left" : "left"
     centerSlot.name: widgetPreview?.[1] ? "preview-center" : "center"
-    rightSlot.name: widgetPreview?.[2] ? "preview-right" : vertical ? "bottom" : "right"
+    rightSlot.name: widgetPreview?.[2] ? "preview-right" : "right"
 
     readonly property var pillLinks: appearance?.linkPreview ?? ColorSchemes.options.pillLinks
 
@@ -99,13 +73,13 @@ TopBarServices {
                     break
                 continue
             }
-            if ((vertical ? loader.height : loader.width) <= 0)
+            if (loader.width <= 0)
                 continue
             return bell && !BarConfig.linked(name, "Notifications", pillLinks) ? bell : null
         }
         return bell
     }
-    readonly property var widgetText: BarConfig.widgetText(vertical,
+    readonly property var widgetText: BarConfig.widgetText(
         appearance?.widgetEditor.textPreview ?? ColorSchemes.options.widgetText ?? {})
 
     component WidgetPreview: Repeater {
@@ -118,8 +92,8 @@ TopBarServices {
             required property var modelData
             readonly property bool widgetPreviewOnly: true
 
-            width: classicBar.vertical ? preview.slot.width : Math.ceil(implicitWidth)
-            height: classicBar.vertical ? Math.ceil(implicitHeight) : preview.slot.height
+            width: Math.ceil(implicitWidth)
+            height: preview.slot.height
             asynchronous: true
             visible: status === Loader.Ready
             ContextMenu.onRequested: {}
@@ -138,8 +112,7 @@ TopBarServices {
     component SlotSurface: Rectangle {
         required property YasbBar.WidgetSlot slot
 
-        readonly property int inset: classicBar.sideGapLimit < classicBar.endGap
-            ? Math.floor(slot.spacing / 2) : 8
+        readonly property int inset: 8
         readonly property real length: slot.contentLength
         property bool flushStart: false
         property bool flushEnd: false
@@ -149,15 +122,15 @@ TopBarServices {
         parent: classicBar.background
         visible: !classicBar.pillFormat && length > 0
         opacity: classicBar.surfaceOpacity
-        x: classicBar.vertical ? 4 : classicBar.leftPadding + slot.x + slot.contentStart - leadingInset
-        y: classicBar.vertical ? classicBar.topPadding + slot.y + slot.contentStart - leadingInset : 4
-        width: classicBar.vertical ? classicBar.width - 8 : length + leadingInset + trailingInset
-        height: classicBar.vertical ? length + leadingInset + trailingInset : classicBar.height - 8
+        x: classicBar.leftPadding + slot.x + slot.contentStart - leadingInset
+        y: 4
+        width: length + leadingInset + trailingInset
+        height: classicBar.height - 8
         radius: Math.min(width, height) / 2
         readonly property real outerRadius: classicBar.insetGroups ? radius : Math.min(classicBar.radius, radius)
         topLeftRadius: flushStart ? outerRadius : radius
-        topRightRadius: (classicBar.vertical ? flushStart : flushEnd) ? outerRadius : radius
-        bottomLeftRadius: (classicBar.vertical ? flushEnd : flushStart) ? outerRadius : radius
+        topRightRadius: flushEnd ? outerRadius : radius
+        bottomLeftRadius: flushStart ? outerRadius : radius
         bottomRightRadius: flushEnd ? outerRadius : radius
         color: classicBar.capsuleColor
     }
@@ -184,8 +157,7 @@ TopBarServices {
             id: placement
             required property var modelData
             readonly property Loader loader: modelData as Loader
-            x: classicBar.vertical ? 0 : displacement
-            y: classicBar.vertical ? displacement : 0
+            x: displacement
             readonly property real displacement: {
                 if (classicBar.pillFormat && loader) {
                     for (const span of placements.surfaces.model) {
@@ -216,15 +188,14 @@ TopBarServices {
             const result = []
             let current = null
             let controlEnd
-            let powerStart
             let custom = false
             // Both the native slot and the live preview use the same primary axis.
             for (const child of slot.content.children) {
                 const loader = child as Loader
                 if (!loader || !loader.visible)
                     continue
-                const start = classicBar.vertical ? loader.y : loader.x
-                const length = classicBar.vertical ? loader.height : loader.width
+                const start = loader.x
+                const length = loader.width
                 if (length <= 0)
                     continue
                 const end = start + length
@@ -233,8 +204,6 @@ TopBarServices {
                         || loader === classicBar.endBellLoader) {
                     if (name === "ControlCenter")
                         controlEnd = end
-                    else
-                        powerStart = start
                     current = null
                     continue
                 }
@@ -261,18 +230,13 @@ TopBarServices {
                     span.shift = next - span.start
                     next = span.end + span.shift + slot.spacing
                 }
-            } else if (custom || classicBar.vertical) {
+            } else if (custom) {
                 // Anchor a custom run to the right edge or balance it around the center.
                 const total = result.reduce((sum, span) => sum + span.trim, 0)
                 let shift = slot === classicBar.rightSlot ? 2 * total : total
                 for (const span of result) {
                     span.shift = shift - span.trim
                     shift -= 2 * span.trim
-                }
-                if (classicBar.vertical && result.length) {
-                    const delta = verticalOffset(result, controlEnd, powerStart)
-                    for (const span of result)
-                        span.shift += delta
                 }
             }
             // Split only the background; the native loader keeps one placement and hit area.
@@ -283,7 +247,7 @@ TopBarServices {
                     const loader = span.members[i]
                     if (BarConfig.preferenceKey(loader.modelData.name) !== "HardwareMonitor")
                         continue
-                    const origin = (classicBar.vertical ? loader.y : loader.x) + span.offsets[i]
+                    const origin = loader.x + span.offsets[i]
                     for (const gap of loader.item?.pillBreaks ?? []) {
                         surfaces.push(Object.assign({}, span, { start, end: origin + gap.end }))
                         start = origin + gap.start
@@ -294,38 +258,16 @@ TopBarServices {
             return surfaces
         }
 
-        function verticalOffset(groups, controlEnd, powerStart) {
-            const first = groups[0]
-            const last = groups[groups.length - 1]
-            const end = last.end + last.shift + inset
-            if (slot === classicBar.rightSlot && powerStart !== undefined && powerStart >= end) {
-                // Power draws its own background without the usual pill inset.
-                return powerStart - (slot.spacing - 2 * inset) - end
-            }
-            // A compressed center slot needs the free space on both sides.
-            if (slot !== classicBar.centerSlot || controlEnd !== undefined || powerStart !== undefined
-                    || classicBar.sideGapLimit < classicBar.endGap)
-                return 0
-
-            // Unequal outer sections can move the native slot away from the screen center.
-            const start = first.start + first.shift - inset
-            const target = classicBar.height / 2 - classicBar.topPadding - slot.y - slot.contentStart
-            const desired = Math.round(target - (start + end) / 2)
-            const up = Math.max(0, slot.contentStart + start)
-            const down = Math.max(0, slot.height - slot.contentStart - end)
-            return Math.max(-up, Math.min(desired, down))
-        }
-
         delegate: Rectangle {
             required property var modelData
             readonly property real shift: modelData.shift ?? 0
 
             readonly property real start: pills.slot.contentStart + modelData.start + shift - pills.inset
             readonly property real length: modelData.end - modelData.start + 2 * pills.inset
-            x: classicBar.vertical ? Math.round((classicBar.width - width) / 2) : classicBar.leftPadding + pills.slot.x + start
-            y: classicBar.vertical ? classicBar.topPadding + pills.slot.y + start : Math.round((classicBar.height - height) / 2)
-            width: classicBar.vertical ? classicBar.pillHeight : length
-            height: classicBar.vertical ? length : classicBar.pillHeight
+            x: classicBar.leftPadding + pills.slot.x + start
+            y: Math.round((classicBar.height - height) / 2)
+            width: length
+            height: classicBar.pillHeight
             radius: Math.min(width, height) / 2
             color: classicBar.capsuleColor
             opacity: classicBar.surfaceOpacity

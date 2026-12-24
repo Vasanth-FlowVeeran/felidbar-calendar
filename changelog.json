@@ -12,14 +12,20 @@
       "Show the widget list immediately when saved pill links exist. Keep unsaved widget edits when switching settings pages.",
       "Share one window between Getting Started, Settings and What’s New. Open any of them from the bar context menu and configure the bar in step 3.",
       "Open Getting Started even when the default YASB setup left notes or tasks behind. Resume an unfinished guide at the last page.",
-      "Apply bar placement, widget order and visibility directly to config.yaml. Check for external edits before writing and restore the saved layout on an unchanged default configuration after an update.",
+      "Use Classic or Pills at the top, flush or floating. Offer to migrate older layouts to the top while keeping widget groups, order and visibility.",
+      "Only edit config.yaml on user action. Confirm or decline layout recovery in Settings. Recheck the original files before writing and keep profiles and preferences in the DataFolder.",
+      "Use YASB's native GPU and drive monitors. Select the main drive by letter; a saved physical disk ID is not silently reassigned. LibreHardwareMonitor remains optional for CPU temperature.",
+      "Follow YASB Notes and Todo editing behavior. Autosave notes and remove blank notes on exit. Commit task edits on Enter, outside press or panel close; Esc cancels. Keep new task input in memory without a timeout until submitted or the widget unloads.",
+      "Expand long tasks to read their full text.",
+      "Use the native Quick Launch provider icons. Switch the system tray between List and a five-column Compact grid.",
+      "Manage alarms and timers alongside the calendar. Check supported Logitech devices in Control Center when detected.",
       "Reuse the last valid Material You palette while Matugen refreshes wallpaper colors.",
       "Reuse one tooltip window per bar, release menu graphics on close and unload idle Power Menu and WHKD panels. This reduces hidden windows and pressure on Qt’s precise timers.",
       "Remove Restart Explorer and Terminal as administrator from the bar menu. The regular Terminal shortcut remains available.",
       "Manage network connections, Bluetooth, displays and energy settings from Control Center. Choose up to ten quick tiles, plus audio and media panels. Show or hide the Control Center and Power Menu buttons independently.",
       "Show national holidays from Nager.Date based on the Windows regional format and save each year for offline use. Add hourly weather and an option to keep the notification bell visible.",
       "Open lyrics with one click. Synced lyrics center the current line and gradually blur nearby lines on supported hardware.",
-      "Release idle panels and preserve unsaved notes for ten minutes after closing the panel."
+      "Update the English and Brazilian Portuguese guides with nine illustrations, top-bar migration instructions, data backup guidance and calendar privacy notes."
     ]
   },
   {

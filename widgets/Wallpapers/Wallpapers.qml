@@ -67,7 +67,7 @@ Item {
     readonly property Settings settings: Settings {
         theme: wallpapers.theme
         folders: ColorSchemes.wallpaperFolders
-        transition: "circle_top"
+        transition: ColorSchemes.options.wallpaperTransition
         iconSize: 18
         hotkey: ColorSchemes.savedShortcuts.gallery
         hotkeyScreen: ColorSchemes.savedShortcuts.panelScreen
@@ -263,7 +263,6 @@ Item {
     Text {
         id: label
 
-        anchors.horizontalCenter: wallpapers.bar.vertical ? parent.horizontalCenter : undefined
         y: Math.round((parent.height - height) / 2)
         width: wallpapers.settings.iconSize
         height: wallpapers.settings.iconSize

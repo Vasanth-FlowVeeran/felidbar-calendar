@@ -214,9 +214,12 @@ Item {
         bottomPadding: 0
         Accessible.name: ColorSchemes.translate(useList ? "common.list" : "common.grid")
         Accessible.selected: selected
-        ToolTip.visible: hovered || visualFocus
-        ToolTip.delay: 500
-        ToolTip.text: Accessible.name
+        InternalToolTip {
+            theme: root.theme
+            requested: tab.hovered || tab.visualFocus
+            delay: 500
+            text: tab.Accessible.name
+        }
         HoverHandler { cursorShape: Qt.PointingHandCursor }
         onClicked: {
             root.closeNoteMenus()
@@ -325,7 +328,6 @@ Item {
         theme: root.theme
     }
 
-    readonly property string edge: bar.edge
     property bool tasksSelected: false
     readonly property int count: NotesStore.count
     readonly property string taskSummary: tasks.overdueCount > 0
@@ -340,6 +342,8 @@ Item {
             pendingDeleteUid = ""
             tasks.closeTaskMenus()
             tasks.dismissDelete()
+            if (!showTasks)
+                tasks.commitEdit()
             tasksSelected = showTasks
             if (popup.visible)
                 (showTasks ? tasksTab : notesTab).forceActiveFocus(Qt.OtherFocusReason)
@@ -385,8 +389,6 @@ Item {
     }
 
     function refreshEditing() {
-        if (creatingNote)
-            return
         const n = editing ? NotesStore.note(editingUid) : null
         if (editing && !n) {
             // Removed on another bar
@@ -443,6 +445,7 @@ Item {
 
     function openReader(uid: string) {
         activatePopup()
+        closeEditor()
         reading = true
         editingUid = uid
         refreshEditing()
@@ -453,14 +456,15 @@ Item {
         if (!n)
             return
         activatePopup()
-        reading = false
-        creatingNote = false
+        closeEditor()
+        loadingEditor = true
         const separator = n.text.indexOf("\n")
         const titleEditor = popup.view.titleField
         const editor = popup.view.bodyField
         titleEditor.text = separator < 0 ? n.text : n.text.slice(0, separator)
         editor.text = separator < 0 ? "" : n.text.slice(separator + 1)
         editor.cursorPosition = editor.length
+        loadingEditor = false
         editingUid = uid
         refreshEditing()
         Qt.callLater(focusTitle)
@@ -481,13 +485,23 @@ Item {
             popup.view.titleField.forceActiveFocus()
     }
 
-    // Closing the window is temporary; leaving the editor explicitly discards the draft.
+    // Keep the existing title/body layout, but update the shared note as the user types.
+    property bool loadingEditor: false
+
+    function updateNote() {
+        if (loadingEditor || !editingForm || !popup.view)
+            return
+        const body = popup.view.bodyField.text
+        NotesStore.update(editingUid, popup.view.titleField.text + (body.length ? "\n" + body : ""))
+    }
+
     function closeEditor() {
         if (!editing)
             return
         textMenu.close()
         readTextMenu.close()
-        submittedNote = null
+        const uid = editingUid
+        const edited = editingForm
         pendingDeleteUid = ""
         editingColor = ""
         editingPinned = false
@@ -497,51 +511,19 @@ Item {
         readingText = ""
         popup.view?.titleField.clear()
         popup.view?.bodyField.clear()
+        if (edited && NotesStore.note(uid)?.text.trim() === "")
+            NotesStore.remove(uid)
     }
 
     function newNote() {
-        activatePopup()
         closeEditor()
+        openEditor(NotesStore.add(""))
         creatingNote = true
-        editingUpdated = Date.now()
-        popup.view.titleField.text = ""
-        popup.view.bodyField.text = ""
-        editingUid = "__new__"
-        Qt.callLater(focusTitle)
-    }
-
-    property var submittedNote: null
-
-    function noteDraft(): string {
-        const body = popup.view.bodyField.text
-        return popup.view.titleField.text.trim() + (body.trim() !== "" ? "\n" + body : "")
     }
 
     function saveEditor() {
-        const title = popup.view.titleField.text.trim()
-        if (!editingForm || title === "")
-            return
-        // Keep the title and body in the existing single-string format.
-        const text = noteDraft()
-        if (creatingNote) {
-            editingUid = NotesStore.add(text)
-            creatingNote = false
-        } else {
-            NotesStore.update(editingUid, text)
-        }
-        submittedNote = { uid: editingUid, text: text }
-        if (NotesStore.save())
-            closeEditor()
-    }
-
-    Connections {
-        target: NotesStore
-        function onSaved() {
-            const submitted = root.submittedNote
-            root.submittedNote = null
-            if (submitted && root.editingForm && root.editingUid === submitted.uid && root.noteDraft() === submitted.text)
-                root.closeEditor()
-        }
+        closeEditor()
+        NotesStore.save()
     }
 
     function removeNote(uid: string) {
@@ -590,29 +572,8 @@ Item {
         panelStyle.toggle(popup, root)
     }
 
-    function openOnNewNote() {
-        if (hasDraft()) {
-            activatePopup()
-            return
-        }
-        newNote()
-    }
-
-    function hasDraft(): bool {
-        if (!editingForm || !popup.view)
-            return false
-        const title = popup.view.titleField.text
-        const body = popup.view.bodyField.text
-        if (creatingNote)
-            return title !== "" || body !== ""
-        const original = NotesStore.note(editingUid)?.text ?? ""
-        const split = original.indexOf("\n")
-        return title !== (split < 0 ? original : original.slice(0, split))
-            || body !== (split < 0 ? "" : original.slice(split + 1))
-    }
-
     implicitWidth: row.implicitWidth
-    implicitHeight: row.implicitHeight + sideLabel.implicitHeight
+    implicitHeight: row.implicitHeight
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
     Accessible.name: ColorSchemes.translate("notes.accessibleSummary").arg(count) + " · " + taskSummary
@@ -647,7 +608,7 @@ Item {
 
     Hotkey {
         keys: root.settings.newNoteHotkey
-        onActivated: root.openOnNewNote()
+        onActivated: root.newNote()
     }
 
     // The open note changed, moved or was removed, here or on another bar
@@ -670,17 +631,10 @@ Item {
         function onYChanged() { if (popup.visible) root.placePopup() }
     }
 
-    Timer {
-        id: draftExpiry
-        interval: 10 * 60 * 1000
-        onTriggered: if (!popup.visible) root.closeEditor()
-    }
-
     Row {
         id: row
 
-        anchors.horizontalCenter: root.bar.vertical ? parent.horizontalCenter : undefined
-        height: parent.height - sideLabel.implicitHeight
+        height: parent.height
         spacing: 6
 
         Text {
@@ -706,7 +660,7 @@ Item {
 
         Label {
             anchors.verticalCenter: parent.verticalCenter
-            visible: !root.bar.vertical && root.showCount && text !== "" && !(root.settings.hideEmptyLabel && root.count === 0)
+            visible: root.showCount && text !== "" && !(root.settings.hideEmptyLabel && root.count === 0)
             text: root.settings.label === "{count}"
                 ? (root.count === 1 ? ColorSchemes.translate("notes.value1Note") : ColorSchemes.translate("notes.count").arg(root.count))
                 : root.settings.label.replace("{count}", root.count)
@@ -714,14 +668,6 @@ Item {
             color: noteHover.color
             font: root.settings.font
         }
-    }
-
-    SideBarLabel {
-        id: sideLabel
-        text: root.bar.vertical && root.showCount && (!root.settings.hideEmptyLabel || root.count > 0)
-            ? String(root.count) : ""
-        labelFont: root.settings.font
-        ink: noteHover.color
     }
 
     MouseArea {
@@ -771,7 +717,7 @@ Item {
 
         title: ColorSchemes.translate("records.title")
         width: panelStyle.fitWidth(root.Screen.width, root.settings.popupWidth)
-        height: panelStyle.fitHeight(popup.monitorHeight, root.edge, root.bar.height, root.settings.popupGap)
+        height: panelStyle.fitHeight(popup.monitorHeight, root.bar.height, root.settings.popupGap)
         anchor: root
         font: root.settings.popupFont
         theme: root.theme
@@ -782,13 +728,9 @@ Item {
         onVisibleChanged: {
             if (visible) {
                 root.boardDate = new Date()
-                draftExpiry.stop()
             } else {
                 tasks.resetPanel()
-                if (root.hasDraft())
-                    draftExpiry.restart()
-                else
-                    root.closeEditor()
+                root.closeEditor()
                 reveal = 0
                 root.pendingDeleteUid = ""
                 root.closeNoteMenus()
@@ -807,12 +749,11 @@ Item {
             border.color: root.theme.popup.border
             color: ColorSchemes.popupSurface(root.settings.popupColor)
             progress: popup.reveal
-            barEdge: root.edge
 
+            // Keep the drag target behind the tabs, controls and scrollable content.
             Item {
                 id: grip
-                width: parent.width
-                height: panelStyle.margin
+                anchors.fill: parent
             }
 
             RowLayout {
@@ -874,7 +815,7 @@ Item {
                 anchors.topMargin: panelStyle.gap
                 visible: !root.tasksSelected
                 panelVisible: popup.visible && !root.tasksSelected
-                retain: draftExpiry.running || root.editing
+                retain: root.editing
                 sourceComponent: NotesView {}
             }
 
@@ -987,6 +928,7 @@ Item {
                     Layout.minimumHeight: 0
                     visible: !root.editing && root.count > 0
                     clip: true
+                    interactive: contentHeight > height
                     boundsBehavior: Flickable.StopAtBounds
                     model: pinnedRows + Math.ceil((root.count - pins) / columns)
                     onMovementStarted: root.closeNoteMenus()
@@ -1290,6 +1232,7 @@ Item {
                     topPadding: 0
                     bottomPadding: 0
                     verticalAlignment: TextInput.AlignVCenter
+                    onTextChanged: root.updateNote()
                     onAccepted: editor.forceActiveFocus()
                     selectByMouse: true
                     persistentSelection: textMenu.input === titleEditor
@@ -1341,6 +1284,7 @@ Item {
 
                     RecordEditor {
                         id: editor
+                        onTextChanged: root.updateNote()
                         paletteSource: root.settings
 
                         ContextMenu.menu: null
@@ -1419,8 +1363,8 @@ Item {
                     FelidButton {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 40
-                        text: ColorSchemes.translate(actions.viewing ? "common.delete" : "common.cancel")
-                        leadingGlyph: actions.viewing ? "\ue872" : "\ue5cd"
+                        text: ColorSchemes.translate(actions.viewing ? "common.delete" : actions.deleting ? "common.cancel" : "notes.backToNotes")
+                        leadingGlyph: actions.viewing ? "\ue872" : actions.deleting ? "\ue5cd" : root.settings.icons.back
                         filled: actions.viewing
                         fillColor: Qt.tint(root.settings.popupColor, Qt.alpha(root.settings.popupCriticalColor, 0.13))
                         inkColor: root.popupAppearance?.adjustContrast(root.settings.popupCriticalColor,
@@ -1443,7 +1387,7 @@ Item {
                             : root.settings.onAccentColor
                         text: ColorSchemes.translate(actions.deleting ? "common.delete" : actions.viewing ? "common.edit" : "common.save")
                         leadingGlyph: actions.deleting ? "\ue872" : actions.viewing ? "\ue3c9" : "\ue5ca"
-                        enabled: actions.deleting || actions.viewing || titleEditor.text.trim() !== ""
+                        enabled: actions.deleting || actions.viewing || titleEditor.text.trim() !== "" || editor.text.trim() !== ""
                         onClicked: {
                             if (actions.deleting) {
                                 const uid = root.pendingDeleteUid

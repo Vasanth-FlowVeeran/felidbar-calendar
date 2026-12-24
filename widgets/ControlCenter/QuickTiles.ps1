@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('Connectivity', 'Battery', 'Both', 'Tools', 'Hotspot', 'Vpn')] [string]$Group = 'Connectivity',
+    [ValidateSet('Connectivity', 'Tools', 'Hotspot', 'Vpn')] [string]$Group = 'Connectivity',
     [ValidateSet('On', 'Off', 'Connect', 'Disconnect')] [string]$Action,
     [guid]$ProfileId,
     [ValidateSet('Keyboard', 'Magnifier', 'Narrator')] [string]$Tool,
@@ -279,19 +279,11 @@ function Read-Airplane($Result) {
 }
 
 $result = @{}
-if ($Group -in 'Connectivity','Both') {
+if ($Group -eq 'Connectivity') {
     $requested = $Features -split ','
     if ('airplane' -in $requested) { Read-Airplane $result }
     if ('hotspot' -in $requested) { $result.hotspot = Read-Hotspot }
     if ('vpn' -in $requested) { $result.vpn = Read-Vpn }
-}
-if ($Group -in 'Battery','Both') {
-    try {
-        $power = [Windows.System.Power.PowerManager,Windows.System.Power,ContentType=WindowsRuntime]
-        $result.batterySaver = [string]$power::EnergySaverStatus
-    } catch {
-        $result.batterySaver = $null
-    }
 }
 if ($Group -eq 'Tools') { $result.tools = Read-Tools }
 $result | ConvertTo-Json -Depth 5 -Compress

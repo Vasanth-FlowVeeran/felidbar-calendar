@@ -24,15 +24,14 @@ PopupWindow {
     readonly property int panelPadding: 7
     readonly property color menuSurface: theme.colors.card
     readonly property color rowHighlight: Qt.tint(menuSurface, Qt.alpha(theme.colors.accent, 0.14))
-    property point dragOffset: Qt.point(0, 0)
 
     width: Math.min(266, area.width - 2 * margin)
     height: Math.min(viewport.contentHeight + 2 * panelPadding, area.height - 2 * margin)
-    x: dragOffset.x + Math.round(Math.max(area.x + margin, Math.min(
-        bar.edge === "right" ? position.x - width - margin : position.x + margin,
+    x: Math.round(Math.max(area.x + margin, Math.min(
+        position.x + margin,
         area.x + area.width - width - margin)))
-    y: dragOffset.y + Math.round(Math.max(area.y + margin, Math.min(
-        bar.edge === "bottom" ? position.y - height - margin : position.y + margin,
+    y: Math.round(Math.max(area.y + margin, Math.min(
+        position.y + margin,
         area.y + area.height - height - margin)))
 
     Component.onCompleted: {
@@ -188,10 +187,6 @@ PopupWindow {
                     font.weight: Font.DemiBold
                     color: barMenu.theme.colors.text
                     Accessible.role: Accessible.Heading
-                    PopupDragArea {
-                        onMoved: (dx, dy) => barMenu.dragOffset = Qt.point(
-                            barMenu.dragOffset.x + dx, barMenu.dragOffset.y + dy)
-                    }
                 }
                 SectionLabel { text: ColorSchemes.translate("barMenu.tools") }
                 ActionButton {

@@ -82,7 +82,6 @@ Item {
         textColor: theme.colors.accent
     }
 
-    readonly property string edge: bar.edge
     readonly property string text: format(settings.label)
 
     function format(template: string): string {
@@ -100,7 +99,7 @@ Item {
 
     function placePopup() {
         if (!popup.manuallyPositioned)
-            popup.placeOnMonitor(volume, edge, settings.popupGap, "center")
+            popup.placeOnMonitor(volume, settings.popupGap, "center")
     }
 
     function togglePopup() {
@@ -118,7 +117,7 @@ Item {
     }
 
     implicitWidth: row.implicitWidth
-    implicitHeight: bar.vertical ? 22 + sideLabel.implicitHeight : row.implicitHeight
+    implicitHeight: row.implicitHeight
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
     Accessible.name: audio.muted ? ColorSchemes.translate("volume.volumeMuted") : ColorSchemes.translate("volume.percentLabel").arg(audio.volume)
@@ -162,8 +161,7 @@ Item {
 
     Row {
         id: row
-        anchors.horizontalCenter: volume.bar.vertical ? parent.horizontalCenter : undefined
-        height: volume.bar.vertical ? 22 : parent.height
+        height: parent.height
         spacing: 4
 
         Item {
@@ -203,19 +201,12 @@ Item {
         Label {
             objectName: "label"
             anchors.verticalCenter: parent.verticalCenter
-            visible: volume.bar.widgetText.Volume && !volume.bar.vertical && text !== ""
+            visible: volume.bar.widgetText.Volume && text !== ""
             text: volume.text
             textFormat: Text.PlainText
             color: speakerHover.color
             font: volume.settings.font
         }
-    }
-
-    SideBarLabel {
-        id: sideLabel
-        text: volume.bar.vertical && volume.bar.widgetText.Volume ? volume.text : ""
-        labelFont: volume.settings.font
-        ink: speakerHover.color
     }
 
     MouseArea {
@@ -428,7 +419,7 @@ Item {
     MovableBackdropPopup {
         id: popup
         readonly property VolumeView view: contentLoader.item as VolumeView
-        dragHandle: view?.heading ?? null
+        dragHandle: null
         Component.onCompleted: Qt.callLater(() => (volume.bar as Layouts.PopupWatchingBar)?.watchPopup(popup, () => volume.togglePopup(),
             () => triggerHover.hovered, () => panelHover.hovered, null))
 
@@ -439,7 +430,7 @@ Item {
         title: ColorSchemes.translate("common.volume")
         width: Math.min(volume.settings.popupWidth, volume.Screen.width - 16)
         height: Math.min((view?.contentHeight ?? 0) + 28, Math.max(1, popup.monitorHeight
-            - (volume.bar.vertical ? 16 : volume.bar.height + volume.settings.popupGap + 8)))
+            - volume.bar.height - volume.settings.popupGap - 8))
         anchor: volume
         font: volume.settings.popupFont
         theme: volume.theme
@@ -463,7 +454,6 @@ Item {
             border.color: volume.theme.popup.border
             color: ColorSchemes.popupSurface(volume.settings.popupColor)
             progress: popup.reveal
-            barEdge: volume.edge
             HoverHandler { id: panelHover }
 
             PanelContentLoader {

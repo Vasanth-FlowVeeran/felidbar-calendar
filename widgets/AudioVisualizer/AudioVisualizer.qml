@@ -4,7 +4,6 @@ import Yasb.Widgets
 AudioVisualizer {
     // A hidden window can still have visible child items. Suspend spectrum updates until it returns.
     visible: shown && Window.visibility !== Window.Hidden && Window.visibility !== Window.Minimized
-    transform: Translate { x: bar.vertical ? Math.round((width - graphWidth) / 2) : 0 }
     settings {
         style: "bars"
         graphHeight: 14

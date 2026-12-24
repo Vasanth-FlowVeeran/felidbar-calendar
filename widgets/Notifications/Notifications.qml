@@ -70,6 +70,9 @@ Item {
         property color popupTextColor: theme.colors.text
         property color popupHoverColor: theme.colors.controlHover
         property color popupCardColor: theme.colors.card
+        readonly property color groupSurface: Qt.tint(popupCardColor, Qt.alpha(theme.colors.accent, 0.075))
+        readonly property color actionSurface: Qt.tint(popupCardColor, Qt.alpha(theme.colors.accent, 0.18))
+        readonly property color accentInk: Qt.tint(popupTextColor, Qt.alpha(theme.colors.accent, 0.48))
     }
 
     required property BarBase bar
@@ -79,7 +82,6 @@ Item {
         textColor: theme.colors.accent
     }
 
-    readonly property string edge: bar.edge
     readonly property Preferences.PreferenceFile mutedAppsPreference: Preferences.PreferenceFile {
         path: Addon.Storage.file("Notifications/notification-muted-apps.json")
         accepts: saved => Array.isArray(saved) && saved.every(app => typeof app?.id === "string" && app.id !== ""
@@ -132,7 +134,7 @@ Item {
 
     function placePopup() {
         if (!popup.manuallyPositioned)
-            popup.placeOnMonitor(notifications, edge, settings.popupGap, "center")
+            popup.placeOnMonitor(notifications, settings.popupGap, "center")
     }
 
     function togglePopup() {
@@ -153,8 +155,8 @@ Item {
     readonly property color activeInk: (theme as Themes.FelidbarTheme)?.contrastingText(settings.textColor)
         ?? theme.colors.textOnAccent
 
-    implicitWidth: !shown ? 0 : endBell && !bar.vertical ? Math.max(34, label.implicitWidth + 14) : label.implicitWidth
-    implicitHeight: !shown ? 0 : endBell && bar.vertical ? Math.max(34, label.implicitHeight + 14) : label.implicitHeight
+    implicitWidth: !shown ? 0 : endBell ? Math.max(34, label.implicitWidth + 14) : label.implicitWidth
+    implicitHeight: shown ? label.implicitHeight : 0
     visible: shown
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
@@ -185,7 +187,7 @@ Item {
         timeout: notifications.settings.previewTimeout
         formatAge: time => notifications.age(time, Date.now())
         gap: notifications.settings.popupGap
-        enabledOnBar: notifications.edge === "top" && notifications.visible && !popup.visible
+        enabledOnBar: notifications.visible && !popup.visible
             && Qt.application.screens[0]?.name === notifications.bar.screenName
         onNotificationActivated: id => center.activate(id)
     }
@@ -222,12 +224,12 @@ Item {
 
     Grid {
         id: label
-        columns: notifications.bar.vertical ? 1 : 2
+        columns: 2
         horizontalItemAlignment: Grid.AlignHCenter
         verticalItemAlignment: Grid.AlignVCenter
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.verticalCenter: parent.verticalCenter
-        spacing: notifications.bar.vertical ? 1 : 4
+        spacing: 4
 
         Text {
             id: bellIcon
@@ -342,11 +344,12 @@ Item {
         property bool selected: false
         property bool destructive: false
         property bool dots: false
+        property bool headerAction: false
         property string symbol: ""
-        property int iconButtonSize: 30
+        property int iconButtonSize: headerAction ? 29 : 30
         readonly property bool iconOnly: dots || symbol !== ""
         readonly property color ink: destructive ? notifications.theme.colors.critical
-            : selected ? notifications.theme.colors.textOnAccent : notifications.settings.popupTextColor
+            : selected || headerAction ? notifications.settings.accentInk : notifications.settings.popupTextColor
 
         implicitWidth: iconOnly ? iconButtonSize : implicitContentWidth + leftPadding + rightPadding
         implicitHeight: iconOnly ? iconButtonSize : 36
@@ -361,17 +364,18 @@ Item {
             color: action.ink
             font.family: action.dots || action.symbol
                 ? notifications.theme.popup.iconFont.family : notifications.settings.popupFont.family
-            font.pixelSize: action.dots ? 18 : action.symbol ? 17 : notifications.settings.popupFont.pixelSize
+            font.pixelSize: action.headerAction ? 24 : action.dots ? 18 : action.symbol ? 17 : notifications.settings.popupFont.pixelSize
             elide: Text.ElideRight
             verticalAlignment: Text.AlignVCenter
             horizontalAlignment: Text.AlignHCenter
         }
 
         background: Rectangle {
-            radius: action.down ? 10 : height / 2
-            color: action.selected ? notifications.theme.colors.accent
-                : action.down ? notifications.theme.colors.controlPressed
+            radius: action.down ? 9 : action.headerAction ? 12 : height / 2
+            color: action.down ? notifications.theme.colors.controlPressed
                 : action.hovered ? notifications.settings.popupHoverColor
+                : action.headerAction ? notifications.settings.actionSurface
+                : action.selected ? Qt.tint(notifications.settings.popupColor, Qt.alpha(notifications.theme.colors.accent, 0.14))
                 : action.destructive ? Qt.tint(notifications.settings.popupCardColor, Qt.alpha(notifications.theme.colors.critical, 0.08))
                 : action.dots ? "transparent" : notifications.settings.popupCardColor
             border.width: action.visualFocus ? 1 : 0
@@ -426,7 +430,7 @@ Item {
 
     MovableBackdropPopup {
         id: popup
-        dragHandle: panelHeading
+        dragHandle: null
         Component.onCompleted: Qt.callLater(() => (notifications.bar as Layouts.PopupWatchingBar)?.watchPopup(popup, () => notifications.togglePopup(),
             () => triggerHover.hovered, () => panelHover.hovered, null))
 
@@ -571,7 +575,6 @@ Item {
             border.color: notifications.theme.popup.border
             color: ColorSchemes.popupSurface(notifications.settings.popupColor)
             progress: popup.reveal
-            barEdge: notifications.edge
             HoverHandler { id: panelHover }
 
             Menu {
@@ -698,28 +701,33 @@ Item {
                         }
 
                         Rectangle {
-                            implicitWidth: Math.max(22, total.implicitWidth + 10)
-                            implicitHeight: 20
-                            radius: 10
-                            color: notifications.theme.colors.accent
+                            Layout.leftMargin: 7
+                            implicitWidth: Math.max(26, total.implicitWidth + 16)
+                            implicitHeight: 23
+                            radius: 11
+                            color: Qt.tint(notifications.settings.popupColor, Qt.alpha(notifications.theme.colors.accent, 0.22))
                             PopupText {
                                 id: total
                                 anchors.centerIn: parent
                                 text: String(popup.itemCount)
-                                font: notifications.settings.popupSmallFont
-                                color: notifications.theme.colors.textOnAccent
+                                font.family: notifications.settings.popupSmallFont.family
+                                font.pixelSize: notifications.settings.popupSmallFont.pixelSize
+                                font.weight: Font.DemiBold
+                                color: notifications.settings.accentInk
                             }
                         }
                         Item { Layout.fillWidth: true }
                         ActionButton {
                             visible: center.notifications.length > 0
-                            symbol: "\ue92e"
+                            headerAction: true
+                            symbol: "\ue0b8" // Material Symbols Rounded: clear_all
                             Accessible.name: ColorSchemes.translate("common.clearAll")
                             onClicked: popup.requestRemoval({ scope: "all" })
                         }
 
                         ActionButton {
                             id: allActions
+                            headerAction: true
                             dots: true
                             Accessible.name: ColorSchemes.translate("notifications.notificationOptions")
                             onClicked: popup.showActions({ scope: "all" }, allActions)
@@ -754,29 +762,30 @@ Item {
 
                             indicator: Rectangle {
                                 x: dnd.width - dnd.rightPadding - width
-                                y: 9
-                                width: 36
-                                height: 20
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 34
+                                height: 22
                                 radius: height / 2
-                                color: dnd.checked ? dnd.ink : notifications.settings.popupColor
+                                color: dnd.checked ? Qt.tint(dnd.ink, Qt.alpha(notifications.theme.colors.accent, 0.18))
+                                    : notifications.settings.popupColor
                                 border.width: 1
                                 border.color: !dnd.enabled ? notifications.theme.colors.textDisabled
-                                    : dnd.checked ? dnd.ink : notifications.settings.popupSecondaryTextColor
+                                    : dnd.checked ? "transparent" : notifications.settings.popupSecondaryTextColor
 
                                 Rectangle {
-                                    x: 4 + dnd.visualPosition * (parent.width - width - 8)
+                                    x: 3 + dnd.visualPosition * (parent.width - width - 6)
                                     anchors.verticalCenter: parent.verticalCenter
-                                    width: dnd.checked ? 14 : 12
+                                    width: dnd.checked ? 16 : 12
                                     height: width
                                     radius: width / 2
                                     color: !dnd.enabled ? notifications.theme.colors.textDisabled
-                                        : dnd.checked ? notifications.theme.colors.accent
+                                        : dnd.checked ? Qt.tint(notifications.theme.colors.accent, Qt.alpha(notifications.settings.popupTextColor, 0.35))
                                         : notifications.settings.popupSecondaryTextColor
                                 }
                             }
 
                             background: Rectangle {
-                                radius: dnd.pressed ? 14 : 17
+                                radius: dnd.pressed ? 14 : height / 2
                                 color: dnd.checked ? notifications.theme.colors.accent
                                     : dnd.pressed ? notifications.theme.colors.controlPressed
                                     : dnd.hovered ? notifications.settings.popupHoverColor : notifications.settings.popupCardColor
@@ -809,7 +818,7 @@ Item {
                             onClicked: popup.openSettings("ms-settings:quiethours")
 
                             background: Rectangle {
-                                radius: focusTile.down ? 14 : 17
+                                radius: focusTile.down ? 14 : height / 2
                                 color: focusTile.down ? notifications.theme.colors.controlPressed
                                     : focusTile.hovered ? notifications.settings.popupHoverColor
                                     : Qt.tint(notifications.settings.popupCardColor, Qt.alpha(notifications.theme.colors.success, 0.08))
@@ -818,11 +827,18 @@ Item {
                             }
                             contentItem: RowLayout {
                                 spacing: 6
-                                Text {
-                                    text: "\ue425"
-                                    font.family: notifications.theme.popup.iconFont.family
-                                    font.pixelSize: 17
-                                    color: notifications.theme.colors.accent
+                                Rectangle {
+                                    implicitWidth: 18
+                                    implicitHeight: 18
+                                    radius: 9
+                                    color: Qt.tint(notifications.settings.popupColor, Qt.alpha(notifications.theme.colors.accent, 0.07))
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: "\ue425"
+                                        font.family: notifications.theme.popup.iconFont.family
+                                        font.pixelSize: 16
+                                        color: notifications.settings.accentInk
+                                    }
                                 }
                                 PopupText {
                                     Layout.fillWidth: true
@@ -1037,20 +1053,29 @@ Item {
                         readonly property var appGroup: modelData.group
                         readonly property string appName: appGroup.appName || ColorSchemes.translate("notifications.unknownApp")
                         readonly property bool stacked: appGroup.items.length > 1 && !modelData.open
-                        width: list.width - 6
-                        spacing: 3
+                        width: list.width
+                        spacing: 2
 
-                        RowLayout {
+                        Rectangle {
                             visible: group.modelData.first
-                            x: 4
-                            width: parent.width - 8
-                            spacing: 7
+                            width: parent.width
+                            height: 35
+                            radius: 5
+                            topLeftRadius: 16
+                            topRightRadius: 16
+                            color: notifications.settings.groupSurface
+
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 9
+                                anchors.rightMargin: 5
+                                spacing: 6
 
                             Rectangle {
-                                Layout.preferredWidth: 24
-                                Layout.preferredHeight: 24
-                                radius: 7
-                                color: notifications.settings.popupCardColor
+                                Layout.preferredWidth: 22
+                                Layout.preferredHeight: 22
+                                radius: 8
+                                color: notifications.settings.actionSurface
                                 Accessible.ignored: true
 
                                 Image {
@@ -1084,10 +1109,10 @@ Item {
                             Button {
                                 id: groupToggle
                                 visible: group.appGroup.items.length > 1
-                                implicitWidth: Math.max(52, implicitContentWidth + 18)
-                                implicitHeight: 28
-                                leftPadding: 10
-                                rightPadding: 8
+                                implicitWidth: Math.max(51, implicitContentWidth + 14)
+                                implicitHeight: 23
+                                leftPadding: 8
+                                rightPadding: 6
                                 topPadding: 0
                                 bottomPadding: 0
                                 Accessible.expanded: group.modelData.open
@@ -1096,12 +1121,14 @@ Item {
                                 onClicked: popup.toggleGroup(group.appGroup.key)
                                 HoverHandler { cursorShape: Qt.PointingHandCursor }
                                 contentItem: RowLayout {
-                                    spacing: 5
+                                    spacing: 3
                                     PopupText {
                                         Layout.fillWidth: true
                                         horizontalAlignment: Text.AlignHCenter
                                         text: String(group.appGroup.items.length)
-                                        font: notifications.settings.appNameFont
+                                        font.family: notifications.settings.popupSmallFont.family
+                                        font.pixelSize: notifications.settings.popupSmallFont.pixelSize
+                                        font.weight: Font.DemiBold
                                         Accessible.ignored: true
                                     }
                                     Text {
@@ -1114,8 +1141,8 @@ Item {
                                 }
                                 background: Rectangle {
                                     radius: height / 2
-                                    color: Qt.tint(notifications.settings.popupColor, Qt.alpha(notifications.theme.colors.accent,
-                                        groupToggle.down ? 0.32 : groupToggle.hovered ? 0.26 : group.stacked ? 0.15 : 0.21))
+                                    color: Qt.tint(notifications.settings.popupCardColor, Qt.alpha(notifications.theme.colors.accent,
+                                        groupToggle.down ? 0.34 : groupToggle.hovered ? 0.28 : group.stacked ? 0.19 : 0.24))
                                     border.width: groupToggle.visualFocus ? 1 : 0
                                     border.color: notifications.theme.colors.accent
                                 }
@@ -1130,6 +1157,7 @@ Item {
                                 onClicked: popup.showActions({ scope: "app", id: group.appGroup.appId,
                                     appId: group.appGroup.appId, appName: group.appName,
                                     prompt: groupConfirmation }, groupActions)
+                            }
                             }
                         }
 
@@ -1153,14 +1181,15 @@ Item {
                                 readonly property bool showActions: cardHover.hovered || activeFocus || itemActions.activeFocus
                                     || (actions.visible && actions.entry?.scope === "item" && actions.entry.id === card.modelData.id)
                                 width: parent.width
-                                height: cardBody.implicitHeight + 14
-                                topLeftRadius: group.modelData.first ? 16 : 5
+                                height: cardBody.implicitHeight + 18
+                                topLeftRadius: 5
                                 topRightRadius: topLeftRadius
                                 bottomLeftRadius: group.modelData.last ? 16 : 5
                                 bottomRightRadius: bottomLeftRadius
                                 activeFocusOnTab: true
                                 color: cardPress.pressed ? notifications.theme.colors.controlPressed
-                                    : showActions ? notifications.settings.popupHoverColor : notifications.settings.popupCardColor
+                                    : showActions ? notifications.settings.popupHoverColor
+                                    : Qt.tint(notifications.settings.popupColor, Qt.alpha(notifications.settings.popupCardColor, 0.8))
                                 border.width: activeFocus ? 1 : 0
                                 border.color: notifications.theme.colors.accent
                                 Accessible.role: Accessible.Button
@@ -1181,9 +1210,9 @@ Item {
 
                                 ColumnLayout {
                                     id: cardBody
-                                    x: 10
+                                    x: 13
                                     y: 7
-                                    width: parent.width - 20
+                                    width: parent.width - 2 * x
                                     spacing: 4
 
                                     Attachment {
@@ -1275,7 +1304,8 @@ Item {
                                                 Layout.minimumWidth: 0
                                                 visible: text !== ""
                                                 text: card.modelData.body
-                                                color: notifications.settings.popupSecondaryTextColor
+                                                color: Qt.tint(notifications.settings.popupSecondaryTextColor,
+                                                    Qt.alpha(notifications.settings.popupTextColor, 0.4))
                                                 font: notifications.settings.popupSmallFont
                                                 wrapMode: Text.Wrap
                                             }
@@ -1317,7 +1347,14 @@ Item {
                     id: nativeCenter
                     selected: true
                     Layout.fillWidth: true
+                    implicitHeight: 25
                     text: ColorSchemes.translate("notifications.windowsNotificationCenter")
+                    Rectangle {
+                        width: parent.width
+                        y: -7
+                        height: 1
+                        color: notifications.theme.colors.cardBorder
+                    }
                     contentItem: RowLayout {
                         spacing: 6
 
@@ -1334,7 +1371,8 @@ Item {
                             text: nativeCenter.text
                             color: nativeCenter.ink
                             elide: Text.ElideRight
-                            horizontalAlignment: Text.AlignHCenter
+                            font.pixelSize: 12
+                            font.weight: Font.DemiBold
                         }
                         Text {
                             text: "\ue89e"

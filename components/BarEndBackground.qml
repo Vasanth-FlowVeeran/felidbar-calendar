@@ -12,11 +12,10 @@ Rectangle {
         : Math.min(radius, Math.max(0, bar.radius - sideInset))
 
     anchors.centerIn: parent
-    width: bar.vertical ? Math.max(0, parent.width - 2 * sideInset) : parent.width
-    height: bar.vertical ? parent.height : Math.max(0, parent.height - 2 * sideInset)
+    width: parent.width
+    height: Math.max(0, parent.height - 2 * sideInset)
     radius: Math.min(width, height) / 2
-    topRightRadius: bar.vertical ? radius : outerRadius
-    bottomLeftRadius: bar.vertical ? outerRadius : radius
+    topRightRadius: outerRadius
     bottomRightRadius: outerRadius
     color: highlighted ? tone : Qt.alpha(tone, 0.13)
     Behavior on color { ColorAnimation { duration: 125 } }

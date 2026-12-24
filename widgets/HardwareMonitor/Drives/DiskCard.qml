@@ -7,8 +7,6 @@ import Yasb.Themes
 import "drives-logic.js" as Logic
 import "../../../themes/ColorSchemes"
 
-// One physical disk in the Drives popup: its model and type, its health with the reasons when it isn't healthy, the
-// readings LibreHardwareMonitor gives, and a row for each of its volumes. Click a volume to open it in Explorer.
 Rectangle {
     id: card
 
@@ -26,9 +24,9 @@ Rectangle {
     readonly property string diskState: disk.status.state
     readonly property color stateColor: diskState === "critical" ? settings.criticalColor
         : diskState === "warning" ? settings.warningColor
-        : disk.health === "Healthy" ? theme.colors.success : settings.popupSecondaryTextColor
+        : disk.health >= 0 ? theme.colors.success : settings.popupSecondaryTextColor
     readonly property var readings: Logic.readings(disk, ColorSchemes.translate, ColorSchemes.locale)
-    readonly property int primaryCount: Number.isFinite(disk.sensors?.temperature) ? 1 : 0
+    readonly property int primaryCount: disk.temperature >= 0 ? 1 : 0
     readonly property bool hasDetails: expandable && readings.length > primaryCount
     readonly property int inner: compact ? 8 : expandable ? 12 : settings.popupPadding
     readonly property int verticalInset: compact ? 7 : inner
@@ -88,7 +86,7 @@ Rectangle {
 
                 Text {
                     Layout.fillWidth: true
-                    text: card.disk.model
+                    text: card.disk.model || Logic.volumeName(card.disk)
                     textFormat: Text.PlainText
                     wrapMode: card.expandable ? Text.Wrap : Text.NoWrap
                     maximumLineCount: card.expandable ? 2 : 1
@@ -100,8 +98,8 @@ Rectangle {
 
                 Text {
                     Layout.fillWidth: true
-                    text: [Logic.describeKind(card.disk, ColorSchemes.translate),
-                        Logic.formatBytes(card.disk.size, ColorSchemes.locale)].filter(part => part !== "").join(" · ")
+                    text: [card.disk.type || ColorSchemes.translate("drives.unknownType"),
+                        Logic.formatBytes(card.disk.total, ColorSchemes.locale)].filter(part => part !== "").join(" · ")
                     textFormat: Text.PlainText
                     color: card.settings.popupSecondaryTextColor
                     font: card.smallFont
@@ -126,7 +124,7 @@ Rectangle {
                         anchors.verticalCenter: parent.verticalCenter
                         text: card.diskState === "critical" ? card.settings.icons.critical
                             : card.diskState === "warning" ? card.settings.icons.warning
-                            : card.disk.health === "Healthy" ? card.settings.icons.healthy : "\ue88e"
+                            : card.disk.health >= 0 ? card.settings.icons.healthy : "\ue88e"
                         textFormat: Text.PlainText
                         color: card.stateColor
                         font.family: card.settings.popupIconFont.family
@@ -188,104 +186,89 @@ Rectangle {
             }
         }
 
-        Text {
+        Item {
+            id: volumeRow
+
             Layout.fillWidth: true
-            visible: !card.compact && !card.expandable && card.readings.length === 0
-            text: ColorSchemes.translate("drives.sensorsUnavailable")
-            wrapMode: Text.Wrap
-            color: card.settings.popupSecondaryTextColor
-            font: card.settings.popupSmallFont
-        }
+            implicitHeight: volumeLayout.implicitHeight + (card.compact ? 0 : 8)
+            Accessible.role: Accessible.Button
+            activeFocusOnTab: true
+            Accessible.name: Logic.volumeName(card.disk) + ", "
+                + Logic.volumeText(card.disk, ColorSchemes.translate, ColorSchemes.locale)
+            Accessible.onPressAction: card.openVolume(card.disk.letter)
+            Keys.onReturnPressed: card.openVolume(card.disk.letter)
+            Keys.onSpacePressed: card.openVolume(card.disk.letter)
 
-        Repeater {
-            model: card.disk.volumes
+            Rectangle {
+                anchors.fill: parent
+                radius: card.settings.itemRadius
+                color: volumeArea.containsMouse || volumeRow.activeFocus ? card.settings.popupHoverColor : "transparent"
+            }
 
-            Item {
-                id: volumeRow
+            GridLayout {
+                id: volumeLayout
 
-                required property var modelData
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.leftMargin: 4
+                anchors.rightMargin: 4
+                anchors.verticalCenter: parent.verticalCenter
+                columns: card.compact || card.expandable ? 2 : 1
+                columnSpacing: 8
+                rowSpacing: 4
 
-                Layout.fillWidth: true
-                implicitHeight: volumeLayout.implicitHeight + (card.compact ? 0 : 8)
-                Accessible.role: Accessible.Button
-                activeFocusOnTab: true
-                Accessible.name: Logic.volumeName(modelData) + ", "
-                    + Logic.volumeText(modelData, ColorSchemes.translate, ColorSchemes.locale)
-                Accessible.onPressAction: card.openVolume(modelData.letter)
-                Keys.onReturnPressed: card.openVolume(modelData.letter)
-                Keys.onSpacePressed: card.openVolume(modelData.letter)
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.columnSpan: card.expandable ? 2 : 1
 
-                Rectangle {
-                    anchors.fill: parent
-                    radius: card.settings.itemRadius
-                    color: volumeArea.containsMouse || volumeRow.activeFocus ? card.settings.popupHoverColor : "transparent"
-                }
-
-                GridLayout {
-                    id: volumeLayout
-
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.leftMargin: 4
-                    anchors.rightMargin: 4
-                    anchors.verticalCenter: parent.verticalCenter
-                    columns: card.compact || card.expandable ? 2 : 1
-                    columnSpacing: 8
-                    rowSpacing: 4
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        Layout.columnSpan: card.expandable ? 2 : 1
-
-                        Text {
-                            Layout.fillWidth: true
-                            Layout.minimumWidth: 0
-                            text: Logic.volumeName(volumeRow.modelData)
-                            textFormat: Text.PlainText
-                            elide: Text.ElideRight
-                            color: card.settings.popupTextColor
-                            font: card.compact ? card.smallFont : card.settings.popupFont
-                        }
-
-                        Text {
-                            text: Logic.volumeText(volumeRow.modelData, ColorSchemes.translate, ColorSchemes.locale)
-                            textFormat: Text.PlainText
-                            color: card.settings.popupSecondaryTextColor
-                            font: card.smallFont
-                        }
-                    }
-
-                    // How full it is
-                    Rectangle {
-                        Layout.fillWidth: !card.compact
-                        Layout.preferredWidth: card.compact ? Math.min(86, volumeRow.width / 5) : -1
-                        implicitHeight: card.compact ? 4 : 6
-                        radius: height / 2
-                        color: card.settings.trackColor
-
-                        Rectangle {
-                            width: parent.width * Math.max(0, Math.min(100, volumeRow.modelData.usedPercent)) / 100
-                            height: parent.height
-                            radius: height / 2
-                            color: card.levelColor(volumeRow.modelData.status.state)
-                        }
-                    }
                     Text {
-                        visible: card.expandable
-                        text: ColorSchemes.translate("format.percent").arg(volumeRow.modelData.usedPercent)
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        text: Logic.volumeName(card.disk)
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
                         color: card.settings.popupTextColor
+                        font: card.compact ? card.smallFont : card.settings.popupFont
+                    }
+
+                    Text {
+                        text: Logic.volumeText(card.disk, ColorSchemes.translate, ColorSchemes.locale)
+                        textFormat: Text.PlainText
+                        color: card.settings.popupSecondaryTextColor
                         font: card.smallFont
                     }
                 }
 
-                MouseArea {
-                    id: volumeArea
+                // How full it is
+                Rectangle {
+                    Layout.fillWidth: !card.compact
+                    Layout.preferredWidth: card.compact ? Math.min(86, volumeRow.width / 5) : -1
+                    implicitHeight: card.compact ? 4 : 6
+                    radius: height / 2
+                    color: card.settings.trackColor
 
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: card.openVolume(volumeRow.modelData.letter)
+                    Rectangle {
+                        width: parent.width * Math.max(0, Math.min(100, card.disk.usedPercent)) / 100
+                        height: parent.height
+                        radius: height / 2
+                        color: card.levelColor(card.disk.status.state)
+                    }
                 }
+                Text {
+                    visible: card.expandable
+                    text: ColorSchemes.translate("format.percent").arg(card.disk.usedPercent)
+                    color: card.settings.popupTextColor
+                    font: card.smallFont
+                }
+            }
+
+            MouseArea {
+                id: volumeArea
+
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: card.openVolume(card.disk.letter)
             }
         }
 
@@ -296,7 +279,7 @@ Rectangle {
             implicitHeight: 28
             padding: 0
             text: ColorSchemes.translate("hardware.sensorDetails")
-            Accessible.name: text + " · " + card.disk.model
+            Accessible.name: text + " · " + Logic.volumeName(card.disk)
             Accessible.expanded: card.expanded
             onClicked: card.expanded = !card.expanded
             Keys.onReturnPressed: clicked()

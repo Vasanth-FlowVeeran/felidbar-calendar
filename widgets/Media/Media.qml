@@ -122,7 +122,6 @@ Item {
         textColor: theme.colors.accent
     }
 
-    readonly property string edge: bar.edge
     readonly property string label: player.title && media.settings.showArtist && player.artist
         ? `${player.title} - ${player.artist}` : player.title || player.appName
     readonly property var app: audio.apps.find(entry => (player.appId !== "" && entry.appId === player.appId)
@@ -138,7 +137,7 @@ Item {
 
     function placePopup() {
         if (!popup.manuallyPositioned)
-            popup.placeOnMonitor(media, edge, settings.popupGap, "center")
+            popup.placeOnMonitor(media, settings.popupGap, "center")
     }
 
     onXChanged: if (popup.visible) Qt.callLater(placePopup)
@@ -162,9 +161,9 @@ Item {
     readonly property bool shown: !settings.hideEmpty || player.available
 
     implicitWidth: shown ? row.implicitWidth : 0
-    implicitHeight: shown ? row.implicitHeight + sideLabel.implicitHeight : 0
+    implicitHeight: shown ? row.implicitHeight : 0
     // Move the media control toward the tray without changing slot spacing.
-    transform: Translate { x: media.bar.vertical ? 0 : 2 }
+    transform: Translate { x: 2 }
     visible: shown
     onVisibleChanged: if (!visible) popup.hide()
     activeFocusOnTab: true
@@ -268,8 +267,7 @@ Item {
 
     Row {
         id: row
-        anchors.horizontalCenter: media.bar.vertical ? parent.horizontalCenter : undefined
-        height: parent.height - sideLabel.implicitHeight
+        height: parent.height
         spacing: 6
 
         Item {
@@ -376,7 +374,7 @@ Item {
             id: trackLabel
 
             anchors.verticalCenter: parent.verticalCenter
-            visible: player.available && media.bar.widgetText.Media && !media.bar.vertical && !media.bar.compactLabels
+            visible: player.available && media.bar.widgetText.Media && !media.bar.compactLabels
             text: titleMetrics.elidedText === media.label ? media.label
                 : titleMetrics.elidedText.replace(/\s*(?:\u2026|\.{3})$/, "")
             textFormat: Text.PlainText
@@ -391,14 +389,6 @@ Item {
                 elideWidth: media.settings.maxLabelWidth
             }
         }
-    }
-
-    SideBarLabel {
-        id: sideLabel
-        text: media.bar.vertical && media.bar.widgetText.Media && player.available ? media.label : ""
-        sideways: true
-        labelFont: media.settings.font
-        ink: mediaHover.color
     }
 
     Rectangle {
@@ -554,7 +544,6 @@ Item {
             palette.active.accent: media.settings.accentColor
             palette.inactive.accent: media.settings.accentColor
             progress: popup.reveal
-            barEdge: media.edge
 
             WheelHandler {
                 enabled: !popup.showLyrics && !volumeBoxHover.hovered
@@ -627,9 +616,12 @@ Item {
                         padding: 0
                         hoverEnabled: true
                         Accessible.name: ColorSchemes.translate("media.backToCoverArt")
-                        ToolTip.visible: hovered && Accessible.name !== ""
-                        ToolTip.delay: 500
-                        ToolTip.text: Accessible.name
+                        InternalToolTip {
+                            theme: media.theme
+                            requested: sourceButton.hovered && sourceButton.Accessible.name !== ""
+                            delay: 500
+                            text: sourceButton.Accessible.name
+                        }
                         onClicked: {
                             popup.showLyrics = false
                             lyricsButton.forceActiveFocus(focusReason)
@@ -752,9 +744,12 @@ Item {
                         iconSize: 19
                         glyph: "\uec0b"
                         Accessible.name: ColorSchemes.translate("media.showLyrics")
-                        ToolTip.visible: hovered && visible
-                        ToolTip.delay: 500
-                        ToolTip.text: Accessible.name
+                        InternalToolTip {
+                            theme: media.theme
+                            requested: lyricsButton.hovered && lyricsButton.visible
+                            delay: 500
+                            text: lyricsButton.Accessible.name
+                        }
                         onClicked: {
                             popup.showLyrics = true
                             sourceButton.forceActiveFocus(focusReason)

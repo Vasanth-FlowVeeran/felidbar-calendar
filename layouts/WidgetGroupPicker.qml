@@ -38,9 +38,12 @@ ComboBox {
             : picker.theme.colors.cardBorder
     }
 
-    ToolTip.visible: (hovered || visualFocus) && !popup.visible
-    ToolTip.delay: 400
-    ToolTip.text: Accessible.name
+    Shared.InternalToolTip {
+        theme: picker.theme
+        requested: (picker.hovered || picker.visualFocus) && !picker.popup.visible
+        delay: 400
+        text: picker.Accessible.name
+    }
     indicator: null
     contentItem: Glyph {
         text: "\ue5d4"

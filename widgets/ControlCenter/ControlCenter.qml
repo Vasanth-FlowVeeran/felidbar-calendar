@@ -69,9 +69,8 @@ Item {
             next: "\ue044"
             sourceSelector: "\ue5d7"
         }
-        property int popupWidth: 394
-        readonly property int tileHeight: 70
-        readonly property int tileGap: 8
+        property int popupWidth: 360
+        readonly property int tileHeight: 60
         property color popupColor: theme.popup.background
         property color popupTextColor: theme.colors.text
         property color popupSecondaryTextColor: theme.colors.textSecondary
@@ -98,7 +97,7 @@ Item {
         popupTitleFont.weight: Font.DemiBold
         property font headingFont
         headingFont.family: theme.popup.font.family
-        headingFont.pixelSize: 21
+        headingFont.pixelSize: 17
         headingFont.weight: Font.DemiBold
         property font popupIconFont
         popupIconFont.family: theme.popup.iconFont.family
@@ -134,8 +133,30 @@ Item {
         settings: center.settings
     }
 
+    component TonalAction: ToneButton {
+        id: action
+        property color restingFill: center.tileIdleFill
+        background: Rectangle {
+            radius: action.down ? 10 : action.restRadius
+            color: action.selected ? action.tone : action.hovered || action.down
+                ? center.tileHoverFill : action.restingFill
+            border.width: action.visualFocus ? 1 : 0
+            border.color: action.ink
+        }
+    }
+
+    component HeaderAction: TonalAction {
+        implicitWidth: 30
+        implicitHeight: 30
+        restRadius: 13
+        glyphSize: 19
+    }
+
     component QuickTile: Rectangle {
         id: tile
+        required property bool paired
+        required property bool rightSide
+        required property bool connected
 
         required property string heading
         required property string glyph
@@ -148,22 +169,25 @@ Item {
         property bool available: true
         signal triggered(bool keyboardFocus)
 
-        readonly property color ink: highlighted ? center.settings.onAccentColor
+        readonly property bool filled: highlighted && toggleable
+        readonly property color ink: filled ? center.settings.onAccentColor
             : available ? center.settings.popupTextColor : center.settings.popupSecondaryTextColor
 
         Layout.fillWidth: true
         Layout.minimumWidth: 0
         implicitHeight: center.settings.tileHeight
-        radius: 17
-        color: highlighted ? tone : main.enabled && main.hovered
-                ? center.tileHoverFill : center.tileIdleFill
+        radius: main.down ? 11 : 16
+        topLeftRadius: rightSide ? 5 : radius
+        bottomLeftRadius: topLeftRadius
+        topRightRadius: paired && !rightSide ? 5 : radius
+        bottomRightRadius: topRightRadius
+        color: filled ? (main.hovered ? center.tonal(tone, ink, 0.08) : tone)
+            : main.enabled && main.hovered ? center.tileHoverFill
+            : connected ? center.tonal(center.tileIdleFill, tone, 0.14) : center.tileIdleFill
         Behavior on color { ColorAnimation { duration: 160 } }
 
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: 8
-            anchors.rightMargin: 8
-            spacing: 2
 
             Button {
                 id: main
@@ -171,8 +195,8 @@ Item {
                 Layout.fillHeight: true
                 Layout.minimumWidth: 0
                 enabled: tile.available
-                leftPadding: 5
-                rightPadding: 0
+                leftPadding: 9
+                rightPadding: 3
                 topPadding: 0
                 bottomPadding: 0
                 Accessible.role: tile.toggleable ? Accessible.CheckBox : Accessible.Button
@@ -186,38 +210,48 @@ Item {
                     border.width: main.visualFocus ? 1 : 0
                     border.color: tile.ink
                 }
+                InternalToolTip {
+                    theme: center.theme
+                    requested: main.hovered || main.visualFocus
+                    text: main.Accessible.name
+                }
                 contentItem: RowLayout {
-                    spacing: 9
+                    spacing: 6
                     Glyph {
                         Layout.preferredWidth: 28
                         text: tile.glyph
-                        font.pixelSize: 24
-                        color: tile.ink
+                        font.pixelSize: 26
+                        color: tile.connected ? tile.tone : tile.ink
                         Accessible.ignored: true
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         spacing: 2
                         PanelText {
                             Layout.fillWidth: true
+                            Layout.minimumWidth: 0
                             text: tile.heading
                             color: tile.ink
                             font: center.settings.popupTitleFont
+                            fontSizeMode: Text.HorizontalFit
+                            minimumPixelSize: 11
                             elide: Text.ElideRight
                         }
                         PanelText {
                             Layout.fillWidth: true
                             text: tile.detail
-                            color: tile.highlighted ? tile.ink : center.settings.popupSecondaryTextColor
-                            font: center.settings.popupSmallFont
+                            color: tile.filled ? tile.ink : center.settings.popupSecondaryTextColor
+                            font.pixelSize: 11
+                            Layout.minimumWidth: 0
                             elide: Text.ElideRight
                         }
                     }
                     Glyph {
                         visible: tile.drillDown && tile.available
                         text: center.settings.icons.chevron
-                        color: tile.ink
-                        font.pixelSize: 12
+                        color: tile.connected ? tile.tone : tile.ink
+                        font.pixelSize: 17
                         Accessible.ignored: true
                     }
                 }
@@ -249,16 +283,18 @@ Item {
         signal selectorClicked(Item button)
 
         Layout.fillWidth: true
-        columns: 2
-        rowSpacing: 2
-        columnSpacing: 9
+        columns: 3
+        rowSpacing: 0
+        columnSpacing: 7
 
-        ToneButton {
+        TonalAction {
             visible: level.muteGlyph !== ""
+            Layout.column: 0
+            Layout.row: 0
             Layout.rowSpan: 2
-            Layout.preferredWidth: 44
-            Layout.preferredHeight: 44
-            restRadius: 14
+            Layout.preferredWidth: 32
+            Layout.preferredHeight: 32
+            restRadius: 12
             glyphSize: 22
             enabled: level.available
             glyph: level.muteGlyph
@@ -277,28 +313,35 @@ Item {
 
         RowLayout {
             Layout.fillWidth: true
+            Layout.row: 0
+            Layout.column: level.muteGlyph === "" ? 0 : 1
             Layout.columnSpan: level.muteGlyph === "" ? 2 : 1
             spacing: 8
             PanelText {
                 text: level.heading
-                font: center.settings.popupTitleFont
+                font.pixelSize: 12
+                font.weight: Font.DemiBold
             }
             PanelText {
                 Layout.fillWidth: true
+                Layout.minimumWidth: 0
                 text: level.detail
                 elide: Text.ElideRight
                 color: center.settings.popupSecondaryTextColor
-                font: center.settings.popupSmallFont
+                font.pixelSize: 11
             }
             PanelText {
                 text: level.available ? ColorSchemes.translate("format.percent").arg(Math.round(slider.value)) : "—"
                 color: level.available && !level.muted ? center.settings.popupTextColor : center.settings.popupSecondaryTextColor
-                font: center.settings.popupTitleFont
+                font.pixelSize: 11
+                font.weight: Font.DemiBold
             }
         }
 
         RowLayout {
             Layout.fillWidth: true
+            Layout.row: 1
+            Layout.column: level.muteGlyph === "" ? 0 : 1
             Layout.columnSpan: level.muteGlyph === "" ? 2 : 1
             spacing: 8
 
@@ -310,7 +353,7 @@ Item {
                 from: 0
                 to: 100
                 stepSize: 1
-                implicitHeight: 34
+                implicitHeight: 19
                 leftPadding: 2
                 rightPadding: 2
                 topPadding: 0
@@ -326,7 +369,7 @@ Item {
                     x: slider.leftPadding
                     y: (slider.height - height) / 2
                     width: slider.availableWidth
-                    height: 12
+                    height: 9
                     readonly property real split: slider.handle.x + slider.handle.width / 2 - x
 
                     Rectangle {
@@ -346,11 +389,11 @@ Item {
                 handle: Rectangle {
                     x: slider.leftPadding + slider.visualPosition * (slider.availableWidth - width)
                     y: (slider.height - height) / 2
-                    width: slider.pressed ? 20 : 18
+                    width: slider.pressed ? 16 : 13
                     height: width
                     radius: width / 2
                     color: level.muted ? center.settings.popupSecondaryTextColor : level.tone
-                    border.width: slider.visualFocus ? 2 : 1
+                    border.width: slider.visualFocus ? 2 : 0
                     border.color: slider.visualFocus ? center.settings.popupTextColor : center.settings.popupCardColor
                     Behavior on x {
                         enabled: popup.visible && !slider.pressed
@@ -364,13 +407,20 @@ Item {
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
             }
 
-            ToneButton {
-                id: selector
-                visible: center.settings.sourceSelector && level.selectorHint !== ""
-                glyph: center.settings.icons.sourceSelector
-                hint: level.selectorHint
-                onClicked: level.selectorClicked(selector)
-            }
+        }
+        TonalAction {
+            id: selector
+            Layout.column: 2
+            Layout.row: 0
+            Layout.rowSpan: 2
+            implicitWidth: 28
+            implicitHeight: 30
+            restRadius: 12
+            glyphSize: 21
+            visible: center.settings.sourceSelector && level.selectorHint !== ""
+            glyph: center.settings.icons.sourceSelector
+            hint: level.selectorHint
+            onClicked: level.selectorClicked(selector)
         }
     }
 
@@ -760,6 +810,8 @@ Item {
     }
 
     required property BarBase bar
+    LogitechMonitor { id: logitech }
+
     readonly property Theme theme: bar.theme
     readonly property Settings settings: Settings {
         theme: center.theme
@@ -771,7 +823,6 @@ Item {
     readonly property color tileHoverFill: liftTileSurfaces
         ? tonal(settings.controlHoverColor, settings.popupTextColor, 0.12) : settings.controlHoverColor
 
-    readonly property string edge: bar.edge
     readonly property string activePlanId: PowerPlans.activeId
     readonly property string planPlaceholder: tr(PowerPlans.loading ? "loading" : "noPlanAvailable")
     readonly property bool powerBusy: PowerPlans.loading || PowerModes.loading
@@ -817,9 +868,6 @@ Item {
     readonly property string vpnDetail: vpnConnectedCount > 0 ? tr("vpnConnected").arg(vpnConnectedCount)
         : vpnProfiles.length > 0 ? tr("vpnConfigured").arg(vpnProfiles.length)
         : !vpnState ? tr("checking") : vpnState.partial ? unavailableDetail : tr("vpnNone")
-    readonly property string batterySaverDetail: quickTiles.state?.batterySaver === "On"
-        ? ColorSchemes.translate("common.enabledFeminine") : quickTiles.state?.batterySaver === "Off"
-        ? ColorSchemes.translate("common.disabledFeminine") : windowsDetail
     // An active radio proves presence. A disabled radio still needs the Windows inventory.
     readonly property bool radioPresent: wifiLinked || network.primary.kind === "mobile" || !!bluetooth?.radioOn
     readonly property bool ethernetLinked: network.primary.kind === "ethernet"
@@ -871,6 +919,7 @@ Item {
     readonly property var panelCards: visibleCards.filter(card => CardPreferences.panels.includes(card.id))
     readonly property bool wantsDisplayTiles: visibleCards.some(card => card.id === "refreshRate")
     readonly property bool wantsAudio: panelCards.some(card => card.id === "audio")
+    readonly property bool brightnessEnabled: wantsAudio && settings.showBrightness
 
     function powerState(on: bool): string {
         return ColorSchemes.translate(on ? "common.powerOn" : "common.powerOff")
@@ -1001,15 +1050,11 @@ Item {
         if (popup.manuallyPositioned)
             return
         const start = mapToGlobal(0, 0)
-        const gap = settings.popupGap
-        let px = edge === "left" ? start.x + width + gap
-            : edge === "right" ? start.x - popup.width - gap : start.x + (width - popup.width) / 2
-        const py = edge === "top" ? popup.topBound
-            : edge === "bottom" ? popup.bottomBound - popup.height : start.y + (height - popup.height) / 2
+        let px = start.x + (width - popup.width) / 2
         const screen = center.Screen
         px = Math.max(screen.virtualX + 8, Math.min(px, screen.virtualX + screen.width - popup.width - 8))
         popup.x = Math.round(px)
-        popup.y = Math.round(Math.max(popup.topBound, Math.min(py, popup.bottomBound - popup.height)))
+        popup.y = Math.round(popup.topBound)
     }
 
     function togglePopup() {
@@ -1025,7 +1070,7 @@ Item {
     }
 
     implicitWidth: Math.max(34, label.implicitWidth)
-    implicitHeight: bar.vertical ? Math.max(34, label.height) : label.height
+    implicitHeight: label.height
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
     Accessible.name: ColorSchemes.translate("controlCenter.controlCenter")
@@ -1118,10 +1163,11 @@ Item {
         deviceName: center.microphone?.deviceName ?? ""
         onCommit: value => center.microphone?.setVolume(value)
     }
-    // This is the bar's only DDC consumer. Poll only on pages that can show levels.
+    // The first DisplayBrightness starts Windows monitor detection for the whole process.
+    // Defer it until a page needs levels, then reuse its model across openings.
     Loader {
         id: levelService
-        active: center.wantsDisplayTiles || popup.monitorPage || (center.wantsAudio && center.settings.showBrightness)
+        active: false
         // All operations target an explicit monitor, independent of the bar window.
         sourceComponent: DisplayBrightness { pollInterval: 0 }
     }
@@ -1135,6 +1181,12 @@ Item {
     }
     property double levelsRequestedAt: 0
     function refreshMonitorLevels(force: bool) {
+        if (!levelService.active) {
+            levelService.active = true
+            // The native service takes its first sample asynchronously on startup.
+            levelsRequestedAt = Date.now()
+            return
+        }
         const now = Date.now()
         const age = now - levelsRequestedAt
         if (screenBrightness && (force || age < 0 || age >= (popup.monitorPage ? 3000 : levelPoll.interval))) {
@@ -1155,7 +1207,7 @@ Item {
     }
     Instantiator {
         id: brightnessDisplays
-        model: center.wantsAudio && center.settings.showBrightness ? center.screenBrightness?.displays ?? null : null
+        model: center.brightnessEnabled ? center.screenBrightness?.displays ?? null : null
         delegate: BrightnessDisplay {}
         onObjectAdded: Qt.callLater(center.syncBrightnessTargets)
         onObjectRemoved: Qt.callLater(center.syncBrightnessTargets)
@@ -1204,8 +1256,6 @@ Item {
                 return ["Connectivity", "-Features", "hotspot,vpn"]
             if (popup.page === "hotspot" || popup.page === "vpn")
                 return ["Connectivity", "-Features", popup.page]
-            if (popup.page === "energy" && center.hasBattery)
-                return ["Battery"]
             if (popup.page === "accessibility")
                 return ["Tools"]
             return popup.mainPage && !center.radioPresent && center.quickCards.some(card => card.id === "airplane")
@@ -1251,12 +1301,11 @@ Item {
             : Math.min(radius, Math.max(0, center.bar.radius - sideInset))
 
         anchors.centerIn: parent
-        width: center.bar.vertical ? Math.max(0, parent.width - 2 * sideInset) : parent.width
-        height: center.bar.vertical ? parent.height : Math.max(0, parent.height - 2 * sideInset)
+        width: parent.width
+        height: Math.max(0, parent.height - 2 * sideInset)
         radius: Math.min(width, height) / 2
         topLeftRadius: outerRadius
-        topRightRadius: center.bar.vertical ? outerRadius : radius
-        bottomLeftRadius: center.bar.vertical ? radius : outerRadius
+        bottomLeftRadius: outerRadius
         color: triggerHover.hovered || popup.visible ? center.theme.colors.accent
             : Qt.alpha(center.theme.colors.accent, 0.18)
         Behavior on color { ColorAnimation { duration: 125 } }
@@ -1372,27 +1421,24 @@ Item {
     MovableBackdropPopup {
         id: popup
         readonly property ControlView view: contentLoader.item as ControlView
-        dragHandle: view?.heading ?? null
+        dragHandle: null
 
         property Layouts.PopupHoverPreview hoverPreview
         property real reveal: 0
         property string page: "controls"
-        property real controlsHeight: 0
         property bool nativeLaunchFailed: false
         readonly property bool mainPage: page === "controls"
-        readonly property real topBound: center.edge === "top" && bar
+        readonly property real topBound: bar
             ? Math.max(center.Screen.virtualY + 8, bar.y + bar.height + center.settings.popupGap)
             : center.Screen.virtualY + 8
         readonly property real screenBottom: center.Screen.virtualY
             + Math.min(center.Screen.height, center.Screen.desktopAvailableHeight) - 8
-        readonly property real bottomBound: center.edge === "bottom" && bar
-            ? Math.min(screenBottom, bar.y - center.settings.popupGap) : screenBottom
         readonly property bool displayPage: page === "refreshRate"
         readonly property bool monitorPage: visible && displayPage
         readonly property bool networkDetail: ["wifi", "vpn", "hotspot"].includes(page)
-        readonly property string parentPage: networkDetail ? "network" : page === "projection" ? "refreshRate" : "controls"
-        readonly property bool wantsBrightness: visible && mainPage && center.settings.showBrightness
-            && center.panelCards.some(card => card.id === "audio")
+        readonly property string parentPage: networkDetail ? "network" : page === "projection" ? "refreshRate"
+            : page === "batteryHistory" ? "energy" : "controls"
+        readonly property bool wantsBrightness: visible && mainPage && center.brightnessEnabled
             && center.monitors.some(display => DisplayLogic.canReadBrightness(display))
         onWantsBrightnessChanged: {
             if (wantsBrightness && !Displays.DisplaysState.pending)
@@ -1424,8 +1470,6 @@ Item {
         }
 
         function openPage(next: string, keyboardFocus: bool) {
-            if (mainPage && next !== "controls")
-                controlsHeight = height
             page = next
             if (!mainPage)
                 view?.backButton.forceActiveFocus(keyboardFocus ? Qt.TabFocusReason : Qt.OtherFocusReason)
@@ -1453,8 +1497,10 @@ Item {
         title: ColorSchemes.translate("controlCenter.controlCenter")
         pinned: displayLocked || (!!center.pairing?.active && center.pairing.owner === center)
         width: Math.min(center.settings.popupWidth, center.Screen.width - 16)
-        height: Math.min(page === "customize" && controlsHeight > 0 ? controlsHeight : (view?.contentHeight ?? 0) + 28,
-            Math.max(1, bottomBound - topBound))
+        readonly property real availablePanelHeight: Math.max(1, screenBottom - topBound)
+        readonly property real editorHeight: Math.min(560, availablePanelHeight)
+        height: page === "customize" ? editorHeight
+            : Math.min((view?.naturalHeight ?? 0) + 24, availablePanelHeight)
         anchor: center
         font: center.settings.popupFont
         theme: center.theme
@@ -1507,13 +1553,12 @@ Item {
             border.color: center.theme.popup.border
             color: ColorSchemes.popupSurface(center.tonal(center.settings.popupColor, center.settings.accentColor, 0.035))
             progress: popup.reveal
-            barEdge: center.edge
             HoverHandler { id: panelHover }
 
             PanelContentLoader {
                 id: contentLoader
                 anchors.fill: parent
-                anchors.margins: 14
+                anchors.margins: 12
                 panelVisible: popup.visible
                 sourceComponent: ControlView {}
             }
@@ -1524,7 +1569,11 @@ Item {
                 readonly property alias backButton: pageBack
 
                 contentWidth: width
-                contentHeight: popupContent.implicitHeight
+                readonly property bool editingCards: popup.page === "customize"
+                readonly property real naturalHeight: popupContent.implicitHeight
+                readonly property real editorViewport: Math.max(0, popup.editorHeight - 24)
+                contentHeight: editingCards ? editorViewport : naturalHeight
+                interactive: !editingCards
                 flickableDirection: Flickable.VerticalFlick
                 boundsBehavior: Flickable.StopAtBounds
                 clip: true
@@ -1536,17 +1585,19 @@ Item {
                 ColumnLayout {
                     id: popupContent
 
-                    width: scroll.width - (scroll.contentHeight > scroll.height + 0.5 ? 9 : 0)
-                    spacing: 10
+                    width: scroll.width - (!scroll.editingCards && scroll.naturalHeight + 24 > popup.availablePanelHeight + 0.5 ? 9 : 0)
+                    height: scroll.editingCards ? scroll.editorViewport : implicitHeight
+                    spacing: scroll.editingCards ? 6 : 10
 
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 6
+                        spacing: 4
 
                         Rectangle {
-                            implicitWidth: 36
-                            implicitHeight: 36
-                            radius: 14
+                            implicitWidth: 34
+                            implicitHeight: 34
+                            Layout.rightMargin: 3
+                            radius: 17
                             color: center.tonal(center.settings.popupCardColor, center.settings.accentColor, 0.23)
                             PanelText {
                                 anchors.centerIn: parent
@@ -1558,6 +1609,7 @@ Item {
                             RoundedImage {
                                 id: avatar
                                 anchors.fill: parent
+                                radius: 17
                                 source: userProfile.picture
                             }
                         }
@@ -1581,14 +1633,14 @@ Item {
                             }
                         }
 
-                        ToneButton {
+                        HeaderAction {
                             glyph: "\ue3c9"
                             hint: center.tr("customize")
                             enabled: !popup.displayLocked
                             selected: popup.page === "customize"
                             onClicked: popup.openPage(selected ? "controls" : "customize", visualFocus)
                         }
-                        ToneButton {
+                        HeaderAction {
                             id: settingsButton
                             glyph: center.settings.icons.settings
                             hint: ColorSchemes.translate("common.windowsSettings")
@@ -1596,7 +1648,7 @@ Item {
                             Accessible.expanded: menuHost.sourceComponent === settingsMenu && !!menuHost.item?.visible
                             onClicked: center.toggleMenu(settingsMenu, settingsButton)
                         }
-                        ToneButton {
+                        HeaderAction {
                             glyph: center.settings.icons.power
                             hint: ColorSchemes.translate("controlCenter.powerActions")
                             onClicked: {
@@ -1627,8 +1679,8 @@ Item {
                             Layout.maximumWidth: Math.floor(popupContent.width / 2) * 2
                             Layout.alignment: Qt.AlignHCenter
                             columns: 2
-                            columnSpacing: center.settings.tileGap
-                            rowSpacing: center.settings.tileGap
+                            columnSpacing: 2
+                            rowSpacing: 4
                             uniformCellWidths: true
 
                             Repeater {
@@ -1640,6 +1692,10 @@ Item {
 
                                     Layout.row: Math.floor(index / 2)
                                     Layout.column: index % 2
+                                    rightSide: index % 2 === 1
+                                    paired: rightSide || index + 1 < center.quickCards.length
+                                    Layout.columnSpan: paired ? 1 : 2
+                                    connected: highlighted && (modelData.id === "network" || modelData.id === "bluetooth")
                                     Layout.minimumHeight: center.settings.tileHeight
                                     Layout.maximumHeight: center.settings.tileHeight
                                     heading: card.title
@@ -1652,13 +1708,6 @@ Item {
                                     available: card.enabled ?? true
                                     onTriggered: keyboardFocus => card.action(keyboardFocus)
                                 }
-                            }
-                            Item {
-                                // Keep both column widths even when the grid has only one tile.
-                                visible: center.quickCards.length === 1
-                                Layout.row: 0
-                                Layout.column: 1
-                                Layout.fillWidth: true
                             }
                         }
                         Repeater {
@@ -1673,16 +1722,16 @@ Item {
                         Component {
                             id: audioCard
                         Rectangle {
-                            implicitHeight: levels.implicitHeight + 16
-                            radius: 22
-                            color: surface.color
+                            implicitHeight: levels.implicitHeight + 14
+                            radius: 19
+                            color: center.settings.popupCardColor
 
                             ColumnLayout {
                                 id: levels
-                                x: 12
-                                y: 8
-                                width: parent.width - 24
-                                spacing: 6
+                                x: 8
+                                y: 7
+                                width: parent.width - 16
+                                spacing: 3
 
                                 LevelControl {
                                     visible: center.brightnessTarget !== null
@@ -1720,7 +1769,16 @@ Item {
                                     }
                                     onSelectorClicked: button => center.toggleMenu(speakerMenu, button)
                                 }
+                                Rectangle {
+                                    visible: inputLevel.visible
+                                    Layout.fillWidth: true
+                                    Layout.leftMargin: 39
+                                    Layout.rightMargin: 35
+                                    implicitHeight: 1
+                                    color: center.theme.colors.cardBorder
+                                }
                                 LevelControl {
+                                    id: inputLevel
                                     visible: available
                                     heading: ColorSchemes.translate("controlCenter.microphone")
                                     detail: center.microphone?.deviceName ?? ""
@@ -1749,7 +1807,7 @@ Item {
                         Component {
                             id: mediaCard
                             Rectangle {
-                                implicitHeight: miniPlayerContent.implicitHeight + 24
+                                implicitHeight: miniPlayerContent.implicitHeight + 18
                                 radius: 20
                                 color: center.settings.popupCardColor
 
@@ -1757,16 +1815,30 @@ Item {
                                     id: miniPlayerContent
 
                                     anchors.fill: parent
-                                    anchors.margins: 12
-                                    spacing: 8
+                                    anchors.margins: 9
+                                    spacing: 6
 
                                     RowLayout {
                                         Layout.fillWidth: true
-                                        Layout.minimumHeight: 52
-                                        spacing: 6
+                                        Layout.minimumHeight: 44
+                                        spacing: 4
+                                        Rectangle {
+                                            visible: cover.status !== Image.Ready
+                                            implicitWidth: 52
+                                            implicitHeight: 44
+                                            radius: 11
+                                            color: center.tonal(center.settings.popupCardColor, center.settings.accentColor, 0.15)
+                                            Glyph {
+                                                anchors.centerIn: parent
+                                                text: "\ue405"
+                                                font.pixelSize: 24
+                                                color: center.settings.accentColor
+                                            }
+                                        }
                                         RoundedImage {
+                                            id: cover
                                             Layout.preferredWidth: 52
-                                            Layout.preferredHeight: 52
+                                            Layout.preferredHeight: 44
                                             Layout.rightMargin: 3
                                             radius: 10
                                             source: popup.visible && popup.mainPage ? center.player.thumbnail : ""
@@ -1790,6 +1862,7 @@ Item {
                                             }
                                         }
                                         ToneButton {
+                                            implicitWidth: 30
                                             glyph: center.settings.icons.previous
                                             glyphSize: 20
                                             hint: ColorSchemes.translate("controlCenter.previousTrack")
@@ -1797,8 +1870,9 @@ Item {
                                             onClicked: center.player.previous()
                                         }
                                         ToneButton {
-                                            Layout.preferredWidth: 42
-                                            Layout.preferredHeight: 42
+                                            Layout.preferredWidth: 38
+                                            Layout.preferredHeight: 38
+                                            restRadius: 15
                                             glyph: center.player.playing ? center.settings.icons.pause : center.settings.icons.play
                                             glyphSize: 20
                                             hint: center.player.playing ? ColorSchemes.translate("common.pause") : ColorSchemes.translate("common.play")
@@ -1807,6 +1881,7 @@ Item {
                                             onClicked: center.player.playPause()
                                         }
                                         ToneButton {
+                                            implicitWidth: 30
                                             glyph: center.settings.icons.next
                                             glyphSize: 20
                                             hint: ColorSchemes.translate("controlCenter.nextTrack")
@@ -1841,51 +1916,15 @@ Item {
                                                  }
                                              }
 
-                                             Canvas {
-                                                 anchors.verticalCenter: parent.verticalCenter
-                                                 width: parent.width
-                                                 height: 12
-                                                 readonly property color ink: center.settings.accentColor
-                                                 readonly property color trackColor: center.tonal(
-                                                     center.settings.popupCardColor, center.settings.popupTextColor, 0.23)
-                                                 readonly property real knobCenter: positionDot.x + positionDot.width / 2
-                                                 onKnobCenterChanged: requestPaint()
-                                                 onInkChanged: requestPaint()
-                                                 onTrackColorChanged: requestPaint()
-                                                 onWidthChanged: requestPaint()
-                                                 onVisibleChanged: { if (visible) requestPaint() }
-
-                                                 onPaint: {
-                                                     const pen = getContext("2d")
-                                                     const middle = height / 2
-                                                     const start = 2
-                                                     const end = width - 2
-                                                     const waveEnd = knobCenter - 7
-                                                     const remainingStart = knobCenter + 7
-                                                     pen.clearRect(0, 0, width, height)
-                                                     pen.lineCap = "round"
-                                                     pen.lineWidth = 3.5
-
-                                                     if (remainingStart < end) {
-                                                         pen.strokeStyle = trackColor
-                                                         pen.beginPath()
-                                                         pen.moveTo(remainingStart, middle)
-                                                         pen.lineTo(end, middle)
-                                                         pen.stroke()
-                                                     }
-
-                                                     if (waveEnd > start) {
-                                                         pen.strokeStyle = ink
-                                                         pen.beginPath()
-                                                         pen.moveTo(start, middle)
-                                                         // Match the Media widget's wavelength and taper at both ends.
-                                                         for (let x = start + 1; x < waveEnd; ++x) {
-                                                             const amplitude = Math.min(3, (x - start) / 2, (waveEnd - x) / 2)
-                                                             pen.lineTo(x, middle + Math.sin((x - start) * Math.PI / 10) * amplitude)
-                                                         }
-                                                         pen.lineTo(waveEnd, middle)
-                                                         pen.stroke()
-                                                     }
+                                             Rectangle {
+                                                 anchors.fill: parent
+                                                 radius: height / 2
+                                                 color: center.tonal(center.settings.popupCardColor, center.settings.popupTextColor, 0.2)
+                                                 Rectangle {
+                                                     width: parent.width * mediaProgress.fraction
+                                                     height: parent.height
+                                                     radius: height / 2
+                                                     color: center.settings.accentColor
                                                  }
                                              }
                                              Rectangle {
@@ -2311,7 +2350,9 @@ Item {
 
                     PanelContentLoader {
                         Layout.fillWidth: true
-                        panelVisible: popup.visible && popup.page === "customize"
+                        Layout.fillHeight: true
+                        Layout.minimumHeight: 0
+                        panelVisible: popup.visible && scroll.editingCards
                         visible: panelVisible
                         onPanelVisibleChanged: {
                             if (panelVisible)
@@ -2322,9 +2363,7 @@ Item {
                         sourceComponent: CardEditor {
                             settings: center.settings
                             cards: center.cards
-                            viewport: scroll
                             activeColor: center.tonal(center.settings.popupCardColor, center.settings.accentColor, 0.09)
-                            onReveal: control => popup.revealControl(control)
                         }
                     }
 
@@ -2526,19 +2565,301 @@ Item {
                     }
 
                     DetailPage {
+                        active: popup.visible && popup.page === "devices"
+                        sourceComponent: ColumnLayout {
+                            spacing: 6
+                            Component.onCompleted: logitech.refresh()
+                            RowLayout {
+                                PanelText {
+                                    Layout.fillWidth: true
+                                    text: center.tr("logitech")
+                                    font: center.settings.popupTitleFont
+                                }
+                                ToneButton {
+                                    glyph: "\ue5d5"
+                                    text: ColorSchemes.translate("bluetooth.refresh")
+                                    enabled: !logitech.loading
+                                    onClicked: logitech.refresh()
+                                }
+                            }
+                            LoadingLine {
+                                Layout.fillWidth: true
+                                visible: running
+                                running: logitech.loading
+                                color: center.settings.accentColor
+                            }
+                            PageNote {
+                                visible: !logitech.loading && logitech.devices.count === 0
+                                text: center.tr("noLogitech")
+                            }
+                            Repeater {
+                                model: logitech.devices
+                                delegate: Rectangle {
+                                    id: peripheral
+                                    required property string name
+                                    required property string connection
+                                    required property bool online
+                                    required property int percent
+                                    required property string level
+                                    required property bool charging
+                                    required property bool full
+                                    readonly property bool measured: percent >= 0 && percent <= 100
+                                    readonly property string link: connection === "receiver" ? center.tr("receiver")
+                                        : connection === "bluetooth" ? ColorSchemes.translate("common.bluetooth")
+                                        : connection.toUpperCase()
+                                    readonly property string charge: !online ? center.tr("offline")
+                                        : measured ? ColorSchemes.translate("format.percent").arg(percent)
+                                        : full ? center.tr("full") : level ? center.tr(level)
+                                        : charging ? center.tr("chargingOnly") : ColorSchemes.translate("common.unavailable")
+                                    Layout.fillWidth: true
+                                    implicitHeight: info.implicitHeight + 20
+                                    radius: 14
+                                    color: center.settings.popupCardColor
+                                    RowLayout {
+                                        id: info
+                                        anchors.fill: parent
+                                        anchors.margins: 10
+                                        spacing: 8
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 2
+                                            PanelText {
+                                                Layout.fillWidth: true
+                                                text: peripheral.name
+                                                font: center.settings.popupTitleFont
+                                                wrapMode: Text.Wrap
+                                            }
+                                            PageNote {
+                                                text: peripheral.online && peripheral.charging && !peripheral.full
+                                                    && (peripheral.measured || peripheral.level)
+                                                    ? ColorSchemes.translate("format.dotSeparated").arg(peripheral.link).arg(center.tr("chargingOnly"))
+                                                    : peripheral.link
+                                            }
+                                        }
+                                        Glyph {
+                                            visible: peripheral.online && peripheral.measured
+                                            text: center.batteryIcon(peripheral.percent, peripheral.charging && !peripheral.full)
+                                            color: peripheral.percent <= 20 ? center.theme.colors.warning : center.settings.accentColor
+                                            Accessible.ignored: true
+                                        }
+                                        PanelText { text: peripheral.charge }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    DetailPage {
+                        active: popup.visible && popup.page === "batteryHistory" && center.hasBattery
+                        sourceComponent: ColumnLayout {
+                            spacing: 8
+                            BatteryHistory { id: history }
+                            RowLayout {
+                                Repeater {
+                                    model: [24, 168]
+                                    delegate: ToneButton {
+                                        required property int modelData
+                                        Layout.fillWidth: true
+                                        text: modelData === 24 ? ColorSchemes.translate("format.hours").arg(24)
+                                            : ColorSchemes.translate("hardware.historyDays").arg(7)
+                                        selected: history.hours === modelData
+                                        onClicked: history.hours = modelData
+                                    }
+                                }
+                            }
+                            LoadingLine {
+                                Layout.fillWidth: true
+                                visible: running
+                                running: history.loading
+                                color: center.settings.accentColor
+                            }
+                            PageNote {
+                                visible: !history.loading && !chart.samples.length
+                                text: history.error ? center.tr("historyError") : ColorSchemes.translate("hardware.historyEmpty")
+                            }
+                            Rectangle {
+                                Layout.fillWidth: true
+                                visible: chart.samples.length > 0
+                                implicitHeight: plot.implicitHeight + 24
+                                radius: 16
+                                color: center.settings.popupCardColor
+                                ColumnLayout {
+                                    id: plot
+                                    anchors.fill: parent
+                                    anchors.margins: 12
+                                    spacing: 6
+                                    RowLayout {
+                                        ColumnLayout {
+                                            Layout.fillHeight: true
+                                            Repeater {
+                                                model: [100, 50, 0]
+                                                delegate: PanelText {
+                                                    required property int modelData
+                                                    Layout.fillHeight: true
+                                                    Layout.alignment: Qt.AlignRight
+                                                    verticalAlignment: modelData === 100 ? Text.AlignTop
+                                                        : modelData === 0 ? Text.AlignBottom : Text.AlignVCenter
+                                                    text: ColorSchemes.translate("format.percent").arg(modelData)
+                                                    font: center.settings.popupSmallFont
+                                                }
+                                            }
+                                        }
+                                        Canvas {
+                                            id: chart
+                                            Layout.fillWidth: true
+                                            Layout.preferredHeight: 116
+                                            readonly property var samples: history.levels
+                                            readonly property real endTime: Date.now()
+                                            readonly property real startTime: endTime - history.hours * 3600000
+                                            readonly property real currentLevel: center.battery?.data.percent ?? -1
+                                            readonly property color plugged: center.theme.colors.success
+                                            readonly property color unplugged: center.settings.accentColor
+                                            readonly property color grid: Qt.alpha(center.settings.popupTextColor, 0.16)
+                                            onSamplesChanged: requestPaint()
+                                            onStartTimeChanged: requestPaint()
+                                            onCurrentLevelChanged: requestPaint()
+                                            onPluggedChanged: requestPaint()
+                                            onUnpluggedChanged: requestPaint()
+                                            onGridChanged: requestPaint()
+                                            onPaint: {
+                                                const ctx = getContext("2d")
+                                                ctx.clearRect(0, 0, width, height)
+                                                ctx.strokeStyle = grid
+                                                ctx.lineWidth = 1
+                                                for (const y of [6, height / 2, height - 6]) {
+                                                    ctx.beginPath()
+                                                    ctx.moveTo(0, y)
+                                                    ctx.lineTo(width, y)
+                                                    ctx.stroke()
+                                                }
+                                                const points = samples
+                                                const scale = width / (endTime - startTime)
+                                                const xAt = stamp => Math.max(1, Math.min(width - 1, (stamp - startTime) * scale))
+                                                const yAt = percent => height - 6 - percent / 100 * (height - 12)
+                                                ctx.lineWidth = 2.5
+                                                ctx.lineCap = "round"
+                                                for (let i = 0; i < points.length; ++i) {
+                                                    const point = points[i]
+                                                    const next = points[i + 1]
+                                                    const x = xAt(point.stamp)
+                                                    const y = yAt(point.percent)
+                                                    ctx.strokeStyle = point.pluggedIn ? plugged : unplugged
+                                                    ctx.beginPath()
+                                                    ctx.moveTo(x, y)
+                                                    if (point.state === "off")
+                                                        ctx.arc(x, y, 1, 0, 2 * Math.PI)
+                                                    else if (next)
+                                                        ctx.lineTo(xAt(next.stamp), yAt(next.percent))
+                                                    else
+                                                        ctx.lineTo(width, yAt(currentLevel >= 0 ? currentLevel : point.percent))
+                                                    ctx.stroke()
+                                                }
+                                            }
+                                        }
+                                    }
+                                    RowLayout {
+                                        PageNote {
+                                            text: ColorSchemes.locale.toString(new Date(chart.startTime), "dd MMM HH:mm")
+                                        }
+                                        PanelText {
+                                            text: ColorSchemes.translate("common.now")
+                                            font: center.settings.popupSmallFont
+                                        }
+                                    }
+                                    RowLayout {
+                                        Repeater {
+                                            model: [false, true]
+                                            delegate: RowLayout {
+                                                required property bool modelData
+                                                Layout.fillWidth: true
+                                                Rectangle {
+                                                    implicitWidth: 10
+                                                    implicitHeight: 10
+                                                    radius: 5
+                                                    color: parent.modelData ? chart.plugged : chart.unplugged
+                                                }
+                                                PanelText {
+                                                    text: center.tr(parent.modelData ? "pluggedIn" : "onBattery")
+                                                    font: center.settings.popupSmallFont
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    DetailPage {
                         active: popup.page === "energy"
                         sourceComponent: ColumnLayout {
                             spacing: 6
 
                             DetailRow {
                                 visible: center.hasBattery
-                                text: center.tr("batterySaver")
+                                text: center.tr("batteryHistory")
+                                glyph: "\ue4fc"
+                                drillDown: true
+                                onClicked: popup.openPage("batteryHistory", visualFocus)
+                            }
+
+                            DetailRow {
+                                id: saver
+
+                                // Older preview builds only support opening the Windows settings page.
+                                readonly property var service: typeof EnergySaver !== "undefined" ? EnergySaver : null
+                                readonly property bool active: service?.active ?? false
+                                property bool unconfirmed: false
+                                readonly property string status: !service ? center.windowsDetail
+                                    : confirmation.running ? center.tr("checking")
+                                    : ColorSchemes.translate(active ? "common.enabledFeminine" : "common.disabledFeminine")
+
+                                visible: !!service || center.hasBattery
+                                text: center.tr("energySaver")
                                 glyph: "\uefde"
                                 detail: center.hasBattery ? ColorSchemes.translate("format.dotSeparated")
-                                    .arg(center.batterySaverDetail).arg(center.tr("batteryLevel").arg(center.battery.data.percent)) : ""
-                                selected: quickTiles.state?.batterySaver === "On"
-                                externalAction: true
-                                onClicked: center.openWindowsPage("batterysaver")
+                                    .arg(status).arg(center.tr("batteryLevel").arg(center.battery.data.percent)) : status
+                                externalAction: !service
+                                Accessible.role: service ? Accessible.CheckBox : Accessible.Button
+                                Accessible.checkable: !!service
+                                Accessible.checked: active
+                                onActiveChanged: {
+                                    confirmation.stop()
+                                    unconfirmed = false
+                                }
+                                onClicked: {
+                                    if (!service) {
+                                        center.openWindowsPage("batterysaver")
+                                        return
+                                    }
+                                    if (confirmation.running)
+                                        return
+                                    unconfirmed = false
+                                    confirmation.start()
+                                    service.setActive(!active)
+                                }
+                                Timer {
+                                    id: confirmation
+                                    interval: 1800
+                                    onTriggered: saver.unconfirmed = true
+                                }
+                                accessory: service ? saverSwitch : null
+                                Component {
+                                    id: saverSwitch
+                                    PanelSwitch {
+                                        theme: center.theme
+                                        checkable: false
+                                        checked: saver.active
+                                        focusPolicy: Qt.NoFocus
+                                        Accessible.ignored: true
+                                        onClicked: saver.click()
+                                    }
+                                }
+                            }
+                            PageNote {
+                                visible: saver.unconfirmed
+                                text: center.tr("energySaverUnconfirmed")
+                                color: center.settings.errorColor
                             }
                             PageNote {
                                 visible: popup.nativeLaunchFailed
@@ -2582,13 +2903,14 @@ Item {
 
                     Rectangle {
                         Layout.fillWidth: true
+                        visible: !scroll.editingCards
                         implicitHeight: 31
                         radius: height / 2
                         color: center.settings.popupCardColor
                         RowLayout {
                             anchors.fill: parent
                             anchors.leftMargin: 10
-                            anchors.rightMargin: 10
+                            anchors.rightMargin: logitechButton.visible ? 0 : 10
                             spacing: 6
                             Glyph {
                                 text: "\ue8b5"
@@ -2615,6 +2937,16 @@ Item {
                                     : ColorSchemes.translate("format.percent").arg(center.battery.data.percent)
                                 font: center.settings.popupSmallFont
                                 color: center.settings.popupSecondaryTextColor
+                            }
+                            TonalAction {
+                                id: logitechButton
+                                visible: popup.mainPage && logitech.devices.count > 0
+                                implicitHeight: 31
+                                implicitWidth: 114
+                                glyph: "\ue1b1"
+                                text: center.tr("logitech")
+                                restingFill: center.tonal(center.settings.popupCardColor, center.settings.accentColor, 0.18)
+                                onClicked: popup.openPage("devices", visualFocus)
                             }
                         }
                     }

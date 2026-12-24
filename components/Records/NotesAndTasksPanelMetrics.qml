@@ -18,7 +18,7 @@ QtObject {
         if (popup.pinned || popup.manuallyPositioned)
             return
         const settings = widget.settings
-        popup.placeOnMonitor(widget, widget.edge, settings.popupGap, "center")
+        popup.placeOnMonitor(widget, settings.popupGap, "center")
         const screen = widget.Screen
         if (settings.popupRight >= 0)
             popup.x = Math.round(Math.max(screen.virtualX + screenInset,
@@ -42,8 +42,8 @@ QtObject {
         return Math.max(1, Math.min(requested, available - 2 * screenInset))
     }
 
-    function fitHeight(available: real, edge: string, barHeight: real, popupGap: real): real {
-        const occupied = edge === "top" || edge === "bottom" ? barHeight + popupGap : 0
+    function fitHeight(available: real, barHeight: real, popupGap: real): real {
+        const occupied = barHeight + popupGap
         return Math.max(1, Math.min(panelHeight, available - occupied - 2 * screenInset))
     }
 }

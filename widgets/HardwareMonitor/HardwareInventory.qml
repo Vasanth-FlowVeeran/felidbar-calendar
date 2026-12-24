@@ -1,8 +1,8 @@
 pragma Singleton
+pragma ComponentBehavior: Bound
 
 import QtQuick
 import Yasb
-import "Drives/drives-logic.js" as DriveLogic
 import "../../themes/ColorSchemes"
 
 QtObject {
@@ -44,12 +44,20 @@ QtObject {
     })
     property var detectedAdapters: []
     property string cpuName: ""
-    property var diskSnapshot: null
-    property string diskSnapshotText: ""
-    readonly property var windowsDisks: DriveLogic.parseWindows(diskSnapshot)
-    readonly property bool readingDisks: diskReader.running
-    readonly property bool diskReadFailed: Boolean(diskReader.error)
-    property double disksUpdatedAt: 0
+    readonly property string systemLetter: (Environment.value("SystemDrive") || "C:")[0].toUpperCase()
+    property int driveEditors: 0
+    readonly property var reader: diskLoader.item
+    readonly property var drives: reader?.drives ?? []
+    readonly property bool readingDisks: diskLoader.active && !reader?.received
+    readonly property Loader diskLoader: Loader {
+        active: inventory.driveEditors > 0 || inventory.diskMonitors.length > 0
+        sourceComponent: DiskMonitor {
+            property bool received: false
+            updateInterval: inventory.diskMonitors.length
+                ? Math.min(...inventory.diskMonitors.map(monitor => monitor.diskPollInterval)) : 60000
+            onDrivesChanged: received = true
+        }
+    }
     property double adaptersUpdatedAt: 0
 
     function attach(monitor: Item): void {
@@ -60,26 +68,9 @@ QtObject {
         monitors = monitors.filter(entry => entry !== monitor)
     }
 
-    function diskKey(disk: var): string {
-        const disks = windowsDisks.disks
-        if (disk.uniqueId && disks.filter(entry => entry.uniqueId === disk.uniqueId).length === 1)
-            return JSON.stringify(["id", disk.uniqueId])
-        const model = JSON.stringify([disk.model, disk.size, disk.busType])
-        const duplicates = disks.filter(entry =>
-            entry.model === disk.model && entry.size === disk.size && entry.busType === disk.busType)
-        return duplicates.length > 1 ? `${model}:${disk.number}` : model
-    }
-
-    function refreshDisks(maxAge = 0): void {
-        const age = Date.now() - disksUpdatedAt
-        if (!diskReader.running && (age < 0 || age >= maxAge))
-            diskReader.run()
-    }
-
     function refreshChoices(): void {
         const now = Date.now()
         const maxAge = 10000
-        refreshDisks(maxAge)
         if (!adapterReader.running && (now < adaptersUpdatedAt || now - adaptersUpdatedAt >= maxAge))
             adapterReader.run()
     }
@@ -89,52 +80,8 @@ QtObject {
             cpuReader.run()
     }
 
-    // Process starts immediately on interval changes. Preserve the remaining delay instead.
-    readonly property Timer diskTimer: Timer {
-        id: diskSchedule
-        property double completedAt: 0
-        readonly property int period: inventory.diskMonitors.length
-            ? Math.min(...inventory.diskMonitors.map(monitor => monitor.diskPollInterval)) : 0
-        running: period > 0 && !inventory.readingDisks
-        interval: {
-            const age = Date.now() - completedAt
-            return age < 0 ? 1 : Math.max(1, period - age)
-        }
-        onTriggered: inventory.refreshDisks()
-    }
-
-    readonly property InventoryQuery diskReader: InventoryQuery {
-        preferred: [inventory.system32 + "cscript.exe", "//B", "//NoLogo", inventory.queryScript, "disks"]
-        fallback: [inventory.powershell,
-            "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
-            FileStore.resolve(Qt.resolvedUrl("Drives/drives.ps1").toString())]
-        format: "json"
-        encoding: "utf-8"
-        timeout: 30000
-        onFailed: {
-            if (retry())
-                return
-            inventory.disksUpdatedAt = 0
-            diskSchedule.completedAt = Date.now()
-        }
-        onFinished: {
-            diskSchedule.completedAt = Date.now()
-            const snapshot = JSON.parse(output)
-            if (!Array.isArray(snapshot?.disks) || !Array.isArray(snapshot?.volumes)) {
-                inventory.disksUpdatedAt = 0
-                retry()
-                return
-            }
-            if (output !== inventory.diskSnapshotText) {
-                inventory.diskSnapshot = snapshot
-                inventory.diskSnapshotText = output
-            }
-            inventory.disksUpdatedAt = Date.now()
-        }
-    }
-
     readonly property InventoryQuery adapterReader: InventoryQuery {
-        preferred: [inventory.system32 + "cscript.exe", "//B", "//NoLogo", inventory.queryScript, "adapters"]
+        preferred: [inventory.system32 + "cscript.exe", "//B", "//NoLogo", inventory.queryScript]
         fallback: [inventory.powershell, "-NoProfile", "-NonInteractive", "-Command",
             "[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); ConvertTo-Json -Compress -InputObject @(Get-NetAdapter -ErrorAction Stop | Where-Object Status -eq 'Up' | Sort-Object Name | Select-Object -ExpandProperty Name)"]
         format: "json"

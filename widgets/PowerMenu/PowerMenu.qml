@@ -34,7 +34,7 @@ Item {
     }
 
     implicitWidth: Math.max(34, settings.iconSize)
-    implicitHeight: bar.vertical ? Math.max(34, settings.iconSize) : settings.iconSize
+    implicitHeight: settings.iconSize
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
     Accessible.name: ColorSchemes.translate("power.powerMenu")

@@ -286,7 +286,7 @@ Item {
     readonly property alias forecastService: forecast
 
     implicitWidth: row.implicitWidth
-    implicitHeight: bar.vertical ? row.height + verticalTemp.implicitHeight : row.implicitHeight
+    implicitHeight: row.implicitHeight
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
     Accessible.name: !forecast.hasLocation ? ColorSchemes.translate("weather.weatherNoLocationSet")
@@ -510,8 +510,7 @@ Item {
     Row {
         id: row
 
-        anchors.horizontalCenter: weather.bar.vertical ? parent.horizontalCenter : undefined
-        height: weather.bar.vertical ? (weather.settings.showIcon ? weather.settings.iconSize : 0) : parent.height
+        height: parent.height
         spacing: 6
 
         Picture {
@@ -548,7 +547,7 @@ Item {
         Label {
             objectName: "label"
             anchors.verticalCenter: parent.verticalCenter
-            visible: !weather.bar.vertical && (!weather.settings.showIcon
+            visible: (!weather.settings.showIcon
                 || (weather.bar.widgetText.Weather && !weather.bar.iconsOnlyWeather)) && text !== ""
             text: weather.text
             textFormat: Text.PlainText
@@ -557,21 +556,11 @@ Item {
         }
     }
 
-    SideBarLabel {
-        id: verticalTemp
-        text: weather.bar.vertical && (weather.bar.widgetText.Weather || !weather.settings.showIcon)
-            ? weather.text.replace(/[CF]$/, "") : ""
-        sideways: weather.showAlternate || !forecast.hasLocation
-        labelFont: weather.settings.font
-        ink: weatherHover.color
-    }
-
     MouseArea {
         id: area
 
         anchors.fill: parent
-        anchors.rightMargin: weather.bar.vertical ? 0 : -9
-        anchors.bottomMargin: weather.bar.vertical ? -7 : 0
+        anchors.rightMargin: -9
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton
@@ -1028,9 +1017,12 @@ Item {
                                      Accessible.onPressAction: popup.day = index
                                      Keys.onReturnPressed: popup.day = index
                                      Keys.onSpacePressed: popup.day = index
-                                    ToolTip.visible: dayArea.containsMouse
-                                    ToolTip.delay: 500
-                                     ToolTip.text: weather.conditionDescription(modelData)
+                                    InternalToolTip {
+                                        theme: weather.theme
+                                        requested: dayArea.containsMouse
+                                        delay: 500
+                                        text: weather.conditionDescription(dayRow.modelData)
+                                    }
 
                                     Rectangle {
                                         anchors.fill: parent

@@ -1,188 +1,159 @@
-![Felidbar — Layouts flexíveis. Cores adaptáveis.](.github/assets/banner.gif)
+# Felidbar
+
+![Felidbar • Material 3 Expressive para Windows](.github/assets/GitHub-Banner.png)
 
 <p align="center">
   <a href="https://github.com/amnweb/yasb"><img alt="YASB 3.0" src="https://img.shields.io/badge/YASB-3.0-b4befe?style=for-the-badge&amp;labelColor=313244"></a>
   <a href="https://www.microsoft.com/windows/windows-11"><img alt="Windows 11" src="https://img.shields.io/badge/Windows-11-89b4fa?style=for-the-badge&amp;labelColor=313244"></a>
   <a href="https://doc.qt.io/qt-6/qtquick-index.html"><img alt="Qt Quick" src="https://img.shields.io/badge/Qt-Quick-a6e3a1?style=for-the-badge&amp;logo=qt&amp;logoColor=a6e3a1&amp;labelColor=313244"></a>
   <a href="https://m3.material.io/styles/color/dynamic-color/overview"><img alt="Material You" src="https://img.shields.io/badge/Material-You-f5c2e7?style=for-the-badge&amp;labelColor=313244"></a>
-  <a href="LICENSE"><img alt="Licença MIT" src="https://img.shields.io/badge/Licen%C3%A7a-MIT-f9e2af?style=for-the-badge&amp;labelColor=313244"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/License-MIT-f9e2af?style=for-the-badge&amp;labelColor=313244"></a>
 </p>
 
-[English](README.md) · **Português brasileiro** · [Instalação](#instalação) · [Galeria](#galeria) · [Versões](changelog.json)
+[English](README.md) · **Português brasileiro** · [Instalação](#instalação) · [Galeria](#galeria) · [Histórico de mudanças](changelog.json)
 
-A Felidbar é uma **barra para Windows feita com o [YASB 3](https://github.com/amnweb/yasb)**. Ela começa com 38 px de altura e pode ocupar qualquer borda da tela. Agrupe os controles que usa juntos, escolha entre 24 paletas ou use as cores do Windows ou do papel de parede.
+A Felidbar leva o Material 3 Expressive ao [YASB 3](https://github.com/amnweb/yasb). Uma barra superior compacta de 38 px, com cores adaptáveis, grupos configuráveis e controles para o dia a dia.
 
-![Detalhes da barra: Clássico com Latte e Pílulas com Tokyo Night](.github/assets/formats.png)
+## Recursos
+
+- Escolha **Clássico ou Pílulas**, barra de largura completa ou flutuante e cores de uma paleta, do Windows ou do papel de parede.
+- **Central de Controle:** rede, Bluetooth, energia, monitores, acessibilidade, áudio e mini player. Reordene até dez atalhos rápidos; periféricos Logitech compatíveis aparecem quando detectados.
+- **Calendário e clima:** previsão, feriados, lembretes locais, alarmes, temporizadores e assinaturas iCal somente leitura.
+- **Produtividade:** Iniciador rápido, notas e tarefas, área de transferência, galeria de wallpapers e controles de mídia.
+- **Sistema:** CPU, GPU, RAM, discos, histórico de rede, notificações, bandeja, Windows Update e Winget/Scoop. A instalação das atualizações continua sendo uma ação do usuário.
+- **Komorebi:** indicadores de espaços de trabalho, layouts ativos e atalhos WHKD quando configurados.
 
 ## Instalação
 
-> **A instalação substitui toda a configuração do YASB.** Faça uma cópia da pasta de configuração e das suas alterações locais. A Felidbar usa Qt Quick e exige o YASB 3. Não é compatível com o YASB 2.
+> **A Felidbar substitui sua configuração do YASB.** Faça backup da configuração e dos dados pessoais primeiro. Execute o YASB como usuário normal.
 
-Execute o YASB como usuário comum do Windows. Confira se **Segoe UI Variable**, **Material Symbols Rounded** e o Windows PowerShell estão disponíveis. No terminal, execute:
+Requisitos: YASB 3 (não YASB 2), Windows 11, Segoe UI Variable, Material Symbols Rounded e Windows PowerShell. O ícone de gato usa JetBrainsMono NFP quando disponível, com alternativa vetorial.
+
+### Catálogo oficial
 
 ```powershell
 yasbc addons install scartoni.felidbar
 ```
 
-O comando instala a última versão aprovada no catálogo do YASB. Para obter a **v2** com as mudanças no calendário, siga a instalação manual abaixo até a v2 estar disponível no catálogo.
-
-**Atualizações futuras:** faça uma cópia do `config.yaml` ativo, execute `yasbc addons update scartoni.felidbar` e reinicie o YASB. Se personalizou a barra, confira [como recuperar o layout](#recuperar-o-layout-após-uma-atualização).
-
-O gato da Central de controle usa JetBrainsMono NFP quando a fonte está instalada. Caso contrário, a Felidbar desenha um gato vetorial nas cores do tema.
+O catálogo oficial oferece a v1. Este repositório e o ZIP da `main` contêm a revisão mais recente da v2, disponível para instalação manual e testes. A atualização do catálogo ainda não foi publicada.
 
 <details>
-<summary>Instalação manual e atualizações</summary>
+<summary>Instalar pelo GitHub ou atualizar uma instalação manual</summary>
 
-Baixe o [ZIP da versão principal](https://github.com/scartoni/felidbar/archive/refs/heads/main.zip), extraia os arquivos e encerre o YASB. Guarde a configuração antiga em outro local. Copie o **conteúdo** de `felidbar-main` para `%USERPROFILE%\.config\yasb\`, com `config.yaml` na raiz. Inicie o YASB.
+Baixe o [ZIP da branch main](https://github.com/scartoni/felidbar/archive/refs/heads/main.zip), extraia, encerre o YASB e mova a configuração anterior para um local seguro. Copie o conteúdo da pasta extraída para `%USERPROFILE%\.config\yasb\`, com o `config.yaml` na raiz. Inicie o YASB novamente. Guarde o backup até conferir a nova configuração.
 
-Se instalou pelo YASB, procure uma versão mais recente com `yasbc addons update scartoni.felidbar`. Se instalou manualmente, repita os passos acima. Mantenha o backup até conferir a atualização.
+</details>
+
+Para uma instalação gerenciada pelo catálogo, faça backup do YAML ativo e execute:
+
+```powershell
+yasbc addons update scartoni.felidbar
+```
+
+Reinicie o YASB e confira as [opções de recuperação do layout](#recuperar-o-layout-após-uma-atualização). Para uma instalação manual, repita os passos anteriores.
+
+## Galeria
+
+As prévias ilustrativas usam dados, cores e leituras de hardware de exemplo. O conteúdo real depende da sua configuração.
+
+![Central de Controle, personalização e mixer de áudio](.github/assets/03-Control-Center.png)
+![Notas, tarefas expansíveis, calendário e previsão](.github/assets/04-Everyday-essentials.png)
+![Notificações, atualizações, bandeja e Komorebi](.github/assets/07-Quick-Tools.png)
+![Monitor de hardware: visão geral, CPU, GPU, memória e rede](.github/assets/05-Hardware-Monitor.png)
+
+<details>
+<summary>Aparência, formatos e cores adaptáveis</summary>
+
+![Clássico e Pílulas — barra de largura completa e flutuante](.github/assets/01-Make-it-yours.png)
+![Cores adaptáveis e configurações de aparência](.github/assets/02-Adaptive-colors.png)
+
+</details>
+
+<details>
+<summary>Organização dos widgets e atalhos</summary>
+
+![Configurações, organização dos widgets e atalhos](.github/assets/06-Settings-Customization.png)
+
+</details>
+
+<details>
+<summary>Arte de capa</summary>
+
+![Capa da Felidbar](.github/assets/00-Cover.png)
 
 </details>
 
 ## Personalização
 
-Novos perfis começam em inglês, com Catppuccin Mocha, destaque Lavender e barra no topo em Pílulas. Selecione **Português (Brasil)** no guia inicial. **Pular** mantém as escolhas já feitas. Para reabrir o guia, clique com o botão direito em uma área vazia da barra e escolha **Primeiros passos**. A etapa 3 usa os mesmos controles de **Configurações**. Para ver os destaques de cada versão, escolha **Novidades**.
+Novos perfis começam em inglês com Catppuccin Mocha, destaque Lavender e barra superior no modo Pílulas. Use **Primeiros passos** para configurar a barra. Clique com o botão direito em uma área vazia para acessar o guia novamente ou abrir as Configurações.
 
-1. **Aparência** — escolha as cores, ajuste os popups ou adicione pastas à Galeria. A pasta inicial é `~/Pictures`.
-2. **Layout da barra** — escolha posição, flutuação e formato. O Clássico reúne cada seção numa superfície. Em Pílulas, você pode unir widgets vizinhos. Nas laterais, o espaçamento diminui quando falta altura e volta ao normal assim que os widgets cabem.
-3. **Widgets** — use **Organizar** para mover ou ocultar widgets, **Agrupar** para unir vizinhos em Pílulas e **Texto** para configurar rótulos horizontais e verticais separadamente. As três abas compartilham a prévia até aplicar ou cancelar. **Ajustes** inclui Clima, Calendário e Monitor de hardware.
-4. **Atalhos** — personalize as teclas e a tela de abertura do Iniciador rápido e da Galeria.
-5. **Geral e sistema** — escolha o idioma, as telas e os avisos de atualização do YASB.
-
-Se você pular o guia sem fazer alterações, o Material You ficará desligado e 18 widgets estarão ativos. Por padrão, o Iniciador rápido só abre com `Alt + Espaço`. Ative o ícone em **Configurações → Widgets → Ajustes → Iniciador rápido**. Ative Atualizações em **Widgets → Organizar**. Você também pode ocultar a Central e o Menu de energia separadamente.
-
-**Novidade da v2:** abra a Central de controle para gerenciar Rede, Bluetooth, Energia e Monitores. Escolha até dez cartões rápidos, além dos controles de áudio e do mini player. Clique na temperatura para abrir a previsão ou na hora e data para ver o calendário, os feriados e os lembretes. Selecione **Ver previsão** no cartão do clima para alternar de tela. Clique com o botão direito no relógio para ver o dia da semana por extenso. O Monitor de hardware exibe CPU, GPU (quando disponível) e RAM. Ative Discos ou Rede em **Widgets → Organizar**.
-
-**Atualizações** verifica Windows Update, Winget e Scoop automaticamente e só aparece quando há atualizações disponíveis. A instalação é manual. Busque **Winget** nas Configurações para ajustar os intervalos de verificação.
-
-![Diagrama das quatro posições da barra](.github/assets/edges.gif)
-
-### Como aplicar mudanças de layout
-
-Alterações de **posição, margens, ordem ou visibilidade de widgets, telas e verificação de atualizações** editam diretamente o `config.yaml` ativo. Com o monitoramento de arquivos ligado, o YASB recarrega as barras automaticamente. Se desativou o monitoramento, recarregue o YASB após salvar. Se editar manualmente, preserve as listas em blocos e a indentação.
-
-### Recuperar o layout após uma atualização
-
-**Widgets unificados:** se editar o YAML à mão, substitua `Notes` e `Todo` por uma entrada `NotesAndTasks`, e `Weather` e `Clock` por uma entrada `Day`. Com o YAML padrão, a migração dos layouts salvos é automática, inclusive nas versões anteriores da v2. Cada widget unificado permanece visível se pelo menos um dos anteriores estava visível.
-
-**Atualização da v1:** Bluetooth e Monitores agora ficam na Central de controle. Se mantém um YAML próprio, remova as entradas avulsas `Bluetooth` e `Displays`. Para discos, use o Monitor de hardware. Aplique eventuais exportações pendentes da v1 antes de atualizar. O guia retoma a etapa anterior e respeita as opções Pular e Concluir.
-
-A Felidbar salva o layout **aplicado** em `layout.json` na pasta de dados. Quando uma versão mais recente inicia com o YAML padrão intacto, ela combina as preferências da barra principal com os novos padrões: posição, margens, telas (todas ou principal), verificação de atualizações, ordem, setores e visibilidade dos widgets. Widgets novos mantêm os padrões da nova versão.
-
-A recuperação é automática sobre a configuração padrão intacta. Mantenha um backup de alterações manuais, como barras extras, IDs de widgets repetidos e listas personalizadas de monitores.
-
-## Assinaturas de calendários (v2)
-
-Clique na hora e selecione o ícone de calendário ao lado do alfinete. Dê um nome ao calendário e cole o **link de assinatura iCal** (HTTPS ou webcal). No Google Agenda, use o endereço secreto no formato iCal. No Outlook, use o link ICS publicado. No iCloud, use um link compartilhado apenas se concordar com as condições de compartilhamento. Links de páginas ou de login não funcionam.
-
-As assinaturas são somente leitura. O calendário apresenta os eventos no horário local e aceita recorrências diárias, semanais, mensais e anuais comuns. Selecione um dia marcado para ver os compromissos. **Entrar** abre links compatíveis do Google Meet, Teams, Zoom ou Webex. A prévia do relógio mostra o próximo evento em até 31 dias. Os lembretes locais permanecem separados.
-
-Ao abrir o calendário ou passar o mouse sobre o relógio, a Felidbar verifica se já passaram 30 minutos desde a última atualização ou 5 minutos após uma falha. Use o botão de atualizar para consultar na hora. Você pode ocultar ou remover cada calendário. A última cópia válida permanece disponível sem conexão. Regras complexas de repetição e mudanças de fuso podem divergir do serviço de origem.
-
-**Privacidade:** trate os links como senhas. Prefira uma variável como `%TRABALHO_ICAL%`, com a URL HTTPS completa no `.env` privado do YASB. Links diretos e conteúdo em cache ficam em texto simples em `%LOCALAPPDATA%\YASB\data\scartoni.felidbar\Clock`. Não publique esses arquivos, links ou dados de eventos. Remover uma assinatura limpa o conteúdo do cache correspondente.
-
-O complemento `amnweb.agenda` é opcional. Se estiver instalado, use esse ID exato no `config.yaml`. Ao reativar o complemento, a prévia do editor respeita as maiúsculas e minúsculas do arquivo QML declarado no `qmldir`.
-
-## Galeria
-
-### Painéis dos widgets
-
-As capturas da v2 usam dados de exemplo. Clique em uma imagem para vê-la em tamanho real.
-
-**Clima e previsão por hora**
-
-![Condições atuais e previsões por hora e para sete dias](.github/assets/forecast.png)
-
-**Notificações e histórico da área de transferência**
-
-![Notificações agrupadas e itens copiados recentemente](.github/assets/inbox.png)
-
-**Monitor de hardware e mixer de volume**
-
-![CPU, GPU, memória, rede e discos ao lado das saídas de áudio e do volume por aplicativo](.github/assets/system.png)
-
-| Calendário | Iniciador rápido |
+| Configurações | O que personalizar |
 | --- | --- |
-| ![Calendário com feriados e lembretes](.github/assets/calendar.png) | ![Iniciador rápido com resultados de exemplo](.github/assets/launcher.png) |
+| Aparência | Cores, estilo dos popups e pastas de wallpapers (inicialmente `~/Pictures`) |
+| Layout da barra | Clássico ou Pílulas, margens flutuantes e superfície da barra |
+| Widgets | Organizar ou ocultar widgets, unir vizinhos, escolher rótulos e opções |
+| Atalhos | Atalhos globais e tela em que os lançadores são abertos |
+| Geral e sistema | Idioma, telas e notificações de atualização |
 
-<details>
-<summary>Configurações da barra e dos widgets</summary>
+Abra **Personalizar** na Central de Controle para organizar ou ocultar os atalhos e painéis de áudio e mídia. Logitech só aparece quando o monitor nativo detecta periféricos compatíveis. A bandeja tem os modos Lista e Compacto, com cinco ícones por linha no Compacto.
 
-| Cores | Editor de widgets |
-| --- | --- |
-| ![Paletas e destaques](.github/assets/colors.png) | ![Ordem e grupos](.github/assets/widgets.png) |
-| **Layout da barra** | **Texto dos widgets** |
-| ![Posição e flutuação](.github/assets/layout.png) | ![Texto horizontal e vertical](.github/assets/labels.png) |
-| **Grupos de widgets** | **Clima** |
-| ![Agrupamento de widgets vizinhos](.github/assets/groups.png) | ![Localização e unidades](.github/assets/weather.png) |
+Em **Configurações → Widgets**, use **Ajustes → Iniciador rápido** para mostrar o ícone e **Organizar** para escolher os indicadores de hardware. Clique na temperatura para ver a previsão ou no relógio para abrir o calendário. Selecione **Ver previsão** para trocar de tela. O player oferece letras sincronizadas quando disponíveis, além de repetição e reprodução aleatória quando o aplicativo permite.
 
-</details>
+**Notas e Tarefas** compartilham o painel, mas salvam os registros em arquivos separados. As notas são salvas enquanto você digita. Voltar ou fechar o painel encerra a edição e remove a nota se ela ficou em branco.
 
-**Mídia** — clique no ícone de letra no canto superior direito ou clique com o botão direito na capa. As letras sincronizadas acompanham a música e mantêm o verso atual em foco. Use a seta para voltar. As opções de repetir e embaralhar aparecem quando o player oferece esses recursos.
-
-![Player compacto e letra em modo imersivo com uma faixa de exemplo](.github/assets/media.png)
-
-**Notas e Tarefas** — alterne entre as abas do mesmo painel. Os dados continuam em arquivos separados. Reabra o painel em até dez minutos para continuar uma nota em rascunho. Salve as novas tarefas antes de fechar o painel. Os exemplos usam dados fictícios.
-
-![Notas e Tarefas com exemplos](.github/assets/organizer.png)
-
-**Central de controle** — clique no lápis para abrir Personalizar. Arraste pela alça à esquerda para reordenar os cartões e use as chaves à direita para exibi-los ou ocultá-los. O mini player continua disponível. Encontre o teclado virtual em Acessibilidade e abra o histórico da área de transferência com `Alt + Shift + V`.
-
-![Central de controle e painel de personalização](.github/assets/control-center.png)
-
-<details>
-<summary>Acessibilidade, Foco e Menu de energia</summary>
-
-![Controles de acessibilidade e modos de foco](.github/assets/controls.png)
-
-![Menu de energia com uma conta fictícia do Windows](.github/assets/power.png)
-
-</details>
-
-<details>
-<summary>As 24 paletas em recortes da barra</summary>
-
-![Felidbar em 24 paletas](.github/assets/palettes.png)
-
-</details>
-
-<details>
-<summary>Primeiros passos e atalhos</summary>
-
-![Seleção do idioma](.github/assets/welcome.png)
-![Editor de atalhos](.github/assets/shortcuts.png)
-
-</details>
+Expanda tarefas com texto cortado para ler o conteúdo completo. Ao editar uma tarefa, pressione Enter, clique fora do editor ou feche o painel para confirmar. Esc cancela. Uma edição em branco mantém o texto original. Uma **nova tarefa** mantém texto, prazo e prioridade na memória ao fechar o painel, sem limite de tempo. Adicione a tarefa antes de recarregar ou encerrar o YASB.
 
 | Atalho padrão | Ação |
 | --- | --- |
-| `Alt + Espaço` | Iniciador rápido |
-| `Ctrl + Alt + W` | Galeria de papéis de parede |
-| `Alt + Shift + V` | Histórico da área de transferência |
+| Alt + Espaço | Iniciador rápido |
+| Ctrl + Alt + W | Galeria de papéis de parede |
+| Alt + Shift + V | Histórico da área de transferência |
 
-Resolva conflitos em **Configurações → Atalhos**. A barra também oferece Central de controle, calendário e lembretes, Bluetooth, monitores, mixer de áudio, player com letras sincronizadas, histórico de notificações e bandeja do sistema.
+Resolva conflitos de teclas em **Configurações → Atalhos**.
 
-## Integrações opcionais
+### Como aplicar mudanças de layout
 
-| Integração | Recurso |
+Ao aplicar margens, ordem ou visibilidade dos widgets, telas ou opções de atualização, a Felidbar grava o `config.yaml` ativo. Com monitoramento de arquivos habilitado, o YASB recarrega as barras. Caso contrário, recarregue o YASB depois de salvar. A barra fica apenas no topo. Escolha Clássico ou Pílulas, com a barra reta ou flutuante.
+
+### Recuperar o layout após uma atualização
+
+- Faça backup do YAML ativo e da pasta de dados correspondente antes de atualizar, sobretudo se usar uma configuração personalizada ou várias barras.
+- A inicialização não regrava o `config.yaml`. Abra **Configurações** para decidir sobre uma recuperação pendente. **Restaurar** grava a proposta no arquivo ativo. **Manter atual** não altera o YAML e, na recuperação de um perfil salvo, substitui esse perfil pelo layout atual. Fechar a janela adia a decisão. Resolva a pendência antes de aplicar outras mudanças no YAML.
+- A Felidbar só combina `layout.json` com o YAML de fábrica intacto. Também pode propor a conversão de um bloco `primary-bar` antigo reconhecido para o topo, adaptando margens e preservando ordem e visibilidade. Se os arquivos mudarem antes da confirmação, revise-os e recarregue o YASB. Confira manualmente barras extras, IDs repetidos e listas de telas personalizadas. Preferências e registros permanecem no DataFolder.
+- `Notes` e `Todo` passam a ser `NotesAndTasks`; `Weather` e `Clock` passam a ser `Day`. Cada par permanece visível se pelo menos um dos widgets estava ativo. Remova do YAML personalizado as entradas independentes de Bluetooth e Monitores, agora na Central. Os indicadores de disco e rede ficam no Monitor de hardware.
+- Um ID físico de disco salvo não é reatribuído automaticamente. Escolha uma letra em **Widgets → Ajustes → Monitor de hardware**.
+
+## Assinaturas de calendários
+
+Abra o relógio e selecione **Agendas**. Adicione um nome e um link de assinatura iCal (HTTPS/webcal). No Google Agenda, use o endereço privado iCal; no Outlook, o link ICS publicado; no iCloud, um link compartilhado com as permissões adequadas. Links de páginas e de login não são links iCal.
+
+As assinaturas são somente leitura. Selecione dias marcados para ver os eventos no horário local, incluindo recorrências comuns. **Entrar** abre links compatíveis do Google Meet, Teams, Zoom ou Webex. Os lembretes locais são separados. Ao abrir o calendário ou passar o cursor no relógio, a barra verifica se já passaram 30 minutos desde a última atualização ou 5 após uma falha. Use Atualizar para verificar na hora. Os eventos em cache permanecem disponíveis se uma atualização falhar. Recorrências e fusos horários complexos podem divergir do provedor.
+
+**Privacidade:** trate links de assinatura como senhas. Prefira uma variável privada no `.env` do YASB, como `%WORK_ICAL%`. URLs diretas e eventos em cache são armazenados localmente em texto simples na pasta de dados da Felidbar; nunca os inclua em imagens ou relatórios públicos.
+
+O addon independente `amnweb.agenda` é opcional. Se estiver instalado, use seu ID exato no `config.yaml`.
+
+## Integrações e dados
+
+| Integração opcional | O que adiciona |
 | --- | --- |
-| [Matugen](https://github.com/InioX/matugen) | Cores do Material You geradas a partir do papel de parede |
-| [Komorebi](https://github.com/LGUG2Z/komorebi) | Layout de janelas e espaços de trabalho |
-| [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) | Sensores adicionais pelo servidor HTTP local em `localhost:8085` |
+| [Matugen](https://github.com/InioX/matugen) | Cores Material You a partir do papel de parede |
+| [Komorebi](https://github.com/LGUG2Z/komorebi) | Layouts e espaços de trabalho |
+| [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) | Temperatura da CPU via `http://localhost:8085/data.json`. GPU e unidades usam monitores nativos do YASB. |
 
-O YASB consulta o Open-Meteo para obter a previsão da localidade escolhida. O calendário consulta os feriados nacionais no [Nager.Date](https://date.nager.at/) usando o código do país do formato regional do Windows e o ano. Cada ano fica salvo em `holidays.json` para uso offline, sem expiração. Você pode desativar os feriados nas opções do Calendário. Ao abrir as letras, o player consulta o LRCLIB com dados da faixa. Alguns controles do Windows e operações de gravação usam PowerShell. O pareamento Bluetooth usa um componente local em C#.
+O clima usa Open-Meteo para a localidade escolhida; feriados nacionais usam [Nager.Date](https://date.nager.at/) conforme país e ano do formato regional do Windows. Os feriados em cache funcionam offline. Ao abrir letras, o LRCLIB é consultado com o título e o artista. As assinaturas de calendário consultam o provedor configurado. Alguns controles do Windows e operações protegidas de gravação usam PowerShell; o pareamento Bluetooth usa um componente local em C#.
 
-## Ferramenta complementar
-
-Se a Felidbar e a barra de tarefas do Windows ocuparem a borda inferior, o [Taskbar Hide (THide)](https://github.com/amnweb/thide), do amnweb, permite ocultar a barra do Windows e restaurá-la pela bandeja do sistema. O THide funciona de forma independente da Felidbar. [Download opcional](https://github.com/amnweb/thide/releases/latest).
+O [Taskbar Hide (THide)](https://github.com/amnweb/thide), do amnweb, permite ocultar a barra do Windows e restaurá-la pela bandeja do sistema. O THide funciona de forma independente da Felidbar. [Download opcional](https://github.com/amnweb/thide/releases/latest).
 
 ## Solução de problemas
 
-- **Ícones ausentes:** instale Material Symbols Rounded e reinicie o YASB. Se a barra ficar cortada em escala alta, reduza os ícones fixados na bandeja ou os indicadores de hardware.
-- **Aplicativo ausente na bandeja:** abra a bandeja ou clique com o botão direito na seta e escolha **Atualizar bandeja**. A Felidbar solicita os ícones cinco segundos após iniciar e ao abrir a bandeja, no máximo uma vez por minuto. A lista rola até o novo ícone sem alterar a ordem salva. Use Ctrl+clique ou Alt+clique para fixar ou desafixar.
-- **O layout não mudou:** confira o [monitoramento de arquivos](#como-aplicar-mudanças-de-layout). A barra de tarefas do Windows pode interceptar cliques na mesma borda.
-- **Dados e atualizações:** preserve `%LOCALAPPDATA%\YASB\data\scartoni.felidbar\` e a pasta `local.clipboardhistory` do widget da área de transferência. Faça backup antes de reparar arquivos ilegíveis.
-- **Fechamento ao iniciar:** houve falhas nativas intermitentes nos testes, ainda sem causa confirmada. [Relate](https://github.com/scartoni/felidbar/issues/new/choose) a versão do YASB, os passos e apenas os trechos do log sem dados pessoais. A validação com vários monitores físicos ainda está pendente.
+- **Ícones ausentes:** instale Material Symbols Rounded e reinicie o YASB. Se a barra ficar cortada em escala alta, reduza os widgets visíveis ou ícones fixados.
+- **Aplicativos ausentes na bandeja:** execute o YASB como usuário normal, abra a bandeja ou clique com o botão direito na seta e escolha Atualizar bandeja. Por padrão, Alt + clique esquerdo fixa ou desafixa o ícone.
+- **O layout não mudou:** confira o monitoramento de arquivos e [como aplicar mudanças de layout](#como-aplicar-mudanças-de-layout).
+- **Dados:** faça backup de `%LOCALAPPDATA%\YASB\data\scartoni.felidbar\` e da pasta `local.clipboardhistory` antes de reparar ou atualizar.
+- **Fechamento inesperado:** [abra uma issue](https://github.com/scartoni/felidbar/issues/new/choose) com a versão do YASB, passos para reproduzir e trechos de log revisados. Não inclua caminhos privados, tokens, URLs iCal, notificações pessoais ou eventos.
+
+A validação prolongada e com vários monitores físicos continua em andamento.
 
 ## 💜 Créditos e inspirações
 

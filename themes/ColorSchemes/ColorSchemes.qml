@@ -233,6 +233,9 @@ QtObject {
         { key: "scheme-monochrome", label: "appearance.materialYouMonochrome" }
     ]
     readonly property list<int> wallpaperIntervals: [1, 3, 5, 15, 30, 60]
+    readonly property list<string> wallpaperTransitions: [
+        "", "circle_top", "circle", "diamond", "split", "zoom", "hyperspeed", "sweep", "drops", "dive", "transform"
+    ]
     readonly property var notificationPreviewDurations: [
         { timeout: 0, label: "appearance.notificationPreviewOff" },
         { timeout: 4000, label: "appearance.notificationPreviewShort" },
@@ -247,6 +250,7 @@ QtObject {
         language: "en", barFormat: "pills", barOutline: true, popupOutline: true, popupRadius: 11
     })
     property var options: loadOptions(readOptions(preferencePath) ?? readOptions(legacyAppearancePath) ?? initialOptions)
+    readonly property real floatingBarRadius: options.floatingBarRadius ?? (options.barFormat === "pills" ? 12 : 8)
     property bool saveFailed: false
     property bool writable: false
     property var diskOptions: ({})
@@ -341,6 +345,21 @@ QtObject {
     }
 
     function loadOptions(saved: var): var {
+        // Keep the public storage keys. Recover side-only overrides when no top label was saved.
+        const widgetText = saved.widgetText && typeof saved.widgetText === "object" && !Array.isArray(saved.widgetText)
+            ? Object.assign({}, saved.widgetText) : {}
+        for (const key of Object.keys(widgetText)) {
+            if (key.startsWith("vertical:")) {
+                const target = "horizontal:" + key.slice(9)
+                if (typeof widgetText[target] !== "boolean" && typeof widgetText[key] === "boolean")
+                    widgetText[target] = widgetText[key]
+                delete widgetText[key]
+            }
+        }
+        const barRadius = Number.isFinite(saved.barRadius) ? Math.max(0, Math.min(18, saved.barRadius)) : 0
+        // Older profiles stored zero even when the slider was never touched.
+        const floatingRadius = saved.floatingBarRadius === undefined && barRadius > 0
+            ? barRadius : saved.floatingBarRadius
         const hasScheme = saved.scheme === "mocha" || schemes.some(item => item.key === saved.scheme)
         const legacy = !hasScheme && FileStore.exists(legacyPreferencePath) ? FileStore.read(legacyPreferencePath).trim() : ""
         const original = hasScheme ? saved.scheme
@@ -375,8 +394,7 @@ QtObject {
             barOutline: typeof saved.barOutline === "boolean" ? saved.barOutline : saved.seam === true,
             barFormat: saved.barFormat === "pills" ? "pills" : "classic",
             pillLinks: Array.isArray(saved.pillLinks) ? saved.pillLinks.filter(key => typeof key === "string") : [],
-            widgetText: saved.widgetText && typeof saved.widgetText === "object" && !Array.isArray(saved.widgetText)
-                ? saved.widgetText : {},
+            widgetText,
             autoBarGroupInset: saved.autoBarGroupInset !== false,
             barTooltips: saved.barTooltips !== false,
             quickLaunchBarIcon: saved.quickLaunchBarIcon === true,
@@ -386,7 +404,8 @@ QtObject {
             popupOpacity: Number.isFinite(saved.popupOpacity) ? Math.max(55, Math.min(100, saved.popupOpacity)) : 100,
             notificationPreviewTimeout: notificationPreviewDurations.some(item => item.timeout === saved.notificationPreviewTimeout)
                 ? saved.notificationPreviewTimeout : 8000,
-            barRadius: Number.isFinite(saved.barRadius) ? Math.max(0, Math.min(18, saved.barRadius)) : 0,
+            barRadius,
+            floatingBarRadius: Number.isFinite(floatingRadius) ? Math.max(0, Math.min(18, floatingRadius)) : null,
             popupRadius: Number.isFinite(saved.popupRadius)
                 ? Math.max(0, Math.min(maxPopupRadius, Math.round(saved.popupRadius))) : null,
             weatherUnits: saved.weatherUnits === "imperial" ? "imperial" : "metric",
@@ -395,6 +414,7 @@ QtObject {
             clockFormat: ["auto", "12h", "24h"].includes(saved.clockFormat) ? saved.clockFormat : "24h",
             showHolidays: saved.showHolidays !== false,
             wallpaperAutoChange: saved.wallpaperAutoChange === true,
+            wallpaperTransition: wallpaperTransitions.includes(saved.wallpaperTransition) ? saved.wallpaperTransition : "circle_top",
             wallpaperInterval: wallpaperIntervals.includes(saved.wallpaperInterval) ? saved.wallpaperInterval : 5,
             wallpaperFolders: normalizeWallpaperFolders(Array.isArray(saved.wallpaperFolders)
                 ? saved.wallpaperFolders : [saved.wallpaperFolder]),
@@ -544,6 +564,7 @@ QtObject {
             options = loadOptions(parsed)
         writable = true
         saveFailed = false
+        Addon.GettingStartedState.appearanceProfile = true
         Addon.GettingStartedState.appearanceChecked = true
     }
 
@@ -578,6 +599,7 @@ QtObject {
                 firstSource = result
                 writable = true
                 saveFailed = false
+                Addon.GettingStartedState.appearanceProfile = status === "palette"
                 Addon.GettingStartedState.appearanceChecked = true
             }
         } else {
@@ -590,6 +612,7 @@ QtObject {
         saveQueued = false
         writable = false
         saveFailed = true
+        Addon.GettingStartedState.appearanceProfile = true
         Addon.GettingStartedState.appearanceChecked = true
         console.warn("Appearance preferences are read-only:", reason)
     }

@@ -263,12 +263,19 @@ Item {
 
     function resetPanel() {
         closeTaskMenus()
-        editingUid = ""
-        submittedTask = null
-        view?.quickField.resetInput()
+        expandedUids = []
+        commitEdit()
+        if (!hasInput)
+            view?.quickField.resetInput()
         pickingNew = false
         pickingUid = ""
         dismissDelete()
+    }
+
+    // Track tasks rather than delegates: scrolling and grouping can recreate the rows.
+    property list<string> expandedUids: []
+    function toggleExpanded(uid: string) {
+        expandedUids = expandedUids.includes(uid) ? expandedUids.filter(id => id !== uid) : expandedUids.concat(uid)
     }
 
     property string editingUid: ""
@@ -327,29 +334,23 @@ Item {
             : group === "upcoming" ? ColorSchemes.translate("tasks.upcoming") : ColorSchemes.translate("tasks.noDueDate")
     }
 
-    property var submittedTask: null
+    // A new task is only submitted explicitly. An existing task commits when its editor closes.
+    readonly property bool hasInput: !!(view?.quickField.text || view?.quickField.due || view?.quickField.priority)
+    property Item activeEditor: null
 
-    function saveEditor() {
-        const text = editDraft.trim()
-        if (editingUid === "" || text === "")
-            return
-        const uid = editingUid
-        submittedTask = { uid: uid, text: text }
-        TodoStore.setText(uid, text)
-        if (TodoStore.save()) {
-            submittedTask = null
-            editingUid = ""
-        }
+    function cancelEdit() {
+        editingUid = ""
+        activeEditor = null
     }
 
-    Connections {
-        target: TodoStore
-        function onSaved() {
-            const submitted = root.submittedTask
-            root.submittedTask = null
-            if (submitted && root.editingUid === submitted.uid && root.editDraft.trim() === submitted.text)
-                root.editingUid = ""
-        }
+    function commitEdit() {
+        if (!editingUid)
+            return
+        const uid = editingUid
+        const value = singleLine(editDraft).trim()
+        cancelEdit()
+        if (value && TodoStore.task(uid))
+            TodoStore.setText(uid, value)
     }
 
     function confirmDelete(uid: string) {
@@ -384,6 +385,7 @@ Item {
         closeTaskMenus()
         if (toggled)
             return
+        commitEdit()
         const t = TodoStore.task(uid)
         if (t === null)
             return
@@ -412,7 +414,7 @@ Item {
         if (t === null)
             return
         dismissDelete()
-        editingUid = ""
+        commitEdit()
         pickingDue = t.due
         pickingText = singleLine(t.text) || ColorSchemes.translate("tasks.addATask")
         const shown = TodoStore.toDate(pickingDue !== "" ? pickingDue : TodoStore.today)
@@ -451,8 +453,7 @@ Item {
             return
         closeTaskMenus()
         dismissDelete()
-        submittedTask = null
-        editingUid = ""
+        commitEdit()
         editDraft = task.text
         editingUid = uid
     }
@@ -469,6 +470,8 @@ Item {
     }
 
     component InlineTaskEditor: ColumnLayout {
+        id: form
+        Component.onCompleted: root.activeEditor = form
         spacing: panelStyle.gap
 
         ScrollView {
@@ -504,11 +507,13 @@ Item {
                 Component.onCompleted: Qt.callLater(() => {
                     if (visible) {
                         forceActiveFocus()
-                        cursorPosition = length
+                        selectAll()
                     }
                 })
                 Keys.onShortcutOverride: event => event.accepted = event.key === Qt.Key_Escape
-                Keys.onEscapePressed: root.editingUid = ""
+                Keys.onReturnPressed: root.commitEdit()
+                Keys.onEnterPressed: root.commitEdit()
+                Keys.onEscapePressed: root.cancelEdit()
             }
         }
 
@@ -518,14 +523,14 @@ Item {
 
             CancelButton {
                 Layout.preferredHeight: panelStyle.tabHeight
-                onClicked: root.editingUid = ""
+                onClicked: root.cancelEdit()
             }
             FelidButton {
                 Layout.preferredHeight: panelStyle.tabHeight
                 filled: true
                 text: ColorSchemes.translate("common.save")
                 enabled: root.editDraft.trim() !== ""
-                onClicked: root.saveEditor()
+                onClicked: root.commitEdit()
             }
         }
     }
@@ -535,6 +540,8 @@ Item {
         id: taskRow
         TaskRow {
             controller: root
+            opened: root.expandedUids.includes(uid)
+            onToggleRequested: root.toggleExpanded(uid)
             metrics: panelStyle
             menu: taskMenu
             editor: inlineEditor
@@ -581,6 +588,7 @@ Item {
         Layout.fillHeight: true
         Layout.minimumHeight: 0
         clip: true
+        interactive: contentHeight > height
         boundsBehavior: Flickable.StopAtBounds
         delegate: taskRow
         // A menu belongs to the row it opened from, which may scroll away
@@ -600,6 +608,19 @@ Item {
     Item {
         id: surface
         anchors.fill: parent
+
+        // Pass the press through to its original target, including the inline cancel button.
+        MouseArea {
+            anchors.fill: parent
+            z: 10
+            enabled: root.editingUid !== ""
+            onPressed: mouse => {
+                const form = root.activeEditor
+                if (!form || !form.contains(form.mapFromItem(surface, mouse.x, mouse.y)))
+                    root.commitEdit()
+                mouse.accepted = false
+            }
+        }
         Item {
             anchors.fill: parent
             z: 1
@@ -622,7 +643,7 @@ Item {
             id: contentLoader
             anchors.fill: parent
             panelVisible: root.panelVisible && root.visible
-            retain: root.panelVisible && (root.expanded || root.editingUid !== "" || !root.boardVisible)
+            retain: root.hasInput || (root.panelVisible && (root.expanded || root.editingUid !== "" || !root.boardVisible))
             onPanelVisibleChanged: if (panelVisible) active = true
             Component.onCompleted: if (panelVisible) active = true
             sourceComponent: TasksView {}
@@ -773,7 +794,7 @@ Item {
                 onCurrentIndexChanged: {
                     root.closeTaskMenus()
                     root.dismissDelete()
-                    root.editingUid = ""
+                    root.commitEdit()
                 }
 
                 visible: root.boardVisible
@@ -900,12 +921,6 @@ Item {
                 visible: root.boardVisible
                 radius: 19
                 color: quickTask.expanded ? root.settings.tonalColor : root.settings.cardColor
-                Keys.onShortcutOverride: event => event.accepted = quickTask.expanded && event.key === Qt.Key_Escape
-                Keys.onEscapePressed: event => {
-                    event.accepted = quickTask.expanded
-                    if (event.accepted)
-                        quickTask.resetInput()
-                }
 
                 TextField {
                     id: quickTask
@@ -923,7 +938,7 @@ Item {
                     }
 
                     function submit() {
-                        const title = text.trim()
+                        const title = root.singleLine(text).trim()
                         if (!title) {
                             forceActiveFocus()
                             return

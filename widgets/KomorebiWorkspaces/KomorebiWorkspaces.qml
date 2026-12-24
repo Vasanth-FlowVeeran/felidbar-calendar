@@ -38,7 +38,7 @@ Item {
     property real scrollDelta: 0
 
     implicitWidth: visible ? dots.implicitWidth : 0
-    implicitHeight: visible ? (bar.vertical ? dots.implicitHeight : 30) : 0
+    implicitHeight: visible ? 30 : 0
     visible: shownWorkspaces.length > 0
 
     onWorkspaceSourceChanged: {
@@ -84,9 +84,8 @@ Item {
 
     Grid {
         id: dots
-        columns: root.bar.vertical ? 1 : Math.max(1, root.shownWorkspaces.length)
-        anchors.left: root.bar.vertical ? undefined : parent.left
-        anchors.horizontalCenter: root.bar.vertical ? parent.horizontalCenter : undefined
+        columns: Math.max(1, root.shownWorkspaces.length)
+        anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
         spacing: 4
 
@@ -98,19 +97,17 @@ Item {
                 required property var modelData
                 readonly property bool active: modelData.index === root.activeIndex
 
-                width: root.bar.vertical ? 26 : active ? 28 : 15
-                height: root.bar.vertical ? (active ? 22 : 12) : Math.min(30, root.height)
+                width: active ? 28 : 15
+                height: Math.min(30, root.height)
 
                 Behavior on width { NumberAnimation { duration: 180 } }
 
                 Rectangle {
                     anchors.centerIn: parent
                     // Align the indicators optically with the neighboring bar glyphs.
-                    anchors.verticalCenterOffset: root.bar.vertical ? 0 : 1
-                    width: root.bar.vertical ? (pill.active ? 12 : 7)
-                        : pill.active ? parent.width : mouse.containsMouse || pill.modelData.populated ? 11 : 7
-                    height: root.bar.vertical ? (pill.active ? parent.height : mouse.containsMouse || pill.modelData.populated ? 11 : 7)
-                        : pill.active ? 13 : 7
+                    anchors.verticalCenterOffset: 1
+                    width: pill.active ? parent.width : mouse.containsMouse || pill.modelData.populated ? 11 : 7
+                    height: pill.active ? 13 : 7
                     radius: height / 2
                     color: workspaceHover.color
                     Behavior on width { NumberAnimation { duration: 180 } }

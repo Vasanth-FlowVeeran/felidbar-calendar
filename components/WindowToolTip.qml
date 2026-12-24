@@ -10,7 +10,7 @@ ToolTip {
     property BarInfoToolTip pending: null
     property BarInfoToolTip source: null
     readonly property int gap: 6
-    parent: bar
+    parent: source?.insidePopup ? (source.anchorItem?.Window.window?.contentItem ?? bar) : bar
     popupType: Popup.Window
     delay: 0
     text: source?.text ?? ""
@@ -85,11 +85,11 @@ ToolTip {
 
     function place(animate = false) {
         const anchor = source?.anchorItem
-        if (!bar || !anchor || !body.item)
+        if (!parent || !anchor || !body.item)
             return
-        const origin = bar.mapToGlobal(0, 0)
+        const origin = parent.mapToGlobal(0, 0)
         const center = anchor.mapToGlobal(anchor.width / 2, anchor.height / 2)
-        const screen = bar.Screen
+        const screen = parent.Screen
         const w = body.width + 2 * horizontalPadding
         const h = Math.ceil(body.implicitHeight + 2 * verticalPadding)
         const left = screen.virtualX + 8
@@ -100,10 +100,8 @@ ToolTip {
         if (source.insidePopup) {
             const below = center.y + anchor.height / 2 + gap
             py = below + h <= bottom ? below : center.y - anchor.height / 2 - h - gap
-        } else if (bar.vertical) {
-            px = origin.x + (bar.edge === "left" ? bar.width + gap : -w - gap)
         } else {
-            py = origin.y + (bar.edge === "top" ? bar.height + gap : -h - gap)
+            py = origin.y + bar.height + gap
         }
         const tx = Math.round(px - origin.x)
         const ty = Math.round(Math.max(top, Math.min(py, bottom - h)) - origin.y)
@@ -157,7 +155,7 @@ ToolTip {
             sourceComponent: tip.source?.contentItem ?? null
             // Lay out at the final width so wrapped text stays stable during motion.
             width: Math.max(0, Math.min(tip.source?.width || Math.ceil(implicitWidth + 2 * tip.horizontalPadding),
-                tip.source?.maximumWidth ?? 320, tip.bar.Screen.width - 16) - 2 * tip.horizontalPadding)
+                tip.source?.maximumWidth ?? 320, tip.parent.Screen.width - 16) - 2 * tip.horizontalPadding)
             onWidthChanged: Qt.callLater(tip.settle)
             onImplicitHeightChanged: Qt.callLater(tip.settle)
             onLoaded: opacity = 1
@@ -165,6 +163,9 @@ ToolTip {
     }
     readonly property PopupGraphics graphics: PopupGraphics { popup: tip }
     onOpened: {
+        const window = contentItem.Window.window
+        if (source?.insidePopup && window && window !== parent.Window.window)
+            window.raise()
         source?.opened()
         Qt.callLater(settle)
     }

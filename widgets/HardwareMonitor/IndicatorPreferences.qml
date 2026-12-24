@@ -23,7 +23,6 @@ QtObject {
             order: legacy ? ["cpu", "ram", "gpu", "disk", "network"] : Array.from(defaultOrder),
             indicators: { cpu: true, ram: true, gpu: true, disk: legacy, network: false },
             labels: { cpu: true, ram: true, gpu: true, disk: true, network: true },
-            verticalLabels: { cpu: false, ram: false, gpu: false, disk: false, network: false },
             groups: { cpu: 0, ram: 0, gpu: 0, disk: 0, network: legacy ? 0 : 1 },
             disk: "", adapter: "", unit: "auto", interval: 0,
             cpuMetric: "usage", gpuMetric: "usage", networkMode: "integrated"
@@ -49,9 +48,10 @@ QtObject {
         for (const key of defaultOrder) {
             if (typeof visibility[key] === "boolean")
                 result.indicators[key] = visibility[key]
-            for (const field of ["labels", "verticalLabels"])
-                if (typeof saved[field]?.[key] === "boolean")
-                    result[field][key] = saved[field][key]
+            if (typeof saved.labels?.[key] === "boolean")
+                result.labels[key] = saved.labels[key]
+            else if (typeof saved.verticalLabels?.[key] === "boolean")
+                result.labels[key] = saved.verticalLabels[key]
         }
         if (Array.isArray(saved.order)) {
             const known = saved.order.filter(key => result.order.includes(key))
@@ -81,7 +81,7 @@ QtObject {
 
     function layoutOf(value: var): var {
         return { order: value.order, indicators: value.indicators, groups: value.groups,
-            labels: value.labels, verticalLabels: value.verticalLabels }
+            labels: value.labels }
     }
 
     function visibleKeys(layout: var, gpuAvailable: bool): var {

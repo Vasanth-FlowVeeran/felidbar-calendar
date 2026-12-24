@@ -46,17 +46,17 @@ Item {
             for (let i = 1; i < indicators.count; ++i) {
                 const item = indicators.itemAt(i)
                 if (item?.before) {
-                    const origin = bar.vertical ? item.y : item.x
+                    const origin = item.x
                     breaks.push({ end: origin - barStats.spacing, start: origin + item.before })
                 }
             }
         }
         return breaks
     }
-    readonly property int diskRefresh: Math.max(5000, preferences.interval || driveSettings.popupInterval)
+    readonly property int sensorRefresh: Math.max(5000, preferences.interval || driveSettings.popupInterval)
     readonly property bool diskPage: popup.visible && (popup.isOverview || popup.page === "disks")
     readonly property bool cpuPage: popup.visible && (popup.isOverview || popup.page === "cpu")
-    readonly property int diskPollInterval: diskPage ? diskRefresh : driveSettings.updateInterval
+    readonly property int diskPollInterval: diskPage ? sensorRefresh : driveSettings.updateInterval
     readonly property bool gpuAvailable: gpu.available
     readonly property var networkInterfaces: network.data.interfaces
     readonly property bool cpuTemperatureMode: preferences.cpuMetric === "temperature"
@@ -71,14 +71,11 @@ Item {
     property list<real> uploadHistory: []
     property string sampledAdapter: ""
     property real cpuTemperature: NaN
-    readonly property real gpuTemperature: gpu.data.temp > 0 ? gpu.data.temp : NaN
+    readonly property real gpuTemperature: gpu.available && gpu.data.temp > 0 ? gpu.data.temp : NaN
     property real cpuTemperatureMin: Infinity
     property real cpuTemperatureMax: -Infinity
     property real gpuTemperatureMin: Infinity
     property real gpuTemperatureMax: -Infinity
-    property var diskSensors: []
-    property bool diskSensorsReached: false
-    property int diskSensorFailures: 0
     readonly property real networkPeak: popup.visible && (popup.isOverview || popup.page === "network")
         ? Math.max(0, ...downloadHistory, ...uploadHistory) : 0
     readonly property var indicatorTitles: HardwareInventory.indicatorTitles
@@ -86,21 +83,21 @@ Item {
     readonly property bool watchBarCpuTemperature: visible && cpuTemperatureMode && shownIndicators.includes("cpu")
     readonly property bool watchCpu: watchBarCpuTemperature || cpuPage
     readonly property bool watchDisks: diskPage || (visible && shownIndicators.includes("disk"))
-    onCpuPageChanged: if (cpuPage) HardwareInventory.readCpuName()
-    readonly property bool shareSensors: settings.lhmUrl === driveSettings.lhmUrl
-    readonly property var diskReport: DriveLogic.evaluate(
-        DriveLogic.join(HardwareInventory.windowsDisks, diskSensors), driveSettings, ColorSchemes.translate)
-    readonly property var mainDisk: diskReport.disks.find(disk => preferences.disk
-        ? HardwareInventory.diskKey(disk) === preferences.disk : disk.system) ?? null
-    readonly property var overviewDisks: mainDisk
-        ? [mainDisk, ...diskReport.disks.filter(disk => disk !== mainDisk)] : diskReport.disks
-    readonly property var barVolume: !preferences.disk ? DriveLogic.findVolume(diskReport.disks, driveSettings.barVolume)
-        : mainDisk?.volumes[0] ?? null
-    readonly property string diskBarLabel: barVolume ? DriveLogic.barLabel(barVolume) : preferences.disk ? "—" : ""
-    readonly property string diskSummary: diskReport.state !== "ok" ? DriveLogic.firstReason(diskReport)
-        : diskReport.disks.length === 0 ? ""
-        : diskReport.disks.every(disk => disk.health === "Healthy")
-            ? ColorSchemes.translate("drives.healthySummary") : ColorSchemes.translate("drives.unknownHealth")
+    onCpuPageChanged: {
+        if (cpuPage) {
+            HardwareInventory.readCpuName()
+            cpuSensorsReader.read()
+        }
+    }
+    readonly property var diskReport: DriveLogic.evaluate(HardwareInventory.drives, driveSettings, ColorSchemes.translate)
+    readonly property var barVolume: diskReport.disks.find(disk =>
+        disk.letter === (preferences.disk || HardwareInventory.systemLetter)) ?? null
+    readonly property var overviewDisks: barVolume
+        ? [barVolume, ...diskReport.disks.filter(disk => disk.letter !== barVolume.letter)] : diskReport.disks
+    readonly property string diskBarLabel: barVolume ? `${barVolume.letter}: ${barVolume.usedPercent}%` : "—"
+    readonly property string diskSummary: diskReport.reason || (diskReport.disks.length === 0 ? unavailable
+        : diskReport.disks.every(disk => disk.health >= 0)
+            ? ColorSchemes.translate("drives.healthySummary") : ColorSchemes.translate("drives.unknownHealth"))
     readonly property color diskInk: diskReport.state === "critical" ? driveSettings.criticalColor
         : diskReport.state === "warning" ? driveSettings.warningColor : driveSettings.textColor
     readonly property string diskGlyph: diskReport.state === "critical" ? driveSettings.icons.critical
@@ -109,17 +106,26 @@ Item {
     readonly property var indicatorGlyphs: ({
         cpu: "\ue30d", ram: "\uf7a3", disk: diskGlyph, network: "\ue9e4"
     })
-    readonly property var barValues: ({
-        cpu: cpuTemperatureMode ? (showCpuTemperatureRange
-            ? temperatureRange(cpuTemperatureMin, cpuTemperatureMax) : temperature(cpuTemperature))
-            : showAlternate ? frequency(cpu.data.freq.current) : percent(cpu.data.percent.total),
-        ram: showAlternate ? amount(ram.data.virtual.used) : percent(ram.data.virtual.percent),
-        gpu: gpuTemperatureMode ? (showGpuTemperatureRange
-            ? temperatureRange(gpuTemperatureMin, gpuTemperatureMax) : temperature(gpuTemperature))
-            : showAlternate ? amount(gpu.data.mem_used) : percent(gpu.data.utilization),
-        disk: diskBarLabel,
-        network: networkRatesAvailable ? `↓${speed(network.data.downloadRate)}  ↑${speed(network.data.uploadRate)}` : "↓—  ↑—"
-    })
+
+    function indicatorValue(key: string): string {
+        switch (key) {
+        case "cpu":
+            if (cpuTemperatureMode)
+                return showCpuTemperatureRange ? temperatureRange(cpuTemperatureMin, cpuTemperatureMax) : temperature(cpuTemperature)
+            return showAlternate ? frequency(cpu.data.freq.current) : percent(cpu.data.percent.total)
+        case "ram":
+            return showAlternate ? amount(ram.data.virtual.used) : percent(ram.data.virtual.percent)
+        case "gpu":
+            if (gpuTemperatureMode)
+                return showGpuTemperatureRange ? temperatureRange(gpuTemperatureMin, gpuTemperatureMax) : temperature(gpuTemperature)
+            return showAlternate ? amount(gpu.data.mem_used) : percent(gpu.data.utilization)
+        case "disk":
+            return diskBarLabel
+        case "network":
+            return networkRatesAvailable ? `↓${speed(network.data.downloadRate)}  ↑${speed(network.data.uploadRate)}` : "↓—  ↑—"
+        }
+        return ""
+    }
 
     onCpuTemperatureModeChanged: showCpuTemperatureRange = false
     onGpuTemperatureModeChanged: showGpuTemperatureRange = false
@@ -149,9 +155,6 @@ Item {
     Component.onCompleted: HardwareInventory.attach(hardware)
     Component.onDestruction: {
         HardwareInventory.detach(hardware)
-        diskSensorsReader.cancel()
-        cpuSensorsReader.cancel()
-        gpuReader.cancel()
         popup.hide()
     }
 
@@ -165,24 +168,6 @@ Item {
 
     function celsius(value: real): string {
         return ColorSchemes.translate("hardware.celsius").arg(number(value, 0))
-    }
-
-    function acceptDiskSensors(tree: var) {
-        if (shareSensors)
-            cpuTemperature = tree !== null ? Sensors.cpuTemperature(tree) : NaN
-        if (!watchDisks)
-            return
-        if (tree !== null) {
-            diskSensorFailures = 0
-            diskSensorsReached = true
-            const readings = DriveLogic.parseLhm(tree)
-            if (JSON.stringify(readings) !== JSON.stringify(diskSensors))
-                diskSensors = readings
-        } else if (++diskSensorFailures >= 2) {
-            diskSensorsReached = false
-            if (diskSensors.length)
-                diskSensors = []
-        }
     }
 
     function frequency(mhz: real): string {
@@ -252,13 +237,10 @@ Item {
         if (popup.manuallyPositioned)
             return
         const start = mapToGlobal(0, 0)
-        const edge = bar.edge
         const gap = theme.popup.gap
         const screen = hardware.Screen
-        const px = edge === "left" ? start.x + width + gap
-            : edge === "right" ? start.x - popup.width - gap : start.x + (width - popup.width) / 2
-        const py = edge === "top" ? start.y + height + gap
-            : edge === "bottom" ? start.y - popup.height - gap : start.y + (height - popup.height) / 2
+        const px = start.x + (width - popup.width) / 2
+        const py = start.y + height + gap
         popup.x = Math.round(Math.max(screen.virtualX + 8, Math.min(px, screen.virtualX + screen.width - popup.width - 8)))
         popup.y = Math.round(Math.max(screen.virtualY + 8, Math.min(py, screen.virtualY + popup.screenHeight - popup.height - 8)))
     }
@@ -298,40 +280,12 @@ Item {
         onDataChanged: hardware.cpuHistory = [...hardware.cpuHistory, data.percent.total].slice(-60)
     }
 
-    // Use the GPU stream only when it covers the same endpoint at least as often.
-    // Manual reads stay independent so opening a tooltip never waits for the next tick.
-    component SensorReader: LhmReader {
-        required property bool needed
-        readonly property bool shared: needed && active && gpuReader.polling
-            && endpoint === gpuReader.endpoint && gpuReader.interval <= interval
-        property double lastSample: 0
-        polling: needed && !shared
-        onSharedChanged: lastSample = 0
-        function consume(tree: var, now: double) {
-            if (shared && !pending && (now < lastSample || now - lastSample >= interval - gpuReader.interval / 2)) {
-                lastSample = now
-                sample(tree)
-            }
-        }
-    }
-
-    SensorReader {
-        id: diskSensorsReader
-        endpoint: hardware.driveSettings.lhmUrl
-        // CPU tooltips can request a single reading even when periodic polling is off.
-        active: endpoint !== ""
-        needed: hardware.watchDisks || (hardware.shareSensors && hardware.watchCpu)
-        interval: hardware.shareSensors && hardware.cpuPage ? hardware.diskRefresh : hardware.diskPollInterval
-        timeout: 4000
-        onSample: tree => hardware.acceptDiskSensors(tree)
-    }
-
-    SensorReader {
+    LhmReader {
         id: cpuSensorsReader
         endpoint: hardware.settings.lhmUrl
-        active: !hardware.shareSensors && endpoint !== ""
-        needed: hardware.watchCpu
-        interval: hardware.cpuPage ? hardware.diskRefresh : hardware.driveSettings.updateInterval
+        active: endpoint !== ""
+        polling: hardware.watchCpu
+        interval: hardware.cpuPage ? hardware.sensorRefresh : hardware.driveSettings.updateInterval
         timeout: 2500
         onSample: tree => hardware.cpuTemperature = tree !== null ? Sensors.cpuTemperature(tree) : NaN
     }
@@ -347,71 +301,12 @@ Item {
         }
     }
 
-    QtObject {
+    GpuMonitor {
         id: gpu
-        property var sample: null
-        property var capacity: null
-        readonly property GpuMonitor monitor: nativeGpu.item as GpuMonitor
-        readonly property bool available: !!monitor?.available || (!nativeGpu.active && !!capacity)
-        readonly property var data: monitor?.available ? monitor.data
-            : !nativeGpu.active && capacity && sample ? sample : ({ temp: 0, mem_used: 0, utilization: 0 })
+        gpuIndex: hardware.settings.gpuIndex
+        updateInterval: hardware.preferences.interval || 2000
         onDataChanged: if (data.name)
             hardware.gpuHistory = [...hardware.gpuHistory, data.utilization].slice(-60)
-    }
-
-    Process {
-        id: capacityReader
-        // LHM has live D3D counters but only DXGI reports the shared memory limit.
-        command: [HardwareInventory.powershell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-            "-File", FileStore.resolve(Qt.resolvedUrl("GpuCapacity.ps1").toString())]
-        // PowerShell and DXGI can take longer during Windows sign-in.
-        timeout: 15000
-        encoding: "utf-8"
-        onFailed: nativeGpu.active = true
-        onFinished: {
-            try {
-                const result = JSON.parse(output)
-                if (nativeGpu.active || result.name !== gpu.sample?.name || !(result.mem_shared_total > 0)) {
-                    nativeGpu.active = true
-                    return
-                }
-                gpu.sample = Object.assign({}, gpu.sample, { mem_shared_total: result.mem_shared_total })
-                gpu.capacity = result
-            } catch (error) {
-                nativeGpu.active = true
-            }
-        }
-    }
-
-    Loader {
-        id: nativeGpu
-        active: hardware.settings.gpuIndex !== 0 || hardware.settings.lhmUrl !== "http://localhost:8085/data.json"
-        sourceComponent: GpuMonitor {
-            gpuIndex: hardware.settings.gpuIndex
-            updateInterval: hardware.preferences.interval || 2000
-        }
-    }
-
-    LhmReader {
-        id: gpuReader
-        endpoint: hardware.settings.lhmUrl
-        polling: !nativeGpu.active
-        interval: hardware.preferences.interval || 2000
-        timeout: 1800
-        onSample: tree => {
-            const now = Date.now()
-            diskSensorsReader.consume(tree, now)
-            cpuSensorsReader.consume(tree, now)
-            const reading = Sensors.gpuSample(tree)
-            if (!reading || (gpu.capacity && gpu.capacity.name !== reading.name)) {
-                nativeGpu.active = true
-                return
-            }
-            reading.mem_shared_total = gpu.capacity?.mem_shared_total ?? 0
-            gpu.sample = reading
-            if (!gpu.capacity && !capacityReader.running)
-                capacityReader.run()
-        }
     }
 
     NetworkTrafficMonitor {
@@ -445,8 +340,8 @@ Item {
     Grid {
         id: barStats
 
-        columns: hardware.bar.vertical ? 1 : Math.max(1, hardware.shownIndicators.length)
-        height: hardware.bar.vertical ? implicitHeight : parent.height
+        columns: Math.max(1, hardware.shownIndicators.length)
+        height: parent.height
         spacing: 8
 
         Repeater {
@@ -457,9 +352,8 @@ Item {
 
                 required property string modelData
                 required property int index
-                readonly property bool showText: (hardware.bar.vertical ? hardware.indicatorLayout.verticalLabels
-                    : hardware.indicatorLayout.labels)[modelData]
-                readonly property bool compact: showText && !hardware.bar.vertical
+                readonly property bool showText: hardware.indicatorLayout.labels[modelData]
+                readonly property bool compact: showText
                     && modelData === "network" && hardware.preferences.networkMode === "compact"
                 readonly property var groups: hardware.indicatorLayout.groups
                 readonly property bool classicChip: !hardware.pills && modelData === "network"
@@ -468,14 +362,14 @@ Item {
                 readonly property int before: classicChip ? 6 : hardware.pills && index > 0
                     && groups[hardware.shownIndicators[index - 1]] !== groups[modelData] ? barStats.spacing : 0
                 readonly property int after: classicChip ? 6 : 0
-                readonly property string value: hardware.barValues[modelData]
+                readonly property string value: hardware.indicatorValue(modelData)
                 readonly property bool disk: modelData === "disk"
                 readonly property color ink: disk ? hardware.diskInk : hardware.theme.colors.accent
                 readonly property int iconSize: disk ? Math.round(hardware.driveSettings.iconSize * 5 / 6)
                     : hardware.theme.bar.iconFont.pixelSize - (modelData === "cpu" ? 1 : modelData === "ram" ? 2 : 0)
 
-                width: hardware.bar.vertical ? hardware.width : before + indicator.implicitWidth + after
-                height: hardware.bar.vertical ? before + 20 + sideText.implicitHeight + after : barStats.height
+                width: before + indicator.implicitWidth + after
+                height: barStats.height
                 activeFocusOnTab: true
                 Accessible.role: Accessible.Button
                 Accessible.name: disk
@@ -493,18 +387,16 @@ Item {
                 Rectangle {
                     visible: stat.classicChip
                     anchors.centerIn: parent
-                    width: hardware.bar.vertical ? 26 : stat.width
-                    height: hardware.bar.vertical ? stat.height : 26
+                    width: stat.width
+                    height: 26
                     radius: 13
                     color: Qt.alpha(hardware.theme.colors.accent, 0.16)
                 }
 
                 Row {
                     id: indicator
-                    x: hardware.bar.vertical ? 0 : stat.before
-                    y: hardware.bar.vertical ? stat.before : 0
-                    anchors.horizontalCenter: hardware.bar.vertical ? parent.horizontalCenter : undefined
-                    height: hardware.bar.vertical ? 20 : stat.height
+                    x: stat.before
+                    height: stat.height
                     spacing: stat.modelData === "network" ? 6 : stat.disk ? 4 : 3
 
                     HardwareIcon {
@@ -525,7 +417,7 @@ Item {
 
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
-                        visible: stat.showText && !hardware.bar.vertical && text !== ""
+                        visible: stat.showText && text !== ""
                         text: stat.compact ? stat.value.replace("  ↑", "\n↑") : stat.value
                         textFormat: Text.PlainText
                         color: statHover.color
@@ -534,37 +426,6 @@ Item {
                             : stat.disk ? hardware.driveSettings.font : hardware.theme.bar.font
                         lineHeightMode: stat.compact ? Text.FixedHeight : Text.ProportionalHeight
                         lineHeight: stat.compact ? 12 : 1
-                    }
-                }
-
-                Column {
-                    id: sideText
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    y: stat.before + 20
-                    readonly property var lines: {
-                        if (!hardware.bar.vertical || !stat.showText || !stat.value)
-                            return []
-                        if (stat.disk && hardware.barVolume)
-                            return [hardware.percent(hardware.barVolume.usedPercent)]
-                        return stat.value.replace(" °C", "°").split(/\s+/)
-                    }
-                    Repeater {
-                        model: sideText.lines.length
-                        Text {
-                            required property int index
-                            width: 24
-                            horizontalAlignment: Text.AlignHCenter
-                            font.family: hardware.theme.bar.font.family
-                            font.weight: hardware.theme.bar.font.weight
-                            font.pixelSize: 10
-                            fontSizeMode: Text.HorizontalFit
-                            minimumPixelSize: 8
-                            elide: Text.ElideRight
-                            textFormat: Text.PlainText
-                            text: sideText.lines[index] ?? ""
-                            color: statHover.color
-                            Accessible.ignored: true
-                        }
                     }
                 }
 
@@ -590,7 +451,7 @@ Item {
                         if (mouse.button === Qt.LeftButton)
                             stat.open(false)
                         else if (stat.disk)
-                            hardware.openVolume(hardware.barVolume?.letter ?? (hardware.preferences.disk ? "" : hardware.driveSettings.barVolume))
+                            hardware.openVolume(hardware.barVolume?.letter ?? "")
                         else if (stat.modelData === "cpu" && hardware.cpuTemperatureMode)
                             hardware.showCpuTemperatureRange = !hardware.showCpuTemperatureRange
                         else if (stat.modelData === "gpu" && hardware.gpuTemperatureMode)
@@ -609,17 +470,10 @@ Item {
                     readonly property string caption: stat.disk && hardware.barVolume ? DriveLogic.volumeName(hardware.barVolume)
                         : stat.modelData === "network" && network.data.adapterName ? network.data.adapterName
                         : hardware.indicatorTitles[stat.modelData]
-                    text: (!stat.showText || hardware.bar.vertical) && stat.modelData !== "network" && stat.value
+                    text: !stat.showText && stat.modelData !== "network" && stat.value
                         ? `${caption} · ${stat.value}` : caption
                     detail: hardware.indicatorDetail(stat.modelData)
-                    onOpened: {
-                        if (stat.modelData === "cpu") {
-                            if (hardware.shareSensors)
-                                diskSensorsReader.read()
-                            else
-                                cpuSensorsReader.read()
-                        }
-                    }
+                    onOpened: if (stat.modelData === "cpu") cpuSensorsReader.read()
                 }
             }
         }
@@ -765,9 +619,12 @@ Item {
             popup.showDetails(section, keyboard)
         }
         HoverHandler { cursorShape: Qt.PointingHandCursor }
-        ToolTip.visible: hovered && tileSubtitle.truncated
-        ToolTip.text: subtitle
-        ToolTip.delay: 500
+        InternalToolTip {
+            theme: hardware.theme
+            requested: tile.hovered && tileSubtitle.truncated
+            text: tile.subtitle
+            delay: 500
+        }
 
         background: Rectangle {
             radius: 16
@@ -939,7 +796,7 @@ Item {
         })
         readonly property int screenHeight: Math.min(hardware.Screen.height, hardware.Screen.desktopAvailableHeight)
         readonly property int viewportLimit: Math.max(100, screenHeight
-            - (hardware.bar.vertical ? 16 : hardware.height + hardware.theme.popup.gap + 16))
+            - hardware.height - hardware.theme.popup.gap - 16)
 
         function showDetails(section: string, keyboard: bool): void {
             direct = false
@@ -951,8 +808,7 @@ Item {
         objectName: "menu"
         title: hardware.title
         width: Math.min(isOverview ? hardware.settings.popupWidth : 360, hardware.Screen.width - 16)
-        height: Math.min(670, viewportLimit, isOverview ? 670
-            : Math.ceil(popupLayout.implicitHeight + 2 * popupLayout.anchors.margins))
+        height: Math.min(670, viewportLimit, Math.ceil(popupLayout.implicitHeight + 2 * popupLayout.anchors.margins))
         anchor: hardware
         font: hardware.theme.popup.font
         theme: hardware.theme
@@ -977,15 +833,8 @@ Item {
         }
         onPageChanged: viewport.contentY = 0
         onVisibleChanged: {
-            if (visible) {
-                if (hardware.diskPage)
-                    HardwareInventory.refreshDisks(5000)
-                if (hardware.shareSensors && (hardware.cpuPage || hardware.diskPage))
-                    diskSensorsReader.read()
-                else if (hardware.cpuPage && cpuSensorsReader.shared)
-                    cpuSensorsReader.read()
-            } else {
-                if (!hardware.shareSensors && !hardware.watchBarCpuTemperature)
+            if (!visible) {
+                if (!hardware.watchBarCpuTemperature)
                     hardware.cpuTemperature = NaN
                 reveal = 0
                 viewport.contentY = 0
@@ -995,7 +844,6 @@ Item {
 
         PanelSurface {
             progress: popup.reveal
-            barEdge: hardware.bar.edge
             anchors.fill: parent
             radius: (hardware.theme as Themes.FelidbarTheme)?.popupCornerRadius ?? 26
             color: ColorSchemes.popupSurface(Qt.alpha(hardware.theme.popup.background, 1))
@@ -1039,7 +887,7 @@ Item {
 
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    Layout.preferredHeight: popup.isOverview ? -1 : contentHeight
+                    Layout.preferredHeight: contentHeight
                     contentWidth: width
                     contentHeight: cards.implicitHeight
                     boundsBehavior: Flickable.StopAtBounds
@@ -1099,7 +947,7 @@ Item {
                                     subtitle: HardwareInventory.cpuName || ColorSchemes.translate("cpu.processor")
                                     tone: hardware.theme.colors.accent
                                     usage: hardware.cpuHistory.length > 0 ? cpu.data.percent.total : NaN
-                                    history: hardware.cpuHistory.slice(-24)
+                                    history: chartActive ? hardware.cpuHistory.slice(-24) : []
                                     metrics: [
                                         { key: "cpu.currentFrequency", value: cpu.data.freq.current > 0
                                             ? hardware.frequency(cpu.data.freq.current) : "" },
@@ -1116,8 +964,8 @@ Item {
                                     subtitle: gpu.available ? (gpu.data.name ?? "").replace(/^NVIDIA GeForce /, "") : ""
                                     tone: hardware.settings.gpuColor
                                     usage: gpu.available ? gpu.data.utilization : NaN
-                                    history: hardware.gpuHistory.slice(-24)
-                                    metrics: [
+                                    history: chartActive ? hardware.gpuHistory.slice(-24) : []
+                                    metrics: !gpu.available ? [] : [
                                         { key: "weather.temperature", value: gpu.data.temp > 0 ? hardware.temperature(gpu.data.temp) : "" },
                                         { key: "hardware.videoMemory", value: gpu.data.mem_total > 0
                                             ? hardware.amount(gpu.data.mem_used) : "" },
@@ -1134,7 +982,7 @@ Item {
                                         ? ColorSchemes.translate("hardware.installedMemory").arg(hardware.amount(ram.data.virtual.total)) : ""
                                     tone: hardware.settings.cpuColor
                                     usage: ram.data.virtual.total > 0 ? ram.data.virtual.percent : NaN
-                                    history: hardware.ramHistory.slice(-24)
+                                    history: chartActive ? hardware.ramHistory.slice(-24) : []
                                     metrics: [
                                         { key: "hardware.inUse", value: hardware.amount(ram.data.virtual.used) },
                                         { key: "memory.available", value: hardware.amount(ram.data.virtual.available) },
@@ -1203,7 +1051,7 @@ Item {
                                             settings: hardware.driveSettings
                                             theme: hardware.theme
                                             compact: true
-                                            detailsLabel: ColorSchemes.translate("hardware.openDiskList").arg(disk.model)
+                                            detailsLabel: ColorSchemes.translate("hardware.openDiskList").arg(DriveLogic.volumeName(disk))
                                             onOpenDetails: keyboard => popup.showDetails("disks", keyboard)
                                             onOpenVolume: letter => hardware.openVolume(letter)
                                         }
@@ -1212,8 +1060,7 @@ Item {
                                         Layout.fillWidth: true
                                         Layout.margins: 5
                                         visible: hardware.diskReport.disks.length === 0
-                                        text: ColorSchemes.translate(HardwareInventory.readingDisks ? "drives.reading"
-                                            : HardwareInventory.diskReadFailed ? "drives.readFailed" : "drives.empty")
+                                        text: ColorSchemes.translate(HardwareInventory.readingDisks ? "drives.reading" : "drives.empty")
                                         color: hardware.theme.colors.textSecondary
                                         wrapMode: Text.Wrap
                                     }
@@ -1237,7 +1084,7 @@ Item {
 
                                 delegate: DriveUi.DiskCard {
                                     required property int index
-                                    readonly property string identity: HardwareInventory.diskKey(disk)
+                                    readonly property string identity: disk?.letter ?? ""
                                     onIdentityChanged: expanded = false
 
                                     Layout.fillWidth: true
@@ -1253,8 +1100,7 @@ Item {
                                 Layout.fillWidth: true
                                 Layout.margins: 5
                                 visible: hardware.diskReport.disks.length === 0
-                                text: ColorSchemes.translate(HardwareInventory.readingDisks ? "drives.reading"
-                                    : HardwareInventory.diskReadFailed ? "drives.readFailed" : "drives.empty")
+                                text: ColorSchemes.translate(HardwareInventory.readingDisks ? "drives.reading" : "drives.empty")
                                 color: hardware.theme.colors.textSecondary
                                 wrapMode: Text.Wrap
                             }
@@ -1313,26 +1159,30 @@ Item {
                     Layout.fillWidth: true
                     implicitHeight: 1
                     color: hardware.theme.colors.divider
+                    visible: hardware.cpuPage || popup.page === "network" || popup.page === "disks"
                 }
 
                 RowLayout {
+                    visible: hardware.cpuPage || popup.page === "network" || popup.page === "disks"
                     Layout.fillWidth: true
                     spacing: 5
                     HardwareIcon {
                         glyph: "\ue88e"
                         glyphFont: hardware.theme.popup.iconFont
-                        ink: popup.page !== "network" && hardware.diskSensorsReached ? hardware.theme.colors.success : hardware.theme.colors.textSecondary
+                        ink: hardware.cpuPage && Number.isFinite(hardware.cpuTemperature) ? hardware.theme.colors.success : hardware.theme.colors.textSecondary
                         size: 14
                     }
                     PanelText {
                         Layout.fillWidth: true
                         text: ColorSchemes.translate(popup.page === "network" ? "hardware.historySource"
-                            : hardware.diskSensorsReached ? "hardware.sensorsOnline" : "hardware.sensorsOffline")
+                            : popup.page === "disks" ? "drives.source"
+                            : Number.isFinite(hardware.cpuTemperature) ? "hardware.sensorsOnline" : "hardware.sensorsOffline")
                         font.pixelSize: 11
                         wrapMode: Text.Wrap
                         color: hardware.theme.colors.textSecondary
                     }
                     PanelButton {
+                        visible: popup.page !== "disks"
                         implicitHeight: 28
                         glyph: "\ue5d5"
                         Accessible.name: ColorSchemes.translate(popup.page === "network" ? "hardware.historyRefresh" : "hardware.refreshSensors")
@@ -1341,8 +1191,6 @@ Item {
                                 network.refresh()
                                 return
                             }
-                            HardwareInventory.refreshDisks()
-                            diskSensorsReader.read()
                             cpuSensorsReader.read()
                         }
                     }

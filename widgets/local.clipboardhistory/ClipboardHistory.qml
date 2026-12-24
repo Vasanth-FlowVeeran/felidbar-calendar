@@ -202,11 +202,8 @@ Item {
         const start = mapToGlobal(0, 0)
         const screen = root.Screen
         const gap = theme.popup.gap
-        const edge = bar.edge
-        const x = edge === "left" ? start.x + width + gap
-            : edge === "right" ? start.x - popup.width - gap : start.x + (width - popup.width) / 2
-        const y = edge === "top" ? start.y + height + gap
-            : edge === "bottom" ? start.y - popup.height - gap : start.y + (height - popup.height) / 2
+        const x = start.x + (width - popup.width) / 2
+        const y = start.y + height + gap
         popup.x = Math.round(Math.max(screen.virtualX + 8, Math.min(x, screen.virtualX + screen.width - popup.width - 8)))
         popup.y = Math.round(Math.max(screen.virtualY + 8, Math.min(y, screen.virtualY + screen.height - popup.height - 8)))
     }
@@ -401,7 +398,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.verticalCenter: parent.verticalCenter
         // The clipboard glyph is optically top-heavy on the horizontal bar.
-        anchors.verticalCenterOffset: !root.bar.vertical && root.settings.icon === "\ue14f" ? 1 : 0
+        anchors.verticalCenterOffset: root.settings.icon === "\ue14f" ? 1 : 0
         text: root.settings.icon
         color: clipboardHover.color
         font.pixelSize: root.settings.iconSize
@@ -555,7 +552,6 @@ Item {
             border.color: root.theme.popup.border
             color: ColorSchemes.popupSurface(root.settings.popupColor)
             progress: popup.reveal
-            barEdge: root.bar.edge
 
             Shortcut {
                 sequence: "Ctrl+F"

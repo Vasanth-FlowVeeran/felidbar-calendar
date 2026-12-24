@@ -127,7 +127,7 @@ PopupWindow {
         const hardware = Hardware.IndicatorPreferences
         const inventory = Hardware.HardwareInventory
         const result = []
-        const supportsText = BarConfig.textDefaults(false)
+        const supportsText = BarConfig.textDefaults()
         let showHardware = false
         widgetEditor.widgetGroups.forEach((items, index) => {
             const entries = []
@@ -171,9 +171,8 @@ PopupWindow {
     property string marginMessage: ""
     readonly property int floatingSideMargin: 12
     readonly property int floatingTopMargin: 8
-    readonly property var edgeMargins: BarConfig.marginKeys(anchor.edge)
-    readonly property bool floatingBar: savedMargins !== null && savedMargins[edgeMargins[2]] === floatingSideMargin
-        && savedMargins[edgeMargins[3]] === floatingSideMargin && savedMargins[anchor.edge] === floatingTopMargin
+    readonly property bool floatingBar: savedMargins !== null && savedMargins.left === floatingSideMargin
+        && savedMargins.right === floatingSideMargin && savedMargins.top === floatingTopMargin
     readonly property WidgetEditor widgetEditor: WidgetEditor {
         anchor: panel.anchor
         previewActive: panel.visible && panel.settingsVisible && panel.editingWidgets
@@ -218,28 +217,21 @@ PopupWindow {
         marginMessage = savedMargins ? "" : ColorSchemes.translate("appearance.marginsNotFound")
     }
 
-    function setPlacement(edge: string, floating: bool) {
+    function setFloating(floating: bool) {
         const current = BarConfig.margins(FileStore.read("config.yaml"), anchor.name)
-        if (!current || !savedMargins || edgeMargins.some(key => current.values[key] !== savedMargins[key])) {
+        if (!current || !savedMargins || BarConfig.marginKeys.some(key => current.values[key] !== savedMargins[key])) {
             loadMargins()
             marginMessage = ColorSchemes.translate("appearance.marginsChanged")
             return
         }
-        const moving = edge !== anchor.edge
         const side = floating ? floatingSideMargin : 0
-        const values = moving ? edgeMargins.map(key => savedMargins[key])
-            : [floating ? floatingTopMargin : 0, savedMargins[edgeMargins[1]], side, side]
-        let updated = BarConfig.withMargins(current, edge, values)
-        if (moving)
-            updated = BarConfig.withEdge(updated, anchor.name, anchor.edge, edge)
+        const updated = BarConfig.withMargins(current, [floating ? floatingTopMargin : 0, savedMargins.bottom, side, side])
         if (!updated || !Addon.Storage.saveConfig(updated, current.text)) {
             marginMessage = ColorSchemes.translate("appearance.marginsSaveFailed")
             return
         }
         if (Addon.Storage.exportOnly)
             marginMessage = ColorSchemes.translate("appearance.configExported")
-        else if (moving)
-            dismiss()
         else
             loadMargins()
     }
@@ -973,8 +965,11 @@ PopupWindow {
                             Accessible.selectable: true
                             Accessible.selected: selected
                             onClicked: panel.navigate(modelData.pages[0])
-                            ToolTip.visible: !panel.sideNavigation && hovered
-                            ToolTip.text: text
+                            Shared.InternalToolTip {
+                                theme: panel.theme
+                                requested: !panel.sideNavigation && sectionButton.hovered
+                                text: sectionButton.text
+                            }
 
                             background: Rectangle {
                                 radius: sectionButton.down ? 9 : 14
@@ -1317,8 +1312,12 @@ PopupWindow {
                                                     glyph: widgetRows.indicatorsExpanded ? "\ue5ce" : "\ue5cf"
                                                     Accessible.name: ColorSchemes.translate("hardware.barIndicators")
                                                     Accessible.expanded: widgetRows.indicatorsExpanded
-                                                    ToolTip.visible: hovered || visualFocus
-                                                    ToolTip.text: Accessible.name
+                                                    id: indicatorButton
+                                                    Shared.InternalToolTip {
+                                                        theme: panel.theme
+                                                        requested: indicatorButton.hovered || indicatorButton.visualFocus
+                                                        text: indicatorButton.Accessible.name
+                                                    }
                                                     onClicked: {
                                                         widgetRows.indicatorsExpanded = !widgetRows.indicatorsExpanded
                                                         if (widgetRows.indicatorsExpanded)
@@ -1468,26 +1467,6 @@ PopupWindow {
 
                     component TextPage: ColumnLayout {
                         spacing: 8
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Repeater {
-                                model: ["settings.horizontal", "settings.vertical"]
-                                delegate: Chip {
-                                    required property int index
-                                    required property string modelData
-                                    Layout.fillWidth: true
-                                    selected: panel.widgetEditor.textVertical === (index === 1)
-                                    text: ColorSchemes.translate(modelData)
-                                    Accessible.role: Accessible.RadioButton
-                                    Accessible.checked: selected
-                                    onClicked: panel.widgetEditor.textVertical = index === 1
-                                }
-                            }
-                        }
-                        SettingNote {
-                            visible: panel.widgetEditor.textVertical !== panel.anchor.vertical
-                            text: ColorSchemes.translate("settings.otherEdge")
-                        }
                         Repeater {
                             model: panel.route === "text" ? panel.presentationGroups : []
                             delegate: ColumnLayout {
@@ -1501,7 +1480,6 @@ PopupWindow {
                                         delegate: RowLayout {
                                             id: captionRow
                                             required property var modelData
-                                            readonly property string field: panel.widgetEditor.textVertical ? "verticalLabels" : "labels"
                                             Layout.fillWidth: true
                                             spacing: 10
                                             Glyph { text: panel.widgetGlyphs[captionRow.modelData.name] ?? "\ue1bd" }
@@ -1512,17 +1490,15 @@ PopupWindow {
                                                 color: panel.theme.colors.text
                                             }
                                             SettingSwitch {
-                                                Accessible.name: ColorSchemes.translate(panel.widgetEditor.textVertical
-                                                    ? "hardware.verticalText" : "hardware.horizontalText").arg(captionRow.modelData.label)
+                                                Accessible.name: ColorSchemes.translate("hardware.indicatorTextFor").arg(captionRow.modelData.label)
                                                 checked: (textGroup.modelData.hardware
-                                                    ? panel.widgetEditor.indicatorLayout[captionRow.field][captionRow.modelData.name]
+                                                    ? panel.widgetEditor.indicatorLayout.labels[captionRow.modelData.name]
                                                     : panel.widgetEditor.textChoices[captionRow.modelData.name]) === true
                                                 onToggled: {
                                                     const editor = panel.widgetEditor
                                                     const key = captionRow.modelData.name
                                                     if (textGroup.modelData.hardware) {
-                                                        const field = captionRow.field
-                                                        editor.stageIndicators({ [field]: Object.assign({}, editor.indicatorLayout[field], { [key]: checked }) })
+                                                        editor.stageIndicators({ labels: Object.assign({}, editor.indicatorLayout.labels, { [key]: checked }) })
                                                     } else {
                                                         editor.toggleText(key)
                                                     }
@@ -1630,6 +1606,45 @@ PopupWindow {
                                     Accessible.role: Accessible.StaticText
                                     Accessible.name: text
                                 }
+                            }
+                        }
+
+                        SettingsCard {
+                            SettingRow {
+                                label: ColorSchemes.translate("appearance.galleryTransition")
+
+                                ComboBox {
+                                    id: transitionPicker
+                                    Layout.preferredWidth: 200
+                                    Accessible.name: parent.label
+                                    font: panel.font
+                                    model: ColorSchemes.wallpaperTransitions.map(name =>
+                                        ColorSchemes.translate("wallpapers.transition." + (name || "none")))
+                                    currentIndex: ColorSchemes.wallpaperTransitions.indexOf(ColorSchemes.options.wallpaperTransition)
+                                    popup.popupType: Popup.Item
+                                    popup.y: height + 4
+                                    popup.background: Rectangle {
+                                        radius: 12
+                                        color: panel.theme.colors.card
+                                        border.width: panel.felidbarTheme?.popupOutline ? 1 : 0
+                                        border.color: panel.theme.colors.cardBorder
+                                    }
+                                    onActivated: index => ColorSchemes.updateOptions({
+                                        wallpaperTransition: ColorSchemes.wallpaperTransitions[index]
+                                    })
+                                    onVisibleChanged: if (!visible) popup.close()
+                                    Connections {
+                                        target: panel
+                                        function onActiveChanged() {
+                                            if (!panel.active)
+                                                transitionPicker.popup.close()
+                                        }
+                                    }
+                                }
+                            }
+                            SettingNote {
+                                visible: ColorSchemes.options.wallpaperTransition !== ""
+                                text: ColorSchemes.translate("appearance.galleryTransitionHint")
                             }
                         }
 
@@ -1922,21 +1937,6 @@ PopupWindow {
                             text: ColorSchemes.translate("appearance.barStyle")
                         }
                         SettingsCard {
-                            Text {
-                                text: ColorSchemes.translate("appearance.barPosition")
-                                font: panel.font
-                                color: panel.theme.colors.text
-                                Layout.bottomMargin: 4
-                            }
-                            BarPositionPicker {
-                                Layout.fillWidth: true
-                                Layout.bottomMargin: 6
-                                theme: panel.theme
-                                font: panel.font
-                                edge: panel.anchor.edge
-                                enabled: panel.savedMargins !== null
-                                onPicked: edge => panel.setPlacement(edge, panel.floatingBar)
-                            }
                             SettingRow {
                                 label: ColorSchemes.translate("appearance.barFormat")
 
@@ -1960,21 +1960,17 @@ PopupWindow {
                                 }
                             }
 
-                            SettingRow {
-                                label: ColorSchemes.translate("appearance.floatingBar")
-                                SettingSwitch {
-                                    Accessible.name: parent.label
-                                    enabled: panel.savedMargins !== null
-                                    checked: panel.floatingBar
-                                    onToggled: {
-                                        panel.setPlacement(panel.anchor.edge, checked)
-                                        checked = Qt.binding(() => panel.floatingBar)
-                                    }
-                                }
+                            BarMarginPicker {
+                                Layout.fillWidth: true
+                                Layout.topMargin: 4
+                                theme: panel.theme
+                                font: panel.font
+                                enabled: panel.savedMargins !== null
+                                floating: panel.floatingBar
+                                onPicked: floating => panel.setFloating(floating)
                             }
                             SettingNote {
-                                text: panel.marginMessage || ColorSchemes.translate(Addon.Storage.recoveryReady
-                                    ? "appearance.layoutRecovered" : Addon.Storage.exportOnly
+                                text: panel.marginMessage || ColorSchemes.translate(Addon.Storage.exportOnly
                                     ? "appearance.configExportHint" : "appearance.floatingBarHint")
                             }
 
@@ -2011,18 +2007,29 @@ PopupWindow {
                             SettingRow {
                                 label: ColorSchemes.translate("appearance.barCorners")
                                 SettingSlider {
+                                    id: barCorners
+
                                     Accessible.name: ColorSchemes.translate("appearance.barCornerRadius")
                                     from: 0
                                     to: 18
-                                    value: ColorSchemes.options.barRadius
-                                    onAdjusted: nextValue => ColorSchemes.updateOptions({ barRadius: Math.round(nextValue) }, true)
+                                    value: panel.floatingBar ? ColorSchemes.floatingBarRadius : ColorSchemes.options.barRadius
+                                    onAdjusted: nextValue => ColorSchemes.updateOptions(panel.floatingBar
+                                        ? { floatingBarRadius: Math.round(nextValue) } : { barRadius: Math.round(nextValue) }, true)
                                 }
                                 Text {
                                     Layout.preferredWidth: 39
                                     horizontalAlignment: Text.AlignRight
-                                    text: ColorSchemes.translate("format.pixels").arg(ColorSchemes.options.barRadius)
+                                    text: ColorSchemes.translate("format.pixels").arg(barCorners.value)
                                     color: panel.theme.colors.textSecondary
                                     font: panel.font
+                                }
+                                Chip {
+                                    text: ColorSchemes.translate("appearance.default")
+                                    Accessible.name: ColorSchemes.translate("appearance.restoreDefaultBarCorners")
+                                    enabled: panel.floatingBar ? ColorSchemes.options.floatingBarRadius !== null
+                                        : ColorSchemes.options.barRadius !== 0
+                                    onClicked: ColorSchemes.updateOptions(panel.floatingBar
+                                        ? { floatingBarRadius: null } : { barRadius: 0 })
                                 }
                             }
 
@@ -2516,8 +2523,7 @@ PopupWindow {
                             onClicked: panel.systemEditor.apply()
                         }
                         SettingNote {
-                            text: ColorSchemes.translate(panel.systemEditor.messageKey || (Addon.Storage.recoveryReady
-                                ? "appearance.layoutRecovered" : Addon.Storage.exportOnly
+                            text: ColorSchemes.translate(panel.systemEditor.messageKey || (Addon.Storage.exportOnly
                                 ? "appearance.configExportHint" : panel.systemEditor.updatesModified
                                 ? "appearance.systemRestartHint" : "appearance.systemApplyHint"))
                             color: panel.systemEditor.messageKey && panel.systemEditor.messageKey !== "appearance.configExported"
@@ -2627,8 +2633,7 @@ PopupWindow {
 
                 Text {
                     Layout.fillWidth: true
-                    text: ColorSchemes.translate(panel.widgetEditor.widgetMessageKey || (Addon.Storage.recoveryReady
-                        ? "appearance.layoutRecovered" : Addon.Storage.exportOnly
+                    text: ColorSchemes.translate(panel.widgetEditor.widgetMessageKey || (Addon.Storage.exportOnly
                         ? (panel.widgetEditor.widgetConfigChanged ? "appearance.configExportHint" : "widgets.exportHint")
                         : "settings.draft"))
                     wrapMode: Text.WordWrap
@@ -3044,6 +3049,33 @@ PopupWindow {
                 text: ColorSchemes.translate(panel.saveFailed ? "gettingStarted.saveFailed" : "appearance.couldNotSavePreferences")
                 color: panel.theme.colors.critical
                 Accessible.role: Accessible.AlertMessage
+            }
+            RowLayout {
+                objectName: "layoutRecovery"
+                Layout.row: 8
+                Layout.column: 0
+                Layout.columnSpan: 2
+                Layout.fillWidth: true
+                visible: panel.settingsVisible && Addon.Storage.recoveryReady
+                spacing: 8
+
+                BodyLabel {
+                    text: ColorSchemes.translate(Addon.Storage.recoveryFailed
+                        ? "appearance.recoveryFailed" : "appearance.layoutRecovered")
+                    Accessible.role: Accessible.AlertMessage
+                }
+                GuideButton {
+                    text: ColorSchemes.translate("appearance.keepLayout")
+                    onClicked: Addon.Storage.resolveRecovery(false)
+                }
+                GuideButton {
+                    text: ColorSchemes.translate("appearance.restoreLayout")
+                    prominent: true
+                    onClicked: {
+                        if (Addon.Storage.resolveRecovery(true))
+                            panel.dismiss()
+                    }
+                }
             }
             GridLayout {
                 Layout.row: 7

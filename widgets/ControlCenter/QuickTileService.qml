@@ -77,9 +77,7 @@ Process {
             }
         }
         if (!networkRead && !actionFinished) {
-            const valid = readingGroup === "Tools"
-                ? ["Keyboard", "Magnifier", "Narrator"].every(name => ["On", "Off"].includes(result?.tools?.[name]))
-                : typeof result?.batterySaver === "string"
+            const valid = ["Keyboard", "Magnifier", "Narrator"].every(name => ["On", "Off"].includes(result?.tools?.[name]))
             readAt[readingGroup] = valid ? Date.now() : 0
         }
         if (actionFinished) {
@@ -98,7 +96,7 @@ Process {
                 next[name] = null
             state = next
         } else if (!actionFinished) {
-            state = Object.assign({}, state, { [readingGroup === "Tools" ? "tools" : "batterySaver"]: null })
+            state = Object.assign({}, state, { tools: null })
         }
         if (readKey)
             refresh.restart()

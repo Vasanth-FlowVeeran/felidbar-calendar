@@ -408,7 +408,6 @@ Item {
         id: label
 
         visible: quickLaunch.showBarIcon && quickLaunch.width > 0
-        anchors.horizontalCenter: quickLaunch.bar.vertical ? parent.horizontalCenter : undefined
         y: Math.round((parent.height - height) / 2)
         width: quickLaunch.settings.iconSize
         height: quickLaunch.settings.iconSize
@@ -568,7 +567,6 @@ Item {
             border.width: (quickLaunch.theme as Themes.FelidbarTheme)?.popupOutline ? 1 : 0
             border.color: quickLaunch.settings.popupBorderColor
             progress: popup.reveal
-            barEdge: quickLaunch.bar.edge
 
             Item {
                 anchors.top: parent.top

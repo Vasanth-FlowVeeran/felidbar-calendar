@@ -30,6 +30,11 @@ Item {
         : count > 0 ? count === 1 ? tr("one") : tr("count").arg(count)
         : restart ? tr("restart") : failed ? tr("failed") : tr("current")
     readonly property color accent: theme.colors.accent
+    readonly property color tonalSurface: Qt.tint(theme.colors.card, Qt.alpha(accent, 0.06))
+
+    function openWindowsUpdate(): void {
+        Qt.openUrlExternally("ms-settings:windowsupdate")
+    }
 
     function tr(key: string): string {
         return ColorSchemes.translate("updates." + key)
@@ -37,7 +42,7 @@ Item {
 
     function place(): void {
         if (!panel.manuallyPositioned)
-            panel.placeOnMonitor(root, bar.edge, theme.popup.gap, "center")
+            panel.placeOnMonitor(root, theme.popup.gap, "center")
     }
 
     function toggle(): void {
@@ -75,10 +80,10 @@ Item {
     Grid {
         id: trigger
         anchors.centerIn: parent
-        columns: root.bar.vertical ? 1 : 2
+        columns: 2
         horizontalItemAlignment: Grid.AlignHCenter
         verticalItemAlignment: Grid.AlignVCenter
-        spacing: root.bar.vertical ? 1 : 4
+        spacing: 4
 
         Text {
             width: root.theme.bar.iconFont.pixelSize
@@ -173,8 +178,10 @@ Item {
         id: action
         property string glyph: ""
         property bool primary: false
-        implicitHeight: 32
-        implicitWidth: glyph ? 32 : implicitContentWidth + 20
+        property bool external: false
+        property bool refresh: false
+        implicitHeight: refresh ? 34 : glyph ? 30 : 28
+        implicitWidth: glyph ? implicitHeight : implicitContentWidth + 24
         leftPadding: glyph ? 0 : 10
         rightPadding: leftPadding
         topPadding: 0
@@ -183,23 +190,42 @@ Item {
         Accessible.name: text
         Keys.onReturnPressed: click()
         HoverHandler { cursorShape: Qt.PointingHandCursor }
-        ToolTip.visible: glyph !== "" && (hovered || visualFocus)
-        ToolTip.delay: 450
-        ToolTip.text: text
+        InternalToolTip {
+            theme: root.theme
+            requested: action.glyph !== "" && (action.hovered || action.visualFocus)
+            delay: 450
+            text: action.text
+        }
         background: Rectangle {
-            color: action.primary ? root.accent : action.hovered || action.down
-                ? root.theme.colors.controlHover : Qt.alpha(root.accent, 0.11)
-            radius: action.down ? 9 : height / 2
+            readonly property color fill: action.primary ? root.accent
+                : action.glyph ? root.theme.colors.cardBorder : root.tonalSurface
+            color: Qt.tint(fill, Qt.alpha(action.primary ? root.theme.colors.textOnAccent : root.theme.colors.text,
+                action.down ? 0.18 : action.hovered ? 0.09 : 0))
+            radius: action.down ? 7 : action.glyph ? height / 3 : height / 2
             border.width: action.visualFocus ? 2 : 0
             border.color: root.theme.colors.text
             Behavior on radius { NumberAnimation { duration: 110 } }
         }
-        contentItem: Caption {
-            text: action.glyph || action.text
-            horizontalAlignment: Text.AlignHCenter
-            color: action.primary ? root.theme.colors.textOnAccent : root.theme.colors.text
-            font: action.glyph ? root.theme.bar.iconFont : root.theme.popup.font
-            Accessible.ignored: true
+        contentItem: RowLayout {
+            spacing: 6
+            Caption {
+                visible: !action.glyph
+                Layout.fillWidth: true
+                text: action.text
+                horizontalAlignment: Text.AlignHCenter
+                color: action.primary ? root.theme.colors.textOnAccent : root.theme.colors.text
+                font.pixelSize: 13
+                font.weight: action.primary ? Font.DemiBold : Font.Medium
+                Accessible.ignored: true
+            }
+            Symbol {
+                visible: !!action.glyph || action.external
+                Layout.fillWidth: !action.external
+                text: action.external ? "\uf8ce" : action.glyph
+                font.pixelSize: action.external ? 14 : action.refresh ? 22 : 19
+                color: action.primary ? root.theme.colors.textOnAccent
+                    : action.refresh || action.external ? root.accent : root.theme.colors.text
+            }
         }
     }
 
@@ -211,9 +237,9 @@ Item {
         readonly property var source: pending ? root.sources.find(s => s.id === pending.source) : null
         readonly property bool confirming: pending !== null
         readonly property bool showSkippedAction: !confirming && (skipped || root.service?.skipped.length > 0)
-        readonly property int footerHeight: showSkippedAction ? 32 : 24
-        readonly property int baseHeight: 28 + 44 + footerHeight + 16
-        readonly property int rowHeight: 44
+        readonly property int footerHeight: showSkippedAction ? 36 : 23
+        readonly property int baseHeight: 24 + 58 + footerHeight + 15
+        readonly property int feedHeight: rows.reduce((sum, row) => sum + row.height, 0)
         readonly property int limit: Math.min(420, root.Screen.height - 70)
         readonly property var rows: {
             if (!visible || !root.service)
@@ -223,20 +249,24 @@ Item {
                 const items = (skipped ? root.service.skipped : root.service.updates).filter(u => u.source === origin.id)
                 if (!items.length && (skipped || !(origin.error || origin.installing || (origin.id === "windows" && root.restart))))
                     continue
-                result.push({ origin, items })
-                items.forEach((update, i) => result.push({ origin, update, first: i === 0, last: i === items.length - 1 }))
+                const gap = result.length ? 7 : 0
+                const hasStatus = !skipped && (origin.error || origin.installing || origin.checking
+                    || (origin.id === "windows" && root.restart))
+                result.push({ origin, items, gap, height: gap + (hasStatus ? 42 : 32) })
+                items.forEach((update, i) => result.push({ origin, update, first: i === 0,
+                    last: i === items.length - 1, height: origin.id === "windows" ? 44 : 53 }))
             }
             return result
         }
 
         title: root.tr("title")
         width: Math.min(360, root.Screen.width - 16)
-        height: Math.min(limit, baseHeight + (confirming ? 126 : Math.max(1, rows.length) * rowHeight))
+        height: Math.min(limit, baseHeight + (confirming ? 126 : Math.max(44, feedHeight)))
         anchor: root
         theme: root.theme
         font: root.theme.popup.font
         backdropItem: surface
-        dragHandle: heading
+        dragHandle: null
         Component.onCompleted: Qt.callLater(() => (root.bar as Layouts.PopupWatchingBar)?.watchPopup(panel,
             () => root.toggle(), () => area.containsMouse, () => panelHover.hovered, () => panel.confirming))
         enter: NumberAnimation { target: panel; property: "reveal"; to: 1; duration: root.theme.popup.openDuration; easing.type: Easing.OutCubic }
@@ -265,57 +295,57 @@ Item {
             border.color: root.theme.popup.border
             color: ColorSchemes.popupSurface(root.theme.popup.background)
             progress: panel.reveal
-            barEdge: root.bar.edge
             HoverHandler { id: panelHover }
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: 14
-                spacing: 8
-                RowLayout {
+                anchors.margins: 12
+                spacing: 0
+                Rectangle {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 44
-                    spacing: 9
-                    Rectangle {
-                        implicitWidth: 40
-                        implicitHeight: 40
-                        radius: 15
-                        color: Qt.alpha(root.accent, 0.16)
-                        Symbol {
-                            anchors.centerIn: parent
-                            text: root.updateGlyph
-                            font.family: root.updateFont
-                            font.variableAxes: ({ "FILL": 0, "wght": 400, "GRAD": 0, "opsz": 24 })
-                            font.pixelSize: 23
-                        }
-                    }
-                    Item {
-                        id: heading
-                        Layout.fillWidth: true
-                        implicitHeight: headingTitle.implicitHeight + 1 + headingStatus.implicitHeight
+                    Layout.preferredHeight: 58
+                    Layout.bottomMargin: 6
+                    radius: 16
+                    color: root.tonalSurface
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 12
+                        anchors.rightMargin: 13
+                        spacing: 10
                         Caption {
-                            id: headingTitle
-                            width: parent.width
-                            text: root.tr("title")
-                            font.pixelSize: 18
-                            font.weight: Font.DemiBold
-                            Accessible.role: Accessible.Heading
+                            readonly property int total: panel.skipped ? root.service?.skipped.length ?? 0 : root.count
+                            text: String(total)
+                            color: root.accent
+                            font.pixelSize: total > 999 ? 24 : 35
+                            font.weight: Font.Bold
                         }
-                        Caption {
-                            id: headingStatus
-                            anchors.top: headingTitle.bottom
-                            anchors.topMargin: 1
-                            width: parent.width
-                            text: panel.skipped ? root.tr("skipped").arg(root.service?.skipped.length ?? 0) : root.status
-                            font.pixelSize: 12
-                            color: root.theme.colors.textSecondary
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            spacing: 0
+                            Caption {
+                                Layout.fillWidth: true
+                                text: root.tr("title")
+                                font.pixelSize: 17
+                                font.weight: Font.DemiBold
+                                Accessible.role: Accessible.Heading
+                            }
+                            Caption {
+                                Layout.fillWidth: true
+                                text: panel.skipped ? root.tr("skipped").arg(root.service?.skipped.length ?? 0)
+                                    : root.service?.checking || !root.count ? root.status
+                                    : root.tr(root.count === 1 ? "availableOne" : "availableMany")
+                                font.pixelSize: 13
+                                color: root.theme.colors.textSecondary
+                            }
                         }
-                    }
-                    Action {
-                        glyph: "\ue5d5"
-                        text: root.tr("check")
-                        enabled: !root.service?.checking && !panel.confirming
-                        onClicked: root.service.check("")
+                        Action {
+                            refresh: true
+                            glyph: "\ue5d5"
+                            text: root.tr("check")
+                            enabled: !root.service?.checking && !panel.confirming
+                            onClicked: root.service.check("")
+                        }
                     }
                 }
 
@@ -332,12 +362,19 @@ Item {
                         id: line
                         required property var modelData
                         required property int index
-                        width: feed.width - (feed.contentHeight > feed.height ? 8 : 0)
-                        height: panel.rowHeight
+                        width: feed.width
+                        height: modelData.height
                         sourceComponent: modelData.items ? groupHeading : packageRow
                         Component {
                             id: groupHeading
-                            SourceHeading { group: line.modelData }
+                            Item {
+                                SourceHeading {
+                                    anchors.fill: parent
+                                    anchors.topMargin: line.modelData.gap
+                                    anchors.bottomMargin: 3
+                                    group: line.modelData
+                                }
+                            }
                         }
                         Component {
                             id: packageRow
@@ -388,9 +425,16 @@ Item {
                         }
                     }
                 }
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 1
+                    Layout.topMargin: 9
+                    color: root.theme.colors.cardBorder
+                }
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: panel.footerHeight
+                    Layout.topMargin: 4
+                    Layout.preferredHeight: panel.footerHeight - 5
                     Action {
                         visible: panel.showSkippedAction
                         text: panel.skipped ? ColorSchemes.translate("barMenu.back")
@@ -402,7 +446,7 @@ Item {
                         Layout.minimumWidth: 0
                         Layout.rightMargin: 3
                         horizontalAlignment: Text.AlignRight
-                        font.pixelSize: 11
+                        font.pixelSize: 12
                         color: root.theme.colors.textSecondary
                         text: {
                             const at = root.service?.checked
@@ -423,11 +467,12 @@ Item {
         readonly property var origin: group.origin
         readonly property bool windows: origin.id === "windows"
         readonly property bool retry: !windows && (!!origin.error || !group.items.length)
-        spacing: 6
+        spacing: 5
 
         Symbol {
-            text: section.windows ? "\ue30a" : section.origin.id === "winget" ? "\ueb8e" : "\ue1a1"
-            font.pixelSize: 19
+            text: section.windows ? "\ue30c" : section.origin.id === "winget" ? "\ueb8e" : "\ue1a1"
+            Layout.preferredWidth: 25
+            font.pixelSize: 20
         }
         ColumnLayout {
             Layout.fillWidth: true
@@ -440,20 +485,20 @@ Item {
                     Layout.minimumWidth: 0
                     text: section.origin.name
                     font.weight: Font.DemiBold
-                    font.pixelSize: 14
+                    font.pixelSize: 15
                     Accessible.role: Accessible.Heading
                 }
                 Rectangle {
-                    implicitHeight: 19
-                    implicitWidth: Math.max(19, total.implicitWidth + 10)
-                    radius: height / 2
-                    color: Qt.alpha(root.accent, 0.17)
+                    implicitHeight: 23
+                    implicitWidth: Math.max(24, total.implicitWidth + 14)
+                    radius: 8
+                    color: root.tonalSurface
                     Caption {
                         id: total
                         anchors.centerIn: parent
                         text: String(section.group.items.length)
                         color: root.accent
-                        font.pixelSize: 11
+                        font.pixelSize: 12
                         font.weight: Font.DemiBold
                     }
                 }
@@ -472,14 +517,15 @@ Item {
         }
         Action {
             visible: !panel.skipped
-            implicitHeight: 30
+            Layout.preferredWidth: section.windows ? 123 : section.retry ? implicitWidth : 130
+            external: section.windows
             text: root.tr(section.windows ? "open" : section.retry ? "retry" : "all")
             primary: !section.windows && !section.retry
             enabled: !section.origin.installing && !section.origin.checking
             onClicked: {
                 const items = section.group.items
                 if (section.windows)
-                    root.service.install("windows", [])
+                    root.openWindowsUpdate()
                 else if (section.retry)
                     root.service.check(section.origin.id)
                 else
@@ -494,27 +540,47 @@ Item {
         required property var row
         readonly property var update: row.update
         readonly property bool windows: update.source === "windows"
+        // Windows Update can include a driver version in the title instead of the version field.
+        readonly property var driverVersion: windows ? /\s+\((\d+(?:\.\d+){3})\)$/.exec(update.name) : null
         readonly property bool busy: row.origin.installing || row.origin.checking
-        readonly property bool highlighted: rowHover.hovered || skipButton.activeFocus || installButton.activeFocus
+        readonly property bool highlighted: rowHover.hovered || windowsButton.visualFocus
+            || skipButton.activeFocus || installButton.activeFocus
 
         HoverHandler { id: rowHover }
         Rectangle {
             anchors.fill: parent
             anchors.bottomMargin: 2
-            radius: 5
-            topLeftRadius: entry.row.first ? 17 : radius
+            radius: entry.windows ? 4 : 16
+            topLeftRadius: entry.row.first ? 16 : radius
             topRightRadius: topLeftRadius
-            bottomLeftRadius: entry.row.last ? 17 : radius
+            bottomLeftRadius: entry.row.last ? 16 : radius
             bottomRightRadius: bottomLeftRadius
-            color: Qt.tint(root.theme.colors.card, Qt.alpha(root.accent, entry.highlighted ? 0.13 : 0.035))
+            color: Qt.tint(root.theme.colors.card, Qt.alpha(root.accent,
+                windowsButton.down ? 0.2 : entry.highlighted ? 0.13 : 0))
+            border.color: root.accent
+            border.width: windowsButton.visualFocus ? 2 : 0
             Behavior on color { ColorAnimation { duration: 110 } }
+        }
+        Button {
+            id: windowsButton
+            anchors.fill: parent
+            anchors.bottomMargin: 2
+            visible: entry.windows
+            enabled: !entry.busy
+            hoverEnabled: true
+            background: null
+            contentItem: null
+            Accessible.name: root.tr("open") + " · " + entry.update.name
+            onClicked: root.openWindowsUpdate()
+            Keys.onReturnPressed: click()
+            HoverHandler { cursorShape: Qt.PointingHandCursor }
         }
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: 13
-            anchors.rightMargin: 7
+            anchors.leftMargin: 11
+            anchors.rightMargin: 10
             anchors.bottomMargin: 2
-            spacing: 4
+            spacing: 5
             ColumnLayout {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
@@ -522,23 +588,37 @@ Item {
                 Caption {
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
-                    text: entry.update.name
+                    text: entry.windows ? entry.update.name.slice(0, entry.driverVersion?.index ?? entry.update.name.length)
+                        .replace(" - Other hardware - ", " - ") : entry.update.name
+                    font.pixelSize: 13
                     font.weight: Font.DemiBold
                     HoverHandler { id: nameHover }
-                    ToolTip.visible: truncated && nameHover.hovered
-                    ToolTip.text: text
-                    ToolTip.delay: 400
+                    id: updateName
+                    InternalToolTip {
+                        theme: root.theme
+                        requested: updateName.truncated && nameHover.hovered
+                        width: Math.min(implicitWidth, panel.width - 40)
+                        x: Math.max(0, Math.round((updateName.width - width) / 2))
+                        text: entry.update.name
+                        delay: 400
+                    }
                 }
                 Caption {
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
                     visible: text !== ""
                     color: root.theme.colors.textSecondary
-                    font.pixelSize: 11
+                    font.pixelSize: 12
                     text: panel.skipped ? entry.update.version ?? ""
-                        : entry.windows ? [entry.update.category, entry.update.kb, entry.update.severity].filter(Boolean).join(" · ")
+                        : entry.windows ? [entry.update.availableVersion || entry.driverVersion?.[1], entry.update.category,
+                            entry.update.kb, entry.update.severity].filter(Boolean).join(" · ")
                         : `${entry.update.installedVersion || "—"}  →  ${entry.update.availableVersion}`
                 }
+            }
+            Symbol {
+                visible: entry.windows
+                Layout.preferredWidth: 20
+                text: "\uf8ce"
             }
             Action {
                 id: skipButton
@@ -551,6 +631,7 @@ Item {
             Action {
                 id: installButton
                 visible: !entry.windows
+                primary: !panel.skipped
                 glyph: panel.skipped ? "\ue166" : root.updateGlyph
                 text: root.tr(panel.skipped ? "restore" : "action").arg(entry.update.name)
                 enabled: !entry.busy && (panel.skipped || !entry.row.origin.error)
