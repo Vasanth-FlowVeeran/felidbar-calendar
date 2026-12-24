@@ -1,4 +1,4 @@
-// Adapted from amnweb.agenda v1 (MIT), Copyright (c) 2026 amnweb. See THIRD_PARTY_NOTICES.md.
+// Adapted from amnweb.agenda v1 (MIT), Copyright (c) 2026 amnweb. See LICENSE.
 // An event is { uid, title, location, notes, allDay, start, end, rule, exdates }: milliseconds, end exclusive.
 // rule is null or { freq, interval, count, until, byDay: [{ ord, wd }], byMonthDay, byMonth, bySetPos }
 
